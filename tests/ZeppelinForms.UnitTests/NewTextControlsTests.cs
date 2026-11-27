@@ -202,7 +202,7 @@ public sealed class NewTextEditorTests
         {
             var edit = new CodeEdit
             {
-                Text = "var raw = $\"\"\"\\n{\\n{not code}\\n}\\n\"\"\";\\n{\\nbody\\n}\\n",
+                Text = "var raw = $\"\"\"\n{\n{not code}\n}\n\"\"\";\n{\nbody\n}\n",
                 Size = new Size(400, 200),
             };
             Show(edit);
