@@ -317,6 +317,24 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+        public void UndoAndRedoRestoreFoldStateAtTheMovedBlock()
+        {
+            var edit = new CodeEdit { Text = "{\n  body\n}\n", Size = new Size(400, 200) };
+            Show(edit);
+            edit.ToggleFold(0);
+
+            edit.Document.SetCaret(0);
+            edit.Document.Insert("// header\n");
+            Assert.Contains(1, edit.FoldedLineStarts);
+
+            Assert.True(edit.Document.Undo());
+            Assert.Contains(0, edit.FoldedLineStarts);
+
+            Assert.True(edit.Document.Redo());
+            Assert.Contains(1, edit.FoldedLineStarts);
+        }
+
+        [Fact]
         public void EditingInsideAFoldedBlockKeepsItFolded()
         {
             var edit = new CodeEdit { Text = "{\n  body\n}\n", Size = new Size(400, 200) };
