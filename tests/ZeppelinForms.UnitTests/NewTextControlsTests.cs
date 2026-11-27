@@ -197,7 +197,6 @@ public sealed class NewTextEditorTests
             Assert.Equal("abcdcdef", edit.Text);
         }
 
-        [Fact]
         private sealed class CaretColorRecorder : HeadlessGraphics
     {
         public List<(Rectangle Bounds, Color Color)> Fills { get; } = [];
@@ -221,7 +220,8 @@ public sealed class NewTextEditorTests
         Assert.Contains(recorder.Fills, fill => fill.Bounds.Width == 1 && fill.Color == readable);
     }
 
-    public void CodeEditIgnoresBracesInsideInterpolatedRawStrings()
+        [Fact]
+        public void CodeEditIgnoresBracesInsideInterpolatedRawStrings()
         {
             var edit = new CodeEdit
             {
