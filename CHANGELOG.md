@@ -61,10 +61,10 @@
 - `DocumentEdit` reflows when a page setting changes, including direct changes
   through `PageSettings`; print requests contain independent settings, pages
   and rich-text document snapshots
-- `CodeEdit` locates syntax styles with binary search, draws from token ranges instead of looking up
-  every character on each repaint, uses a readable caret colour on dark themes, closes stale
-  completion on edits and focus loss, and ignores braces inside C# raw string literals when it
-  builds folds
+- `CodeEdit` incrementally retokenizes from the edited line through the next unchanged lexical
+  boundary, draws from token ranges instead of looking up every character on each repaint, uses a
+  readable caret colour on dark themes, closes stale completion on edits and focus loss, and
+  ignores braces inside C# raw string literals when it builds folds
 
 ### Accessibility
 

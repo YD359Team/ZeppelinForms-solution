@@ -46,6 +46,34 @@ public sealed class NewTextControlsTests
         Assert.Equal(tokenizer.Rules.DefaultStyle, tokenizer.StyleAt(text.Length));
     }
 
+    [Theory]
+    [InlineData("class Name\nint value", 6, 4, "Other")]
+    [InlineData("int value\n/* comment\nclass */\nreturn", 10, 2, "//")]
+    [InlineData("class Name\nint value", 5, 0, "X")]
+    [InlineData("int value\nstring text", 0, 0, "/*")]
+    [InlineData("/* open\ncomment */\nclass Name", 0, 2, "")]
+    public void IncrementalTokenizationMatchesAFullPass(
+        string source, int position, int removedLength, string insertion)
+    {
+        var incremental = new SyntaxTokenizer(SyntaxRuleSet.CSharp());
+        incremental.Retokenize(source);
+
+        string updated = string.Concat(
+            source.AsSpan(0, position),
+            insertion,
+            source.AsSpan(position + removedLength));
+        incremental.ApplyEdit(updated, position, removedLength, insertion.Length);
+
+        var full = new SyntaxTokenizer(SyntaxRuleSet.CSharp());
+        full.Retokenize(updated);
+
+        Assert.Equal(
+            full.Tokens.Select(token => (token.Start, token.Length, token.Style)),
+            incremental.Tokens.Select(token => (token.Start, token.Length, token.Style)));
+        for (int i = 0; i < updated.Length; i++)
+            Assert.Equal(full.StyleAt(i), incremental.StyleAt(i));
+    }
+
     [Fact]
     public void AStringAndACommentWinOverKeywords()
     {

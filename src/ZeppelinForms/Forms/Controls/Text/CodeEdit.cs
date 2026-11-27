@@ -49,12 +49,14 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         SetControlDefault(BackgroundProperty, new Color(255, 30, 30, 30));
         SetControlDefault(TextColorProperty, new Color(255, 212, 212, 212));
 
+        _document.EditApplied += (position, removedLength, insertedLength) =>
+            _tokenizer?.ApplyEdit(_document.Text, position, removedLength, insertedLength);
+
         _document.Changed += (_, _) =>
         {
             if (_completionOpen)
                 CloseCompletion();
 
-            Retokenize();
             RebuildFolds();
             if (!_writingText)
                 NotifyBoundValueChanged(TextProperty, _document.Text);
