@@ -93,6 +93,20 @@ public sealed class NewTextControlsTests
     }
 
     [Fact]
+    public void InsertingRepeatedCharactersKeepsExistingSpansAtTheirOriginalCharacters()
+    {
+        var doc = new RichTextDocument { Content = "aaaa" };
+        doc.ApplyStyle(3, 1, RichTextStyle.Empty.WithBold());
+
+        doc.Text.SetCaret(1);
+        doc.Text.Insert("a");
+
+        Assert.Equal("aaaaa", doc.Content);
+        Assert.False(doc.GetStyleAt(3).Bold);
+        Assert.True(doc.GetStyleAt(4).Bold);
+    }
+
+    [Fact]
     public void UndoRestoresTheTextAndTheSpans()
     {
         var doc = new RichTextDocument { Content = "hello" };
@@ -232,6 +246,26 @@ public sealed class NewTextEditorTests
             Assert.True(box.Document.GetStyleAt(1).Bold);
             Assert.True(box.Document.GetStyleAt(3).Bold);
             Assert.False(box.Document.GetStyleAt(4).Bold);
+        }
+
+        [Fact]
+        public void SettingForegroundPreservesMixedCharacterFormatting()
+        {
+            var box = new RichTextBox { Text = "abcd", Size = new Size(400, 200) };
+            Show(box);
+            box.Document.ApplyStyle(0, 2, RichTextStyle.Empty.WithBold());
+            box.Document.ApplyStyle(2, 2, RichTextStyle.Empty.WithItalic());
+            box.Select(0, 4);
+            var foreground = new Color(255, 220, 30, 40);
+
+            box.SetForeground(foreground);
+
+            Assert.True(box.Document.GetStyleAt(0).Bold);
+            Assert.True(box.Document.GetStyleAt(1).Bold);
+            Assert.True(box.Document.GetStyleAt(2).Italic);
+            Assert.True(box.Document.GetStyleAt(3).Italic);
+            Assert.Equal(foreground, box.Document.GetStyleAt(0).Foreground);
+            Assert.Equal(foreground, box.Document.GetStyleAt(3).Foreground);
         }
 
         [Fact]

@@ -31,38 +31,14 @@ public sealed class RichTextDocument
 
     public RichTextDocument()
     {
+        Text.EditApplied += NotifyEdit;
         Text.Changed += OnTextChanged;
     }
 
     private void OnTextChanged(object? sender, EventArgs e)
     {
-        // typing, paste, delete, undo and redo all land here. Diff against the
-        // last known text so spans stay aligned even when the host did not call
-        // NotifyEdit (history applies the splice itself).
-        AdjustSpans(_knownText, Text.Text);
         _knownText = Text.Text;
         Changed?.Invoke(this, EventArgs.Empty);
-    }
-
-    private void AdjustSpans(string oldText, string newText)
-    {
-        if (oldText == newText) return;
-
-        int prefix = 0;
-        int limit = Math.Min(oldText.Length, newText.Length);
-        while (prefix < limit && oldText[prefix] == newText[prefix]) prefix++;
-
-        int suffix = 0;
-        int oldLeft = oldText.Length - prefix;
-        int newLeft = newText.Length - prefix;
-        while (suffix < oldLeft && suffix < newLeft &&
-               oldText[oldText.Length - 1 - suffix] == newText[newText.Length - 1 - suffix])
-            suffix++;
-
-        int removed = oldText.Length - prefix - suffix;
-        int inserted = newText.Length - prefix - suffix;
-        if (removed != 0 || inserted != 0)
-            NotifyEdit(prefix, removed, inserted);
     }
 
     /// <summary>Apply <paramref name="style"/> to <c>[start, start+length)</c>,
@@ -105,6 +81,57 @@ public sealed class RichTextDocument
     {
         if (Text.SelectionLength > 0)
             ApplyStyle(Text.SelectionStart, Text.SelectionLength, style);
+    }
+
+    /// <summary>Overlay only explicitly supplied formatting, preserving other attributes.</summary>
+    internal void ApplyStyleOverlay(int start, int length, RichTextStyle style)
+    {
+        if (length <= 0) return;
+
+        start = Math.Clamp(start, 0, Text.Text.Length);
+        int end = (int)Math.Clamp((long)start + length, start, Text.Text.Length);
+        if (start >= end) return;
+
+        var boundaries = new SortedSet<int> { start, end };
+        foreach (RichTextSpan span in _spans)
+        {
+            if (span.End <= start || span.Start >= end) continue;
+            boundaries.Add(Math.Max(start, span.Start));
+            boundaries.Add(Math.Min(end, span.End));
+        }
+
+        int[] points = boundaries.ToArray();
+        var replacement = new List<RichTextSpan>(points.Length);
+        for (int i = 0; i + 1 < points.Length; i++)
+        {
+            int segmentStart = points[i];
+            int segmentLength = points[i + 1] - segmentStart;
+            if (segmentLength <= 0) continue;
+
+            RichTextStyle current = GetStyleAt(segmentStart);
+            replacement.Add(new RichTextSpan(segmentStart, segmentLength, current.Overlay(style)));
+        }
+
+        var next = new List<RichTextSpan>(_spans.Count + replacement.Count);
+        foreach (RichTextSpan span in _spans)
+        {
+            if (span.End <= start || span.Start >= end)
+            {
+                next.Add(span);
+                continue;
+            }
+
+            if (span.Start < start)
+                next.Add(new RichTextSpan(span.Start, start - span.Start, span.Style));
+            if (span.End > end)
+                next.Add(new RichTextSpan(end, span.End - end, span.Style));
+        }
+
+        next.AddRange(replacement);
+        next.Sort((a, b) => a.Start.CompareTo(b.Start));
+        _spans.Clear();
+        _spans.AddRange(MergeAdjacent(next));
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     public RichTextStyle GetStyleAt(int index)

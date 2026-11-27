@@ -25,6 +25,7 @@ namespace ZeppelinForms.Forms.Controls.Text;
 public partial class RichTextBox : TextInputControl, ITextCompositionTarget
 {
     private readonly RichTextDocument _document = new();
+    private bool _writingText;
     private float _scrollY;
     private bool _dragging;
 
@@ -76,6 +77,10 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
         _document.Text.IsMultiline = true;
         _document.Text.Changed += (_, _) =>
         {
+            // Input edits the document directly. Property writes notify through SetValue.
+            if (!_writingText)
+                NotifyBoundValueChanged(TextProperty, _document.Text.Text);
+
             InvalidateVisual();
             TextChanged?.Invoke(this, EventArgs.Empty);
         };
@@ -104,7 +109,9 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
     private void WriteText(string? value)
     {
         ClearComposition();
-        _document.Content = value ?? string.Empty;
+        _writingText = true;
+        try { _document.Content = value ?? string.Empty; }
+        finally { _writingText = false; }
     }
 
     public int CaretIndex => _document.Text.CaretIndex;
@@ -137,8 +144,11 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
     public void ToggleItalic() => ToggleFlag(s => s with { Italic = !s.Italic });
     public void ToggleUnderline() => ToggleFlag(s => s with { Underline = !s.Underline });
 
-    public void SetForeground(Color color) =>
-        ApplyStyle(_document.GetStyleAt(SelectionStart).WithForeground(color));
+    public void SetForeground(Color color)
+    {
+        if (SelectionLength > 0)
+            _document.ApplyStyleOverlay(SelectionStart, SelectionLength, RichTextStyle.Empty.WithForeground(color));
+    }
 
     private void ToggleFlag(Func<RichTextStyle, RichTextStyle> map)
     {
