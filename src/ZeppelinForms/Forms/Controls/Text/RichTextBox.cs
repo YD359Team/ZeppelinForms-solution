@@ -140,9 +140,9 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
     public void ApplyStyle(RichTextStyle style) =>
         _document.ApplyStyleToSelection(style);
 
-    public void ToggleBold() => ToggleFlag(s => s with { Bold = !s.Bold });
-    public void ToggleItalic() => ToggleFlag(s => s with { Italic = !s.Italic });
-    public void ToggleUnderline() => ToggleFlag(s => s with { Underline = !s.Underline });
+    public void ToggleBold() => ToggleFlag(s => s.Bold, (s, value) => s with { Bold = value });
+    public void ToggleItalic() => ToggleFlag(s => s.Italic, (s, value) => s with { Italic = value });
+    public void ToggleUnderline() => ToggleFlag(s => s.Underline, (s, value) => s with { Underline = value });
 
     public void SetForeground(Color color)
     {
@@ -150,11 +150,17 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
             _document.ApplyStyleOverlay(SelectionStart, SelectionLength, RichTextStyle.Empty.WithForeground(color));
     }
 
-    private void ToggleFlag(Func<RichTextStyle, RichTextStyle> map)
+    private void ToggleFlag(
+        Func<RichTextStyle, bool> getValue,
+        Func<RichTextStyle, bool, RichTextStyle> setValue)
     {
         if (SelectionLength == 0) return;
-        RichTextStyle current = _document.GetStyleAt(SelectionStart);
-        ApplyStyle(map(current));
+
+        bool target = !getValue(_document.GetStyleAt(SelectionStart));
+        _document.TransformStyle(
+            SelectionStart,
+            SelectionLength,
+            current => setValue(current, target));
     }
 
     public void Select(int start, int length)

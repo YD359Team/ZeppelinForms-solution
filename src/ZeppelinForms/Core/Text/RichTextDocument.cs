@@ -80,7 +80,11 @@ public sealed class RichTextDocument
     }
 
     /// <summary>Overlay only explicitly supplied formatting, preserving other attributes.</summary>
-    internal void ApplyStyleOverlay(int start, int length, RichTextStyle style)
+    internal void ApplyStyleOverlay(int start, int length, RichTextStyle style) =>
+        TransformStyle(start, length, current => current.Overlay(style));
+
+    /// <summary>Transform each formatting run in a range without flattening its other attributes.</summary>
+    internal void TransformStyle(int start, int length, Func<RichTextStyle, RichTextStyle> transform)
     {
         if (length <= 0) return;
 
@@ -105,7 +109,7 @@ public sealed class RichTextDocument
             if (segmentLength <= 0) continue;
 
             RichTextStyle current = GetStyleAt(segmentStart);
-            replacement.Add(new RichTextSpan(segmentStart, segmentLength, current.Overlay(style)));
+            replacement.Add(new RichTextSpan(segmentStart, segmentLength, transform(current)));
         }
 
         var next = new List<RichTextSpan>(_spans.Count + replacement.Count);

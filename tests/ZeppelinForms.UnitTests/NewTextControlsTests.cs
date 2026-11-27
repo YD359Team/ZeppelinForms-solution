@@ -304,6 +304,23 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+        public void TogglingOneStylePreservesOtherStylesAcrossAMixedSelection()
+        {
+            var box = new RichTextBox { Text = "abcd", Size = new Size(400, 200) };
+            Show(box);
+            box.Document.ApplyStyle(0, 2, RichTextStyle.Empty.WithBold());
+            box.Document.ApplyStyle(2, 2, RichTextStyle.Empty.WithItalic());
+            box.Select(0, 4);
+
+            box.ToggleBold();
+
+            Assert.False(box.Document.GetStyleAt(0).Bold);
+            Assert.False(box.Document.GetStyleAt(2).Bold);
+            Assert.True(box.Document.GetStyleAt(2).Italic);
+            Assert.True(box.Document.GetStyleAt(3).Italic);
+        }
+
+        [Fact]
         public void RichTextBoxUndoPutsTheTextBack()
         {
             var box = new RichTextBox { Text = "hi", Size = new Size(400, 200) };
