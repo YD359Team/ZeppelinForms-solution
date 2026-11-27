@@ -40,6 +40,7 @@ public sealed class NewTextControlsTests
         string text = string.Concat(Enumerable.Repeat("class Name ", 2_000));
         tokenizer.Retokenize(text);
 
+        Assert.Equal(tokenizer.StyleAt(0), tokenizer.StyleAt(text.Length - 11));
         Assert.Equal(tokenizer.Rules.DefaultStyle, tokenizer.StyleAt(text.Length - 1));
         Assert.Equal(tokenizer.Rules.DefaultStyle, tokenizer.StyleAt(-1));
         Assert.Equal(tokenizer.Rules.DefaultStyle, tokenizer.StyleAt(text.Length));
@@ -194,6 +195,20 @@ public sealed class NewTextEditorTests
             edit.DuplicateLineOrSelection();
 
             Assert.Equal("abcdcdef", edit.Text);
+        }
+
+        [Fact]
+        public void CodeEditIgnoresBracesInsideInterpolatedRawStrings()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "var raw = $\"\"\"\\n{\\n{not code}\\n}\\n\"\"\";\\n{\\nbody\\n}\\n",
+                Size = new Size(400, 200),
+            };
+            Show(edit);
+
+            Assert.DoesNotContain(edit.FoldRegions, fold => fold.StartLine == 1);
+            Assert.Contains(edit.FoldRegions, fold => fold.StartLine == 5 && fold.EndLine == 7);
         }
 
         [Fact]
