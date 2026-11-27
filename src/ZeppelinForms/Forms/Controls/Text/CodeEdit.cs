@@ -51,6 +51,9 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
         _document.Changed += (_, _) =>
         {
+            if (_completionOpen)
+                CloseCompletion();
+
             Retokenize();
             RebuildFolds();
             if (!_writingText)
@@ -111,6 +114,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     {
         base.OnLostFocus();
         ClearComposition();
+        CloseCompletion();
     }
 
     // ===== document / text =====

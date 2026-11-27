@@ -206,6 +206,31 @@ public sealed class NewTextEditorTests
         }
 
     [Fact]
+    public void EditingTheDocumentClosesStaleCompletion()
+    {
+        var edit = new CodeEdit
+        {
+            Text = "he",
+            Size = new Size(400, 200),
+            CompletionProvider = _ => ["hello"],
+        };
+        Form form = Show(edit);
+        HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 60, edit.GetAbsolutePosition().Y + 10);
+        edit.Document.SetCaret(2);
+        HeadlessInput.PressKey(form, Key.Space, KeyModifiers.Control);
+
+        var before = new CaretColorRecorder();
+        ElementTreeRenderer.Draw(form.Content!, before);
+        Assert.Contains(before.Fills, fill => fill.Bounds.Width == 220);
+
+        edit.Text = "changed";
+        var after = new CaretColorRecorder();
+        ElementTreeRenderer.Draw(form.Content!, after);
+
+        Assert.DoesNotContain(after.Fills, fill => fill.Bounds.Width == 220);
+    }
+
+    [Fact]
     public void CodeEditUsesAReadableCaretColorOnADarkTheme()
     {
         var edit = new CodeEdit { Text = "x", Size = new Size(400, 200) };
