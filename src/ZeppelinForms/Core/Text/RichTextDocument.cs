@@ -9,8 +9,6 @@ namespace ZeppelinForms.Core.Text;
 public sealed class RichTextDocument
 {
     private readonly List<RichTextSpan> _spans = [];
-    private string _knownText = string.Empty;
-
     public TextDocument Text { get; } = new() { IsMultiline = true };
 
     public IReadOnlyList<RichTextSpan> Spans => _spans;
@@ -22,8 +20,7 @@ public sealed class RichTextDocument
         {
             Text.Text = value ?? string.Empty;
             _spans.Clear();
-            _knownText = Text.Text;
-            Changed?.Invoke(this, EventArgs.Empty);
+                Changed?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -37,7 +34,6 @@ public sealed class RichTextDocument
 
     private void OnTextChanged(object? sender, EventArgs e)
     {
-        _knownText = Text.Text;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

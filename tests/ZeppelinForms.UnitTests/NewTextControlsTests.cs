@@ -104,6 +104,14 @@ public sealed class NewTextControlsTests
         Assert.Equal("aaaaa", doc.Content);
         Assert.False(doc.GetStyleAt(3).Bold);
         Assert.True(doc.GetStyleAt(4).Bold);
+
+        Assert.True(doc.Text.Undo());
+        Assert.Equal("aaaa", doc.Content);
+        Assert.True(doc.GetStyleAt(3).Bold);
+
+        Assert.True(doc.Text.Redo());
+        Assert.Equal("aaaaa", doc.Content);
+        Assert.True(doc.GetStyleAt(4).Bold);
     }
 
     [Fact]
