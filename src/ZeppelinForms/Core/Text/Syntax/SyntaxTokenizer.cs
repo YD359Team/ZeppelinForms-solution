@@ -4,8 +4,8 @@
 /// <remarks>
 /// Faster than a list of regexes for fixed lexemes: each character walks at most one
 /// trie edge, and block openers are tried by length from longest to shortest.
-/// The token list is rebuilt when the text changes; line-range invalidation can be
-/// added later without changing the public API.
+/// Edits are rescanned from the preceding line through the next unchanged lexical
+/// boundary; unaffected tokens on either side keep their existing ranges.
 /// </remarks>
 public sealed class SyntaxTokenizer
 {
