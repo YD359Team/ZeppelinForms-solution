@@ -54,8 +54,8 @@
 
 ### Editor fixes
 
-- `RichTextBox` pushes direct text edits to bindings; changing a selection's
-  foreground keeps its other formatting attributes
+- `RichTextBox` pushes direct text edits to bindings; foreground changes and
+  style toggles keep unrelated formatting attributes on mixed selections
 - Rich-text spans follow the exact edit range, including undo and redo, rather
   than guessing the edit location from a text diff
 - `DocumentEdit` reflows when a page setting changes, including direct changes
