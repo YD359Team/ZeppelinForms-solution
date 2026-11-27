@@ -20,7 +20,7 @@ public sealed class RichTextDocument
         {
             Text.Text = value ?? string.Empty;
             _spans.Clear();
-                Changed?.Invoke(this, EventArgs.Empty);
+            Changed?.Invoke(this, EventArgs.Empty);
         }
     }
 

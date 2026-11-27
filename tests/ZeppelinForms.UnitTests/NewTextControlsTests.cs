@@ -384,6 +384,7 @@ public sealed class NewTextEditorTests
         {
             var doc = new DocumentEdit { Text = "original", Size = new Size(500, 400) };
             Show(doc);
+            doc.Document.ApplyStyle(0, 8, RichTextStyle.Empty.WithBold());
             DocumentPrintRequest? request = null;
             doc.PrintRequested += (_, value) => request = value;
 
@@ -391,11 +392,14 @@ public sealed class NewTextEditorTests
             Assert.NotNull(request);
 
             doc.PageSettings.Margins = new Thickness(10);
+            doc.Document.ApplyStyle(0, 8, RichTextStyle.Empty.WithItalic());
             doc.Text = "changed";
 
             Assert.Equal("original", request!.PlainText);
             Assert.Equal("original", request.Document.Content);
-            Assert.NotEqual(10, request.Settings.Margins.Left);
+            Assert.True(request.Document.GetStyleAt(0).Bold);
+            Assert.False(request.Document.GetStyleAt(0).Italic);
+            Assert.Equal(96f, request.Settings.Margins.Left);
         }
 
         [Fact]

@@ -139,6 +139,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         base.OnAttached();
         _pageSettings.Changed += OnPageSettingsChanged;
         _pageSettingsSubscribed = true;
+        OnPageSettingsChanged(this, EventArgs.Empty);
     }
 
     protected override void OnDetached()
