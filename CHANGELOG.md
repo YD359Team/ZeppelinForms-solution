@@ -48,6 +48,21 @@
   and selection duplicate, folds, Ctrl+Z / Ctrl+Shift+Z, read-only, bold, and
   document pagination, wrap and orientation
 - The three editors scroll on the mouse wheel, as `TextBox` does
+- Regression coverage includes repeated-character edits with undo/redo, mixed
+  rich-text formatting, large syntax-token lists, raw-string folding, page-setting
+  invalidation and independent print snapshots
+
+### Editor fixes
+
+- `RichTextBox` pushes direct text edits to bindings; changing a selection's
+  foreground keeps its other formatting attributes
+- Rich-text spans follow the exact edit range, including undo and redo, rather
+  than guessing the edit location from a text diff
+- `DocumentEdit` reflows when a page setting changes, including direct changes
+  through `PageSettings`; print requests contain independent settings, pages
+  and rich-text document snapshots
+- `CodeEdit` locates syntax styles with binary search and ignores braces inside
+  C# raw string literals when it builds folds
 
 ### Accessibility
 
