@@ -26,6 +26,8 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
 {
     private readonly RichTextDocument _document = new();
     private readonly List<DocumentPage> _pages = [];
+    private DocumentPageSettings _pageSettings = new();
+    private bool _pageSettingsSubscribed;
     /// <summary>Wrapped lines: start index and length in the document text.</summary>
     private readonly List<(int Start, int Length)> _visualLines = [];
     private float _headerBand;
@@ -112,7 +114,46 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
 
     public RichTextDocument Document => _document;
 
-    public DocumentPageSettings PageSettings { get; set; } = new();
+    public DocumentPageSettings PageSettings
+    {
+        get => _pageSettings;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (ReferenceEquals(_pageSettings, value)) return;
+
+            if (_pageSettingsSubscribed)
+                _pageSettings.Changed -= OnPageSettingsChanged;
+
+            _pageSettings = value;
+
+            if (_pageSettingsSubscribed)
+                _pageSettings.Changed += OnPageSettingsChanged;
+
+            OnPageSettingsChanged(this, EventArgs.Empty);
+        }
+    }
+
+    protected override void OnAttached()
+    {
+        base.OnAttached();
+        _pageSettings.Changed += OnPageSettingsChanged;
+        _pageSettingsSubscribed = true;
+    }
+
+    protected override void OnDetached()
+    {
+        _pageSettings.Changed -= OnPageSettingsChanged;
+        _pageSettingsSubscribed = false;
+        base.OnDetached();
+    }
+
+    private void OnPageSettingsChanged(object? sender, EventArgs e)
+    {
+        _layoutDirty = true;
+        InvalidateMeasure();
+        InvalidateVisual();
+    }
 
     public IReadOnlyList<DocumentPage> Pages
     {
@@ -212,12 +253,26 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
     public void Print()
     {
         EnsureLayout();
+        var documentSnapshot = new RichTextDocument { Content = _document.Content };
+        foreach (RichTextSpan span in _document.Spans)
+            documentSnapshot.ApplyStyle(span.Start, span.Length, span.Style);
+
+        var settingsSnapshot = new DocumentPageSettings
+        {
+            Paper = PageSettings.Paper,
+            Orientation = PageSettings.Orientation,
+            Margins = PageSettings.Margins,
+            HeaderText = PageSettings.HeaderText,
+            FooterText = PageSettings.FooterText,
+            ShowPageNumbers = PageSettings.ShowPageNumbers,
+        };
+
         PrintRequested?.Invoke(this, new DocumentPrintRequest
         {
-            Settings = PageSettings,
-            Pages = _pages.ToList(),
+            Settings = settingsSnapshot,
+            Pages = _pages.Select(page => new DocumentPage(page.Index, page.TextStart, page.TextLength)).ToArray(),
             PlainText = _document.Content,
-            Document = _document,
+            Document = documentSnapshot,
         });
     }
 

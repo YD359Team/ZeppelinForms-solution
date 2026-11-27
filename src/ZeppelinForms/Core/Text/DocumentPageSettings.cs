@@ -51,17 +51,82 @@ public readonly struct PageSize : IEquatable<PageSize>
 /// <summary>Margins, size, orientation and header/footer slots for a document.</summary>
 public sealed class DocumentPageSettings
 {
-    public PageSize Paper { get; set; } = PageSize.A4;
-    public PageOrientation Orientation { get; set; } = PageOrientation.Portrait;
+    private PageSize _paper = PageSize.A4;
+    private PageOrientation _orientation;
+    private Thickness _margins = new(96, 96, 96, 96);
+    private string? _headerText;
+    private string? _footerText;
+    private bool _showPageNumbers = true;
+
+    internal event EventHandler? Changed;
+
+    public PageSize Paper
+    {
+        get => _paper;
+        set
+        {
+            if (_paper == value) return;
+            _paper = value;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public PageOrientation Orientation
+    {
+        get => _orientation;
+        set
+        {
+            if (_orientation == value) return;
+            _orientation = value;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     /// <summary>Page margins in DIPs.</summary>
-    public Thickness Margins { get; set; } = new(96, 96, 96, 96); // 1 inch
+    public Thickness Margins
+    {
+        get => _margins;
+        set
+        {
+            if (EqualityComparer<Thickness>.Default.Equals(_margins, value)) return;
+            _margins = value;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
-    public string? HeaderText { get; set; }
-    public string? FooterText { get; set; }
+    public string? HeaderText
+    {
+        get => _headerText;
+        set
+        {
+            if (_headerText == value) return;
+            _headerText = value;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public string? FooterText
+    {
+        get => _footerText;
+        set
+        {
+            if (_footerText == value) return;
+            _footerText = value;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     /// <summary>When true, footer shows <c>Page N</c> after <see cref="FooterText"/>.</summary>
-    public bool ShowPageNumbers { get; set; } = true;
+    public bool ShowPageNumbers
+    {
+        get => _showPageNumbers;
+        set
+        {
+            if (_showPageNumbers == value) return;
+            _showPageNumbers = value;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     public PageSize EffectiveSize => Paper.For(Orientation);
 

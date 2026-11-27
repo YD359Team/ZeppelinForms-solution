@@ -336,6 +336,42 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+        public void DirectPageSettingsChangesInvalidateTheLayout()
+        {
+            var doc = new DocumentEdit
+            {
+                Size = new Size(500, 400),
+                Font = Font.Default.WithSize(12),
+                Text = string.Join("\n", Enumerable.Repeat("line of text", 200)),
+            };
+            Show(doc);
+            int originalPages = doc.Pages.Count;
+
+            doc.PageSettings.Paper = new PageSize(300, 300);
+
+            Assert.True(doc.Pages.Count > originalPages);
+        }
+
+        [Fact]
+        public void PrintRequestKeepsAnIndependentDocumentAndSettingsSnapshot()
+        {
+            var doc = new DocumentEdit { Text = "original", Size = new Size(500, 400) };
+            Show(doc);
+            DocumentPrintRequest? request = null;
+            doc.PrintRequested += (_, value) => request = value;
+
+            doc.Print();
+            Assert.NotNull(request);
+
+            doc.PageSettings.Margins = new Thickness(10);
+            doc.Text = "changed";
+
+            Assert.Equal("original", request!.PlainText);
+            Assert.Equal("original", request.Document.Content);
+            Assert.NotEqual(10, request.Settings.Margins.Left);
+        }
+
+        [Fact]
         public void DocumentEditUndoRestoresTheText()
         {
             var doc = new DocumentEdit { Text = "page", Size = new Size(400, 300) };
