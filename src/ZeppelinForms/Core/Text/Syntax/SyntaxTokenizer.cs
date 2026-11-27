@@ -41,10 +41,19 @@ public sealed class SyntaxTokenizer
 
     public SyntaxStyle? StyleAt(int index)
     {
-        // linear scan is fine for moderate files; binary search when tokens grow large
-        foreach (SyntaxToken token in _tokens)
+        int low = 0;
+        int high = _tokens.Count - 1;
+
+        while (low <= high)
         {
-            if (index >= token.Start && index < token.End)
+            int middle = low + ((high - low) >> 1);
+            SyntaxToken token = _tokens[middle];
+
+            if (index < token.Start)
+                high = middle - 1;
+            else if (index >= token.End)
+                low = middle + 1;
+            else
                 return token.Style;
         }
 

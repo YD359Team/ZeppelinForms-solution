@@ -34,6 +34,18 @@ public sealed class NewTextControlsTests
     }
 
     [Fact]
+    public void StyleLookupFindsTokensNearTheEndOfALargeDocument()
+    {
+        var tokenizer = new SyntaxTokenizer(SyntaxRuleSet.CSharp());
+        string text = string.Concat(Enumerable.Repeat("class Name ", 2_000));
+        tokenizer.Retokenize(text);
+
+        Assert.Equal(tokenizer.Rules.DefaultStyle, tokenizer.StyleAt(text.Length - 1));
+        Assert.Equal(tokenizer.Rules.DefaultStyle, tokenizer.StyleAt(-1));
+        Assert.Equal(tokenizer.Rules.DefaultStyle, tokenizer.StyleAt(text.Length));
+    }
+
+    [Fact]
     public void AStringAndACommentWinOverKeywords()
     {
         var tokenizer = new SyntaxTokenizer(SyntaxRuleSet.CSharp());
