@@ -226,11 +226,15 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         bool verbatim = false;
         bool inRawString = false;
         int rawQuoteCount = 0;
+        int currentLine = 0;
 
         for (int i = 0; i < text.Length; i++)
         {
             char c = text[i];
             char next = i + 1 < text.Length ? text[i + 1] : '\0';
+
+            if (c == '\n')
+                currentLine++;
 
             if (inRawString)
             {
@@ -328,11 +332,11 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             if (c == '\'') { inChar = true; continue; }
 
             if (c == '{')
-                stack.Push(_document.ToPosition(i).Line);
+                stack.Push(currentLine);
             else if (c == '}' && stack.Count > 0)
             {
                 int openLine = stack.Pop();
-                int closeLine = _document.ToPosition(i).Line;
+                int closeLine = currentLine;
                 if (closeLine > openLine)
                     _folds.Add(new FoldRegion(openLine, closeLine));
             }
