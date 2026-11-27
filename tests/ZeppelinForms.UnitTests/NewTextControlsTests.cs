@@ -210,7 +210,8 @@ public sealed class NewTextEditorTests
     {
         var edit = new CodeEdit { Text = "x", Size = new Size(400, 200) };
         Form form = Show(edit);
-        HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 20, edit.GetAbsolutePosition().Y + 10);
+        HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 60, edit.GetAbsolutePosition().Y + 10);
+        edit.Document.SetCaret(0);
         edit.TextColor = new Color(255, 0, 0, 0);
 
         var recorder = new CaretColorRecorder();

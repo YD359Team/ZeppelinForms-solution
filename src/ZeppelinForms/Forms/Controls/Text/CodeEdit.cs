@@ -926,6 +926,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 high = middle;
         }
 
+        Color plainColor = _tokenizer.Rules.DefaultStyle?.Foreground ?? defaultColor;
         int lineEnd = lineStart + lineLen;
         int cursor = lineStart;
         var runs = new List<TextRun>();
@@ -949,7 +950,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             int start = Math.Max(cursor, token.Start);
             int end = Math.Min(lineEnd, token.End);
             if (start > cursor)
-                AddRun(cursor, start, defaultColor);
+                AddRun(cursor, start, plainColor);
 
             if (end > start)
             {
@@ -959,7 +960,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         }
 
         if (cursor < lineEnd)
-            AddRun(cursor, lineEnd, defaultColor);
+            AddRun(cursor, lineEnd, plainColor);
 
         if (runs.Count > 0)
             g.DrawRuns(runs, new Rectangle(x, y, Math.Max(1, LocalBounds.Width), lineHeight),
