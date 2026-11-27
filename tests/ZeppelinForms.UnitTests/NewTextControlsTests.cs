@@ -198,12 +198,12 @@ public sealed class NewTextEditorTests
         }
 
         private sealed class CaretColorRecorder : HeadlessGraphics
-    {
-        public List<(Rectangle Bounds, Color Color)> Fills { get; } = [];
+        {
+            public List<(Rectangle Bounds, Color Color)> Fills { get; } = [];
 
-        public override void FillRectangle(Rectangle rect, Color color) =>
-            Fills.Add((rect, color));
-    }
+            public override void FillRectangle(Rectangle rect, Color color) =>
+                Fills.Add((rect, color));
+        }
 
     [Fact]
     public void CodeEditUsesAReadableCaretColorOnADarkTheme()
