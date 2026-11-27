@@ -32,6 +32,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     private bool _dragging;
     private readonly HashSet<int> _foldedLines = []; // start line of a fold
     private readonly List<FoldRegion> _folds = [];
+    private HashSet<int>? _pendingFoldAnchors;
     private readonly List<string> _completionItems = [];
     private int _completionIndex = -1;
     private bool _completionOpen;
@@ -49,8 +50,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         SetControlDefault(BackgroundProperty, new Color(255, 30, 30, 30));
         SetControlDefault(TextColorProperty, new Color(255, 212, 212, 212));
 
-        _document.EditApplied += (position, removedLength, insertedLength) =>
-            _tokenizer?.ApplyEdit(_document.Text, position, removedLength, insertedLength);
+        _document.EditApplied += OnDocumentEditApplied;
 
         _document.Changed += (_, _) =>
         {
@@ -58,6 +58,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 CloseCompletion();
 
             RebuildFolds();
+            RestoreFoldStateAfterEdit();
             if (!_writingText)
                 NotifyBoundValueChanged(TextProperty, _document.Text);
             TextChanged?.Invoke(this, EventArgs.Empty);
@@ -211,6 +212,46 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         InvalidateVisual();
     }
 
+    private void OnDocumentEditApplied(int position, int removedLength, int insertedLength)
+    {
+        // Preserve folds by the opening brace's character offset, not its old line.
+        // Line numbers are unstable when text is inserted or removed above a region.
+        int removedEnd = position + removedLength;
+        int offsetDelta = insertedLength - removedLength;
+        var anchors = new HashSet<int>();
+
+        foreach (FoldRegion fold in _folds)
+        {
+            if (!_foldedLines.Contains(fold.StartLine))
+                continue;
+
+            if (fold.StartIndex < position)
+                anchors.Add(fold.StartIndex);
+            else if (fold.StartIndex >= removedEnd)
+                anchors.Add(fold.StartIndex + offsetDelta);
+            // An opening brace inside the replaced range no longer identifies
+            // the same region, so that fold is intentionally discarded.
+        }
+
+        _pendingFoldAnchors = anchors;
+        _tokenizer?.ApplyEdit(_document.Text, position, removedLength, insertedLength);
+    }
+
+    private void RestoreFoldStateAfterEdit()
+    {
+        if (_pendingFoldAnchors is not { } anchors)
+            return;
+
+        _foldedLines.Clear();
+        foreach (FoldRegion fold in _folds)
+        {
+            if (anchors.Contains(fold.StartIndex))
+                _foldedLines.Add(fold.StartLine);
+        }
+
+        _pendingFoldAnchors = null;
+    }
+
     private void RebuildFolds()
     {
         _folds.Clear();
@@ -218,7 +259,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         // Structural folds come from braces in the text, not from highlight BlockRules
         // (strings/comments also contain braces that must be ignored).
         string text = _document.Text;
-        var stack = new Stack<int>();
+        var stack = new Stack<(int Line, int Index)>();
         bool inLineComment = false;
         bool inBlockComment = false;
         bool inString = false;
@@ -332,13 +373,13 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             if (c == '\'') { inChar = true; continue; }
 
             if (c == '{')
-                stack.Push(currentLine);
+                stack.Push((currentLine, i));
             else if (c == '}' && stack.Count > 0)
             {
-                int openLine = stack.Pop();
+                (int openLine, int openIndex) = stack.Pop();
                 int closeLine = currentLine;
                 if (closeLine > openLine)
-                    _folds.Add(new FoldRegion(openLine, closeLine));
+                    _folds.Add(new FoldRegion(openLine, closeLine, openIndex));
             }
         }
     }
@@ -1060,7 +1101,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     protected override Size MeasureOverride(Size availableSize) =>
         new(Math.Min(availableSize.Width, 400), Math.Min(availableSize.Height, 240));
 
-    private readonly record struct FoldRegion(int StartLine, int EndLine);
+    private readonly record struct FoldRegion(int StartLine, int EndLine, int StartIndex);
     /// <inheritdoc />
     protected override List<MenuItem>? GetDefaultContextMenu()
     {

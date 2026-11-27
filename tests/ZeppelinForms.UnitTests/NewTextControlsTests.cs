@@ -302,6 +302,48 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+        public void FoldingStateMovesWithItsBlockWhenLinesAreInsertedBeforeIt()
+        {
+            var edit = new CodeEdit { Text = "{\n  body\n}\n", Size = new Size(400, 200) };
+            Show(edit);
+            edit.ToggleFold(0);
+
+            edit.Document.SetCaret(0);
+            edit.Document.Insert("// header\n");
+
+            Assert.Contains(1, edit.FoldedLineStarts);
+            Assert.DoesNotContain(0, edit.FoldedLineStarts);
+            Assert.Contains(edit.FoldRegions, fold => fold.StartLine == 1 && fold.EndLine == 3);
+        }
+
+        [Fact]
+        public void EditingInsideAFoldedBlockKeepsItFolded()
+        {
+            var edit = new CodeEdit { Text = "{\n  body\n}\n", Size = new Size(400, 200) };
+            Show(edit);
+            edit.ToggleFold(0);
+
+            edit.Document.SetCaret(4);
+            edit.Document.Insert("new ");
+
+            Assert.Contains(0, edit.FoldedLineStarts);
+        }
+
+        [Fact]
+        public void RemovingAFoldOpeningBraceDiscardsItsFoldState()
+        {
+            var edit = new CodeEdit { Text = "{\n  body\n}\n", Size = new Size(400, 200) };
+            Show(edit);
+            edit.ToggleFold(0);
+
+            edit.Document.SetCaret(1);
+            edit.Document.Backspace();
+
+            Assert.Empty(edit.FoldedLineStarts);
+            Assert.Empty(edit.FoldRegions);
+        }
+
+        [Fact]
         public void HighlightOccurrencesClears()
         {
             var edit = new CodeEdit { Text = "foo bar foo", Size = new Size(400, 200) };
