@@ -198,7 +198,30 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
-        public void CodeEditIgnoresBracesInsideInterpolatedRawStrings()
+        private sealed class CaretColorRecorder : HeadlessGraphics
+    {
+        public List<(Rectangle Bounds, Color Color)> Fills { get; } = [];
+
+        public override void FillRectangle(Rectangle rect, Color color) =>
+            Fills.Add((rect, color));
+    }
+
+    [Fact]
+    public void CodeEditUsesAReadableCaretColorOnADarkTheme()
+    {
+        var edit = new CodeEdit { Text = "x", Size = new Size(400, 200) };
+        Form form = Show(edit);
+        HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 20, edit.GetAbsolutePosition().Y + 10);
+        edit.TextColor = new Color(255, 0, 0, 0);
+
+        var recorder = new CaretColorRecorder();
+        ElementTreeRenderer.Draw(form.Content!, recorder);
+
+        Color readable = new(255, 212, 212, 212);
+        Assert.Contains(recorder.Fills, fill => fill.Bounds.Width == 1 && fill.Color == readable);
+    }
+
+    public void CodeEditIgnoresBracesInsideInterpolatedRawStrings()
         {
             var edit = new CodeEdit
             {

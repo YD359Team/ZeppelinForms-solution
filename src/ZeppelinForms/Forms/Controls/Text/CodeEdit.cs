@@ -912,34 +912,58 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             return;
         }
 
-        var runs = new List<TextRun>();
-        int cursor = 0;
-        while (cursor < lineLen)
+        // Tokens are sorted and non-overlapping. Walk only the ranges that touch this
+        // line instead of asking StyleAt for every character on every repaint.
+        IReadOnlyList<SyntaxToken> tokens = _tokenizer.Tokens;
+        int low = 0;
+        int high = tokens.Count;
+        while (low < high)
         {
-            int abs = lineStart + cursor;
-            SyntaxStyle? style = _tokenizer.StyleAt(abs);
-            int runEnd = cursor + 1;
-            while (runEnd < lineLen && SameForeground(_tokenizer.StyleAt(lineStart + runEnd), style))
-                runEnd++;
+            int middle = low + ((high - low) >> 1);
+            if (tokens[middle].End <= lineStart)
+                low = middle + 1;
+            else
+                high = middle;
+        }
 
-            runs.Add(new TextRun(lineText[cursor..runEnd])
+        int lineEnd = lineStart + lineLen;
+        int cursor = lineStart;
+        var runs = new List<TextRun>();
+
+        void AddRun(int start, int end, Color color)
+        {
+            if (end <= start) return;
+
+            runs.Add(new TextRun(lineText.Substring(start - lineStart, end - start))
             {
                 Font = font,
-                Color = style?.Foreground ?? defaultColor,
+                Color = color,
             });
-            cursor = runEnd;
         }
+
+        for (int i = low; i < tokens.Count; i++)
+        {
+            SyntaxToken token = tokens[i];
+            if (token.Start >= lineEnd) break;
+
+            int start = Math.Max(cursor, token.Start);
+            int end = Math.Min(lineEnd, token.End);
+            if (start > cursor)
+                AddRun(cursor, start, defaultColor);
+
+            if (end > start)
+            {
+                AddRun(start, end, token.Style.Foreground ?? defaultColor);
+                cursor = end;
+            }
+        }
+
+        if (cursor < lineEnd)
+            AddRun(cursor, lineEnd, defaultColor);
 
         if (runs.Count > 0)
             g.DrawRuns(runs, new Rectangle(x, y, Math.Max(1, LocalBounds.Width), lineHeight),
                 font, defaultColor, HorizontalContentAlignment.Left, VerticalContentAlignment.Top);
-    }
-
-    private static bool SameForeground(SyntaxStyle? a, SyntaxStyle? b)
-    {
-        if (ReferenceEquals(a, b)) return true;
-        if (a is null || b is null) return a is null && b is null;
-        return a.Foreground == b.Foreground;
     }
 
     private void DrawCaret(Graphics g, float gutter, Font font, float lineHeight)
@@ -956,16 +980,17 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         TextLineLayout layout = TextMeasurer.LayOutLine(lineText, font, Core.Text.FlowDirection.LeftToRight);
         float x = gutter + Padding.Left + layout.CaretX(Math.Clamp(col, 0, lineText.Length));
 
+        Color caretColor = ResolveEditorTextColor();
         if (IsComposing)
         {
             float compW = TextMeasurer.Current.MeasureTextWidth(_composition, _composition.Length, font);
-            g.DrawText(_composition, new Point(x, y), TextColor, font);
-            g.DrawRectangle(new Rectangle(x, y + lineHeight - 2, Math.Max(2, compW), 1), TextColor, 1);
+            g.DrawText(_composition, new Point(x, y), caretColor, font);
+            g.DrawRectangle(new Rectangle(x, y + lineHeight - 2, Math.Max(2, compW), 1), caretColor, 1);
             int cc = Math.Min(_compositionCursor, _composition.Length);
             x += TextMeasurer.Current.MeasureTextWidth(_composition, cc, font);
         }
 
-        g.FillRectangle(new Rectangle(x, y, 1, lineHeight), TextColor);
+        g.FillRectangle(new Rectangle(x, y, 1, lineHeight), caretColor);
 
         if (IsFocused)
             ReportTextInputArea(new Rectangle(x, y, 1, lineHeight));
