@@ -486,6 +486,34 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+        public void IncrementalFoldParsingHandlesVerbatimInterpolationWithLineComments()
+        {
+            string source =
+                "{\\n" +
+                "  var text = $@\"{Format(\\n" +
+                "    // comment with an ignored } brace\\n" +
+                "    \"nested\"\\n" +
+                "  )}\";\\n" +
+                "}\\n";
+            var edit = new CodeEdit { Text = source, Size = new Size(400, 200) };
+            Show(edit);
+
+            Assert.Single(edit.FoldRegions);
+            Assert.Equal((0, 5), edit.FoldRegions[0]);
+
+            int comment = edit.Text!.IndexOf("ignored", StringComparison.Ordinal);
+            edit.Document.SetCaret(comment);
+            edit.Document.Insert("updated ");
+            AssertIncrementalFoldsMatchFullPass(edit);
+
+            Assert.True(edit.Document.Undo());
+            AssertIncrementalFoldsMatchFullPass(edit);
+
+            Assert.True(edit.Document.Redo());
+            AssertIncrementalFoldsMatchFullPass(edit);
+        }
+
+        [Fact]
         public void IncrementalFoldParsingHandlesNestedInterpolatedStringsAndComments()
         {
             const string source = "{\n  var text = $\"{Format($\"{value /* comment } */}\")}\";\n}\n";
