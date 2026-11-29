@@ -298,6 +298,8 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             _foldCheckpoints.Clear();
         }
 
+        // Structural folds come from braces in the text, not from highlight BlockRules
+        // (strings/comments also contain braces that must be ignored).
         string text = _document.Text;
         OpenBraceNode? openBraces = initialOpenBraces;
 
@@ -322,7 +324,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             {
                 currentLine++;
                 AddFoldCheckpoint(i, currentLine, inLineComment, inBlockComment,
-                    inString, inChar, verbatim, inRawString, rawQuoteCount, stack);
+                    inString, inChar, verbatim, inRawString, rawQuoteCount, openBraces);
             }
 
             char c = text[i];
@@ -440,7 +442,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         {
             currentLine++;
             AddFoldCheckpoint(text.Length, currentLine, inLineComment, inBlockComment,
-                inString, inChar, verbatim, inRawString, rawQuoteCount, stack);
+                inString, inChar, verbatim, inRawString, rawQuoteCount, openBraces);
         }
     }
 
