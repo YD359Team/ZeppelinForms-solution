@@ -37,6 +37,7 @@ ZeppelinForms.Accessibility.AccessibilityPeer.RaisePropertyChanged(ZeppelinForms
 ZeppelinForms.Accessibility.AccessibilityPeer.RaiseStructureChanged() -> void
 ZeppelinForms.Accessibility.AccessibilityProperty
 ZeppelinForms.Accessibility.AccessibilityProperty.Bounds = 5 -> ZeppelinForms.Accessibility.AccessibilityProperty
+ZeppelinForms.Accessibility.AccessibilityProperty.Caret = 6 -> ZeppelinForms.Accessibility.AccessibilityProperty
 ZeppelinForms.Accessibility.AccessibilityProperty.Description = 1 -> ZeppelinForms.Accessibility.AccessibilityProperty
 ZeppelinForms.Accessibility.AccessibilityProperty.Name = 0 -> ZeppelinForms.Accessibility.AccessibilityProperty
 ZeppelinForms.Accessibility.AccessibilityProperty.Range = 3 -> ZeppelinForms.Accessibility.AccessibilityProperty
@@ -110,6 +111,8 @@ ZeppelinForms.Accessibility.Peers.ChartPeer
 ZeppelinForms.Accessibility.Peers.ChartPeer.ChartPeer(ZeppelinForms.Forms.Controls.Charts.ChartBase! owner) -> void
 ZeppelinForms.Accessibility.Peers.CheckBoxPeer
 ZeppelinForms.Accessibility.Peers.CheckBoxPeer.CheckBoxPeer(ZeppelinForms.Forms.Controls.CheckBox! owner) -> void
+ZeppelinForms.Accessibility.Peers.CodeEditPeer
+ZeppelinForms.Accessibility.Peers.CodeEditPeer.CodeEditPeer(ZeppelinForms.Forms.Controls.Text.CodeEdit! owner) -> void
 ZeppelinForms.Accessibility.Peers.ComboBoxPeer
 ZeppelinForms.Accessibility.Peers.ComboBoxPeer.ComboBoxPeer(ZeppelinForms.Forms.Controls.CheckedComboBox! owner) -> void
 ZeppelinForms.Accessibility.Peers.ComboBoxPeer.ComboBoxPeer(ZeppelinForms.Forms.Controls.ColorPicker! owner) -> void
@@ -122,6 +125,8 @@ ZeppelinForms.Accessibility.Peers.DataGridHeaderRowPeer
 ZeppelinForms.Accessibility.Peers.DataGridPeer
 ZeppelinForms.Accessibility.Peers.DataGridPeer.DataGridPeer(ZeppelinForms.Forms.Controls.DataGrid.DataGridView! owner) -> void
 ZeppelinForms.Accessibility.Peers.DataGridRowPeer
+ZeppelinForms.Accessibility.Peers.DocumentEditPeer
+ZeppelinForms.Accessibility.Peers.DocumentEditPeer.DocumentEditPeer(ZeppelinForms.Forms.Controls.Text.DocumentEdit! owner) -> void
 ZeppelinForms.Accessibility.Peers.GalleryItemPeer
 ZeppelinForms.Accessibility.Peers.GroupPeer
 ZeppelinForms.Accessibility.Peers.GroupPeer.GroupPeer(ZeppelinForms.Forms.Controls.GroupBox! owner) -> void
@@ -163,6 +168,8 @@ ZeppelinForms.Accessibility.Peers.RangeSliderPeer.RangeSliderPeer(ZeppelinForms.
 ZeppelinForms.Accessibility.Peers.RangeThumbPeer
 ZeppelinForms.Accessibility.Peers.RefreshContainerPeer
 ZeppelinForms.Accessibility.Peers.RefreshContainerPeer.RefreshContainerPeer(ZeppelinForms.Forms.Controls.RefreshContainer! owner) -> void
+ZeppelinForms.Accessibility.Peers.RichTextBoxPeer
+ZeppelinForms.Accessibility.Peers.RichTextBoxPeer.RichTextBoxPeer(ZeppelinForms.Forms.Controls.Text.RichTextBox! owner) -> void
 ZeppelinForms.Accessibility.Peers.ScrollBarPeer
 ZeppelinForms.Accessibility.Peers.ScrollBarPeer.ScrollBarPeer(ZeppelinForms.Forms.Controls.ScrollBar! owner) -> void
 ZeppelinForms.Accessibility.Peers.SeparatorPeer
@@ -279,6 +286,17 @@ ZeppelinForms.App.StartupTheme.get -> ZeppelinForms.Theming.Theme?
 ZeppelinForms.App.StartupTheme.init -> void
 ZeppelinForms.Assets
 ZeppelinForms.Clipboard
+ZeppelinForms.Core.Caching.DiskCache
+ZeppelinForms.Core.Caching.DiskCache.Clear() -> void
+ZeppelinForms.Core.Caching.DiskCache.Contains(string! key) -> bool
+ZeppelinForms.Core.Caching.DiskCache.Directory.get -> string!
+ZeppelinForms.Core.Caching.DiskCache.DiskCache(string! directory, long maxBytes) -> void
+ZeppelinForms.Core.Caching.DiskCache.MaxBytes.get -> long
+ZeppelinForms.Core.Caching.DiskCache.ReadAsync(string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<byte[]?>!
+ZeppelinForms.Core.Caching.DiskCache.Remove(string! key) -> bool
+ZeppelinForms.Core.Caching.DiskCache.Size.get -> long
+ZeppelinForms.Core.Caching.DiskCache.Trim() -> void
+ZeppelinForms.Core.Caching.DiskCache.WriteAsync(string! key, System.ReadOnlyMemory<byte> data, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 ZeppelinForms.Core.Collections.ObservableCollectionExtensions
 ZeppelinForms.Core.Collections.ObservableCollectionExtensions.extension<T>(System.Collections.ObjectModel.ObservableCollection<T>!)
 ZeppelinForms.Core.Collections.ObservableCollectionExtensions.extension<T>(System.Collections.ObjectModel.ObservableCollection<T>!).AddRange(System.Collections.Generic.IEnumerable<T>! items) -> void
@@ -446,9 +464,159 @@ ZeppelinForms.Core.Markdown.TextInline.Equals(ZeppelinForms.Core.Markdown.TextIn
 ZeppelinForms.Core.Markdown.TextInline.Text.get -> string!
 ZeppelinForms.Core.Markdown.TextInline.Text.init -> void
 ZeppelinForms.Core.Markdown.TextInline.TextInline(string! Text) -> void
+ZeppelinForms.Core.Text.DocumentPage
+ZeppelinForms.Core.Text.DocumentPage.DocumentPage(int index, int textStart, int textLength) -> void
+ZeppelinForms.Core.Text.DocumentPage.Index.get -> int
+ZeppelinForms.Core.Text.DocumentPage.TextEnd.get -> int
+ZeppelinForms.Core.Text.DocumentPage.TextLength.get -> int
+ZeppelinForms.Core.Text.DocumentPage.TextStart.get -> int
+ZeppelinForms.Core.Text.DocumentPageSettings
+ZeppelinForms.Core.Text.DocumentPageSettings.ContentHeight.get -> float
+ZeppelinForms.Core.Text.DocumentPageSettings.ContentWidth.get -> float
+ZeppelinForms.Core.Text.DocumentPageSettings.DocumentPageSettings() -> void
+ZeppelinForms.Core.Text.DocumentPageSettings.EffectiveSize.get -> ZeppelinForms.Core.Text.PageSize
+ZeppelinForms.Core.Text.DocumentPageSettings.FooterText.get -> string?
+ZeppelinForms.Core.Text.DocumentPageSettings.FooterText.set -> void
+ZeppelinForms.Core.Text.DocumentPageSettings.HeaderText.get -> string?
+ZeppelinForms.Core.Text.DocumentPageSettings.HeaderText.set -> void
+ZeppelinForms.Core.Text.DocumentPageSettings.Margins.get -> ZeppelinForms.Drawing.Primitives.Thickness
+ZeppelinForms.Core.Text.DocumentPageSettings.Margins.set -> void
+ZeppelinForms.Core.Text.DocumentPageSettings.Orientation.get -> ZeppelinForms.Core.Text.PageOrientation
+ZeppelinForms.Core.Text.DocumentPageSettings.Orientation.set -> void
+ZeppelinForms.Core.Text.DocumentPageSettings.Paper.get -> ZeppelinForms.Core.Text.PageSize
+ZeppelinForms.Core.Text.DocumentPageSettings.Paper.set -> void
+ZeppelinForms.Core.Text.DocumentPageSettings.ShowPageNumbers.get -> bool
+ZeppelinForms.Core.Text.DocumentPageSettings.ShowPageNumbers.set -> void
+ZeppelinForms.Core.Text.DocumentPrintRequest
+ZeppelinForms.Core.Text.DocumentPrintRequest.Document.get -> ZeppelinForms.Core.Text.RichTextDocument!
+ZeppelinForms.Core.Text.DocumentPrintRequest.Document.init -> void
+ZeppelinForms.Core.Text.DocumentPrintRequest.DocumentPrintRequest() -> void
+ZeppelinForms.Core.Text.DocumentPrintRequest.Pages.get -> System.Collections.Generic.IReadOnlyList<ZeppelinForms.Core.Text.DocumentPage!>!
+ZeppelinForms.Core.Text.DocumentPrintRequest.Pages.init -> void
+ZeppelinForms.Core.Text.DocumentPrintRequest.PlainText.get -> string!
+ZeppelinForms.Core.Text.DocumentPrintRequest.PlainText.init -> void
+ZeppelinForms.Core.Text.DocumentPrintRequest.Settings.get -> ZeppelinForms.Core.Text.DocumentPageSettings!
+ZeppelinForms.Core.Text.DocumentPrintRequest.Settings.init -> void
 ZeppelinForms.Core.Text.FlowDirection
 ZeppelinForms.Core.Text.FlowDirection.LeftToRight = 0 -> ZeppelinForms.Core.Text.FlowDirection
 ZeppelinForms.Core.Text.FlowDirection.RightToLeft = 1 -> ZeppelinForms.Core.Text.FlowDirection
+ZeppelinForms.Core.Text.PageOrientation
+ZeppelinForms.Core.Text.PageOrientation.Landscape = 1 -> ZeppelinForms.Core.Text.PageOrientation
+ZeppelinForms.Core.Text.PageOrientation.Portrait = 0 -> ZeppelinForms.Core.Text.PageOrientation
+ZeppelinForms.Core.Text.PageSize
+ZeppelinForms.Core.Text.PageSize.Equals(ZeppelinForms.Core.Text.PageSize other) -> bool
+ZeppelinForms.Core.Text.PageSize.For(ZeppelinForms.Core.Text.PageOrientation orientation) -> ZeppelinForms.Core.Text.PageSize
+ZeppelinForms.Core.Text.PageSize.Height.get -> float
+ZeppelinForms.Core.Text.PageSize.PageSize() -> void
+ZeppelinForms.Core.Text.PageSize.PageSize(float width, float height) -> void
+ZeppelinForms.Core.Text.PageSize.Width.get -> float
+ZeppelinForms.Core.Text.RichTextDocument
+ZeppelinForms.Core.Text.RichTextDocument.ApplyStyle(int start, int length, ZeppelinForms.Core.Text.RichTextStyle style) -> void
+ZeppelinForms.Core.Text.RichTextDocument.ApplyStyleToSelection(ZeppelinForms.Core.Text.RichTextStyle style) -> void
+ZeppelinForms.Core.Text.RichTextDocument.BuildRuns(int start, int length, ZeppelinForms.Drawing.Font! baseFont, ZeppelinForms.Drawing.Primitives.Color baseColor) -> System.Collections.Generic.List<ZeppelinForms.Drawing.TextRun!>!
+ZeppelinForms.Core.Text.RichTextDocument.Changed -> System.EventHandler?
+ZeppelinForms.Core.Text.RichTextDocument.Content.get -> string!
+ZeppelinForms.Core.Text.RichTextDocument.Content.set -> void
+ZeppelinForms.Core.Text.RichTextDocument.GetStyleAt(int index) -> ZeppelinForms.Core.Text.RichTextStyle
+ZeppelinForms.Core.Text.RichTextDocument.NotifyEdit(int position, int removedLength, int insertedLength) -> void
+ZeppelinForms.Core.Text.RichTextDocument.RichTextDocument() -> void
+ZeppelinForms.Core.Text.RichTextDocument.Spans.get -> System.Collections.Generic.IReadOnlyList<ZeppelinForms.Core.Text.RichTextSpan!>!
+ZeppelinForms.Core.Text.RichTextDocument.Text.get -> ZeppelinForms.Core.Text.TextDocument!
+ZeppelinForms.Core.Text.RichTextDocument.ToPlainText() -> string!
+ZeppelinForms.Core.Text.RichTextDocument.ToSimpleMarkup() -> string!
+ZeppelinForms.Core.Text.RichTextSpan
+ZeppelinForms.Core.Text.RichTextSpan.Clone() -> ZeppelinForms.Core.Text.RichTextSpan!
+ZeppelinForms.Core.Text.RichTextSpan.End.get -> int
+ZeppelinForms.Core.Text.RichTextSpan.Length.get -> int
+ZeppelinForms.Core.Text.RichTextSpan.RichTextSpan(int start, int length, ZeppelinForms.Core.Text.RichTextStyle style) -> void
+ZeppelinForms.Core.Text.RichTextSpan.Start.get -> int
+ZeppelinForms.Core.Text.RichTextSpan.Style.get -> ZeppelinForms.Core.Text.RichTextStyle
+ZeppelinForms.Core.Text.RichTextStyle
+ZeppelinForms.Core.Text.RichTextStyle.Background.get -> ZeppelinForms.Drawing.Primitives.Color?
+ZeppelinForms.Core.Text.RichTextStyle.Background.init -> void
+ZeppelinForms.Core.Text.RichTextStyle.Bold.get -> bool
+ZeppelinForms.Core.Text.RichTextStyle.Bold.init -> void
+ZeppelinForms.Core.Text.RichTextStyle.Equals(ZeppelinForms.Core.Text.RichTextStyle other) -> bool
+ZeppelinForms.Core.Text.RichTextStyle.FontFamily.get -> string?
+ZeppelinForms.Core.Text.RichTextStyle.FontFamily.init -> void
+ZeppelinForms.Core.Text.RichTextStyle.FontSize.get -> float
+ZeppelinForms.Core.Text.RichTextStyle.FontSize.init -> void
+ZeppelinForms.Core.Text.RichTextStyle.Foreground.get -> ZeppelinForms.Drawing.Primitives.Color?
+ZeppelinForms.Core.Text.RichTextStyle.Foreground.init -> void
+ZeppelinForms.Core.Text.RichTextStyle.IsEmpty.get -> bool
+ZeppelinForms.Core.Text.RichTextStyle.Italic.get -> bool
+ZeppelinForms.Core.Text.RichTextStyle.Italic.init -> void
+ZeppelinForms.Core.Text.RichTextStyle.Overlay(ZeppelinForms.Core.Text.RichTextStyle other) -> ZeppelinForms.Core.Text.RichTextStyle
+ZeppelinForms.Core.Text.RichTextStyle.ResolveFont(ZeppelinForms.Drawing.Font! baseFont) -> ZeppelinForms.Drawing.Font!
+ZeppelinForms.Core.Text.RichTextStyle.RichTextStyle() -> void
+ZeppelinForms.Core.Text.RichTextStyle.Strikethrough.get -> bool
+ZeppelinForms.Core.Text.RichTextStyle.Strikethrough.init -> void
+ZeppelinForms.Core.Text.RichTextStyle.ToRun(string! text, ZeppelinForms.Drawing.Font! baseFont, ZeppelinForms.Drawing.Primitives.Color baseColor) -> ZeppelinForms.Drawing.TextRun!
+ZeppelinForms.Core.Text.RichTextStyle.Underline.get -> bool
+ZeppelinForms.Core.Text.RichTextStyle.Underline.init -> void
+ZeppelinForms.Core.Text.RichTextStyle.WithBackground(ZeppelinForms.Drawing.Primitives.Color color) -> ZeppelinForms.Core.Text.RichTextStyle
+ZeppelinForms.Core.Text.RichTextStyle.WithBold(bool bold = true) -> ZeppelinForms.Core.Text.RichTextStyle
+ZeppelinForms.Core.Text.RichTextStyle.WithForeground(ZeppelinForms.Drawing.Primitives.Color color) -> ZeppelinForms.Core.Text.RichTextStyle
+ZeppelinForms.Core.Text.RichTextStyle.WithItalic(bool italic = true) -> ZeppelinForms.Core.Text.RichTextStyle
+ZeppelinForms.Core.Text.RichTextStyle.WithUnderline(bool underline = true) -> ZeppelinForms.Core.Text.RichTextStyle
+ZeppelinForms.Core.Text.Syntax.BlockRule
+ZeppelinForms.Core.Text.Syntax.BlockRule.AllowNesting.get -> bool
+ZeppelinForms.Core.Text.Syntax.BlockRule.AllowNesting.init -> void
+ZeppelinForms.Core.Text.Syntax.BlockRule.BlockRule() -> void
+ZeppelinForms.Core.Text.Syntax.BlockRule.Close.get -> string!
+ZeppelinForms.Core.Text.Syntax.BlockRule.Close.init -> void
+ZeppelinForms.Core.Text.Syntax.BlockRule.EndsAtLineBreak.get -> bool
+ZeppelinForms.Core.Text.Syntax.BlockRule.EndsAtLineBreak.init -> void
+ZeppelinForms.Core.Text.Syntax.BlockRule.Escape.get -> char?
+ZeppelinForms.Core.Text.Syntax.BlockRule.Escape.init -> void
+ZeppelinForms.Core.Text.Syntax.BlockRule.Open.get -> string!
+ZeppelinForms.Core.Text.Syntax.BlockRule.Open.init -> void
+ZeppelinForms.Core.Text.Syntax.BlockRule.Style.get -> ZeppelinForms.Core.Text.Syntax.SyntaxStyle!
+ZeppelinForms.Core.Text.Syntax.BlockRule.Style.init -> void
+ZeppelinForms.Core.Text.Syntax.KeywordRule
+ZeppelinForms.Core.Text.Syntax.KeywordRule.IgnoreCase.get -> bool
+ZeppelinForms.Core.Text.Syntax.KeywordRule.IgnoreCase.init -> void
+ZeppelinForms.Core.Text.Syntax.KeywordRule.KeywordRule() -> void
+ZeppelinForms.Core.Text.Syntax.KeywordRule.Lexeme.get -> string!
+ZeppelinForms.Core.Text.Syntax.KeywordRule.Lexeme.init -> void
+ZeppelinForms.Core.Text.Syntax.KeywordRule.Style.get -> ZeppelinForms.Core.Text.Syntax.SyntaxStyle!
+ZeppelinForms.Core.Text.Syntax.KeywordRule.Style.init -> void
+ZeppelinForms.Core.Text.Syntax.SyntaxRuleSet
+ZeppelinForms.Core.Text.Syntax.SyntaxRuleSet.Blocks.get -> System.Collections.Generic.IList<ZeppelinForms.Core.Text.Syntax.BlockRule!>!
+ZeppelinForms.Core.Text.Syntax.SyntaxRuleSet.DefaultStyle.get -> ZeppelinForms.Core.Text.Syntax.SyntaxStyle?
+ZeppelinForms.Core.Text.Syntax.SyntaxRuleSet.DefaultStyle.init -> void
+ZeppelinForms.Core.Text.Syntax.SyntaxRuleSet.IsIdentifierPart.get -> System.Func<char, bool>?
+ZeppelinForms.Core.Text.Syntax.SyntaxRuleSet.IsIdentifierPart.init -> void
+ZeppelinForms.Core.Text.Syntax.SyntaxRuleSet.IsIdentifierStart.get -> System.Func<char, bool>?
+ZeppelinForms.Core.Text.Syntax.SyntaxRuleSet.IsIdentifierStart.init -> void
+ZeppelinForms.Core.Text.Syntax.SyntaxRuleSet.KeywordLexemes.get -> System.Collections.Generic.IEnumerable<string!>!
+ZeppelinForms.Core.Text.Syntax.SyntaxRuleSet.Keywords.get -> System.Collections.Generic.IList<ZeppelinForms.Core.Text.Syntax.KeywordRule!>!
+ZeppelinForms.Core.Text.Syntax.SyntaxRuleSet.NumberStyle.get -> ZeppelinForms.Core.Text.Syntax.SyntaxStyle?
+ZeppelinForms.Core.Text.Syntax.SyntaxRuleSet.NumberStyle.init -> void
+ZeppelinForms.Core.Text.Syntax.SyntaxRuleSet.SyntaxRuleSet() -> void
+ZeppelinForms.Core.Text.Syntax.SyntaxStyle
+ZeppelinForms.Core.Text.Syntax.SyntaxStyle.Background.get -> ZeppelinForms.Drawing.Primitives.Color?
+ZeppelinForms.Core.Text.Syntax.SyntaxStyle.Background.init -> void
+ZeppelinForms.Core.Text.Syntax.SyntaxStyle.Bold.get -> bool
+ZeppelinForms.Core.Text.Syntax.SyntaxStyle.Bold.init -> void
+ZeppelinForms.Core.Text.Syntax.SyntaxStyle.Foreground.get -> ZeppelinForms.Drawing.Primitives.Color?
+ZeppelinForms.Core.Text.Syntax.SyntaxStyle.Foreground.init -> void
+ZeppelinForms.Core.Text.Syntax.SyntaxStyle.Italic.get -> bool
+ZeppelinForms.Core.Text.Syntax.SyntaxStyle.Italic.init -> void
+ZeppelinForms.Core.Text.Syntax.SyntaxStyle.SyntaxStyle() -> void
+ZeppelinForms.Core.Text.Syntax.SyntaxToken
+ZeppelinForms.Core.Text.Syntax.SyntaxToken.End.get -> int
+ZeppelinForms.Core.Text.Syntax.SyntaxToken.Length.get -> int
+ZeppelinForms.Core.Text.Syntax.SyntaxToken.Start.get -> int
+ZeppelinForms.Core.Text.Syntax.SyntaxToken.Style.get -> ZeppelinForms.Core.Text.Syntax.SyntaxStyle!
+ZeppelinForms.Core.Text.Syntax.SyntaxToken.SyntaxToken() -> void
+ZeppelinForms.Core.Text.Syntax.SyntaxToken.SyntaxToken(int start, int length, ZeppelinForms.Core.Text.Syntax.SyntaxStyle! style) -> void
+ZeppelinForms.Core.Text.Syntax.SyntaxTokenizer
+ZeppelinForms.Core.Text.Syntax.SyntaxTokenizer.Retokenize(string! text) -> void
+ZeppelinForms.Core.Text.Syntax.SyntaxTokenizer.Rules.get -> ZeppelinForms.Core.Text.Syntax.SyntaxRuleSet!
+ZeppelinForms.Core.Text.Syntax.SyntaxTokenizer.StyleAt(int index) -> ZeppelinForms.Core.Text.Syntax.SyntaxStyle?
+ZeppelinForms.Core.Text.Syntax.SyntaxTokenizer.SyntaxTokenizer(ZeppelinForms.Core.Text.Syntax.SyntaxRuleSet! rules) -> void
+ZeppelinForms.Core.Text.Syntax.SyntaxTokenizer.Tokens.get -> System.Collections.Generic.IReadOnlyList<ZeppelinForms.Core.Text.Syntax.SyntaxToken>!
 ZeppelinForms.Core.Text.TextDocument
 ZeppelinForms.Core.Text.TextDocument.Backspace() -> void
 ZeppelinForms.Core.Text.TextDocument.CanRedo.get -> bool
@@ -522,12 +690,27 @@ ZeppelinForms.Core.ZfSynchronizationContext
 ZeppelinForms.Core.ZfSynchronizationContext.ZfSynchronizationContext(ZeppelinForms.IPlatformWindow! window) -> void
 ZeppelinForms.Data.Binding
 ZeppelinForms.Data.Binding.Mode.get -> ZeppelinForms.Data.BindingMode
+ZeppelinForms.Data.Binding.Options.get -> ZeppelinForms.Data.BindingOptions?
 ZeppelinForms.Data.Binding.Path.get -> ZeppelinForms.Data.BindingPath!
 ZeppelinForms.Data.Binding.Source.get -> object?
 ZeppelinForms.Data.Binding.UsesDataContext.get -> bool
 ZeppelinForms.Data.BindingMode
 ZeppelinForms.Data.BindingMode.OneWay = 0 -> ZeppelinForms.Data.BindingMode
 ZeppelinForms.Data.BindingMode.TwoWay = 1 -> ZeppelinForms.Data.BindingMode
+ZeppelinForms.Data.BindingOptions
+ZeppelinForms.Data.BindingOptions.BindingOptions() -> void
+ZeppelinForms.Data.BindingOptions.Converter.get -> ZeppelinForms.Data.IValueConverter?
+ZeppelinForms.Data.BindingOptions.Converter.init -> void
+ZeppelinForms.Data.BindingOptions.ConverterParameter.get -> object?
+ZeppelinForms.Data.BindingOptions.ConverterParameter.init -> void
+ZeppelinForms.Data.BindingOptions.Culture.get -> System.Globalization.CultureInfo?
+ZeppelinForms.Data.BindingOptions.Culture.init -> void
+ZeppelinForms.Data.BindingOptions.FallbackValue.get -> object?
+ZeppelinForms.Data.BindingOptions.FallbackValue.init -> void
+ZeppelinForms.Data.BindingOptions.StringFormat.get -> string?
+ZeppelinForms.Data.BindingOptions.StringFormat.init -> void
+ZeppelinForms.Data.BindingOptions.TargetNullValue.get -> object?
+ZeppelinForms.Data.BindingOptions.TargetNullValue.init -> void
 ZeppelinForms.Data.BindingPath
 ZeppelinForms.Data.BindingPath.BindingPath(string! text, System.Type! sourceType, System.Type! valueType, params ZeppelinForms.Data.BindingStep[]! steps) -> void
 ZeppelinForms.Data.BindingPath.Set.get -> System.Action<object!, object?>?
@@ -543,11 +726,14 @@ ZeppelinForms.Data.BindingStep.BindingStep() -> void
 ZeppelinForms.Data.BindingStep.BindingStep(string? name, System.Func<object!, object?>! get) -> void
 ZeppelinForms.Data.BindingStep.Get.get -> System.Func<object!, object?>!
 ZeppelinForms.Data.BindingStep.Name.get -> string?
+ZeppelinForms.Data.BindingStep.Stream.get -> ZeppelinForms.Data.StreamOperator?
+ZeppelinForms.Data.BindingStep.Stream.init -> void
 ZeppelinForms.Data.BindingValue
 ZeppelinForms.Data.BindingValue<TValue>
 ZeppelinForms.Data.BindingValue<TValue>.BindingValue(System.Func<object!, TValue>! get, System.Action<object!, TValue>? set = null) -> void
 ZeppelinForms.Data.BindingValue<TValue>.Get.get -> System.Func<object!, TValue>!
 ZeppelinForms.Data.BindingValue<TValue>.Set.get -> System.Action<object!, TValue>?
+ZeppelinForms.Data.BoolConverters
 ZeppelinForms.Data.DataSource<T>
 ZeppelinForms.Data.DataSource<T>.CollectionChanged -> System.Collections.Specialized.NotifyCollectionChangedEventHandler?
 ZeppelinForms.Data.DataSource<T>.Comparer.get -> System.Collections.Generic.IComparer<T>?
@@ -561,6 +747,17 @@ ZeppelinForms.Data.DataSource<T>.GetEnumerator() -> System.Collections.Generic.I
 ZeppelinForms.Data.DataSource<T>.Refresh() -> void
 ZeppelinForms.Data.DataSource<T>.Source.get -> System.Collections.Generic.IEnumerable<T>!
 ZeppelinForms.Data.DataSource<T>.this[int index].get -> T
+ZeppelinForms.Data.FuncValueConverter<TIn, TOut>
+ZeppelinForms.Data.FuncValueConverter<TIn, TOut>.Convert(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
+ZeppelinForms.Data.FuncValueConverter<TIn, TOut>.ConvertBack(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
+ZeppelinForms.Data.FuncValueConverter<TIn, TOut>.FuncValueConverter(System.Func<TIn?, TOut>! convert) -> void
+ZeppelinForms.Data.FuncValueConverter<TIn, TOut>.FuncValueConverter(System.Func<TIn?, TOut>! convert, System.Func<TOut?, TIn>? convertBack) -> void
+ZeppelinForms.Data.IValueConverter
+ZeppelinForms.Data.IValueConverter.Convert(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
+ZeppelinForms.Data.IValueConverter.ConvertBack(object? value, System.Type! targetType, object? parameter, System.Globalization.CultureInfo! culture) -> object?
+ZeppelinForms.Data.ObjectConverters
+ZeppelinForms.Data.StreamOperator
+ZeppelinForms.Data.StringConverters
 ZeppelinForms.Design.PreviewAttribute
 ZeppelinForms.Design.PreviewAttribute.Culture.get -> string?
 ZeppelinForms.Design.PreviewAttribute.Culture.set -> void
@@ -1338,7 +1535,9 @@ ZeppelinForms.Forms.Controls.Base.UIElement.BackgroundGradient.set -> void
 ZeppelinForms.Forms.Controls.Base.UIElement.BackgroundGradientAngle.get -> float
 ZeppelinForms.Forms.Controls.Base.UIElement.BackgroundGradientAngle.set -> void
 ZeppelinForms.Forms.Controls.Base.UIElement.Bind(ZeppelinForms.Forms.Styling.StyledProperty! property, ZeppelinForms.Data.BindingPath! path, ZeppelinForms.Data.BindingMode mode) -> ZeppelinForms.Data.Binding!
+ZeppelinForms.Forms.Controls.Base.UIElement.Bind(ZeppelinForms.Forms.Styling.StyledProperty! property, ZeppelinForms.Data.BindingPath! path, ZeppelinForms.Data.BindingMode mode, ZeppelinForms.Data.BindingOptions! options) -> ZeppelinForms.Data.Binding!
 ZeppelinForms.Forms.Controls.Base.UIElement.Bind(ZeppelinForms.Forms.Styling.StyledProperty! property, object! source, ZeppelinForms.Data.BindingPath! path, ZeppelinForms.Data.BindingMode mode) -> ZeppelinForms.Data.Binding!
+ZeppelinForms.Forms.Controls.Base.UIElement.Bind(ZeppelinForms.Forms.Styling.StyledProperty! property, object! source, ZeppelinForms.Data.BindingPath! path, ZeppelinForms.Data.BindingMode mode, ZeppelinForms.Data.BindingOptions! options) -> ZeppelinForms.Data.Binding!
 ZeppelinForms.Forms.Controls.Base.UIElement.Bind<T, TSource>(ZeppelinForms.Forms.Styling.StyledProperty<T>! property, TSource source, string! sourcePropertyName, ZeppelinForms.Data.BindingMode mode = ZeppelinForms.Data.BindingMode.OneWay) -> ZeppelinForms.Data.Binding!
 ZeppelinForms.Forms.Controls.Base.UIElement.Bind<T>(ZeppelinForms.Forms.Styling.StyledProperty<T>! property, object! source, string! sourcePropertyName, ZeppelinForms.Data.BindingMode mode = ZeppelinForms.Data.BindingMode.OneWay) -> ZeppelinForms.Data.Binding!
 ZeppelinForms.Forms.Controls.Base.UIElement.Bind<TSource, TValue>(ZeppelinForms.Forms.Styling.StyledProperty<TValue>! property, System.Func<TSource, TValue>! get) -> ZeppelinForms.Data.Binding!
@@ -1777,6 +1976,8 @@ ZeppelinForms.Forms.Controls.Charts.RadarChart.FillOpacity.get -> float
 ZeppelinForms.Forms.Controls.Charts.RadarChart.FillOpacity.set -> void
 ZeppelinForms.Forms.Controls.Charts.RadarChart.GridColor.get -> ZeppelinForms.Drawing.Primitives.Color
 ZeppelinForms.Forms.Controls.Charts.RadarChart.GridColor.set -> void
+ZeppelinForms.Forms.Controls.Charts.RadarChart.KeepLabelsClear.get -> bool
+ZeppelinForms.Forms.Controls.Charts.RadarChart.KeepLabelsClear.set -> void
 ZeppelinForms.Forms.Controls.Charts.RadarChart.MaxValue.get -> float?
 ZeppelinForms.Forms.Controls.Charts.RadarChart.MaxValue.set -> void
 ZeppelinForms.Forms.Controls.Charts.RadarChart.PointRadius.get -> float
@@ -3558,6 +3759,84 @@ ZeppelinForms.Forms.Controls.Text.AutoCompleteFilter
 ZeppelinForms.Forms.Controls.Text.AutoCompleteFilter.Contains = 1 -> ZeppelinForms.Forms.Controls.Text.AutoCompleteFilter
 ZeppelinForms.Forms.Controls.Text.AutoCompleteFilter.StartsWith = 0 -> ZeppelinForms.Forms.Controls.Text.AutoCompleteFilter
 ZeppelinForms.Forms.Controls.Text.AutoCompleteFilter.WordStartsWith = 2 -> ZeppelinForms.Forms.Controls.Text.AutoCompleteFilter
+ZeppelinForms.Forms.Controls.Text.CodeEdit
+ZeppelinForms.Forms.Controls.Text.CodeEdit.CanRedo.get -> bool
+ZeppelinForms.Forms.Controls.Text.CodeEdit.CanUndo.get -> bool
+ZeppelinForms.Forms.Controls.Text.CodeEdit.CaretIndex.get -> int
+ZeppelinForms.Forms.Controls.Text.CodeEdit.CloseCompletion() -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.CodeEdit() -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.CompletionProvider.get -> System.Func<string!, System.Collections.Generic.IEnumerable<string!>!>?
+ZeppelinForms.Forms.Controls.Text.CodeEdit.CompletionProvider.set -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.Document.get -> ZeppelinForms.Core.Text.TextDocument!
+ZeppelinForms.Forms.Controls.Text.CodeEdit.DuplicateLineEnabled.get -> bool
+ZeppelinForms.Forms.Controls.Text.CodeEdit.DuplicateLineEnabled.set -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.DuplicateLineOrSelection() -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.ExpandAllFolds() -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.FoldedLineStarts.get -> System.Collections.Generic.IReadOnlyCollection<int>!
+ZeppelinForms.Forms.Controls.Text.CodeEdit.GutterBackground.get -> ZeppelinForms.Drawing.Primitives.Color
+ZeppelinForms.Forms.Controls.Text.CodeEdit.GutterBackground.set -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.GutterWidth.get -> float
+ZeppelinForms.Forms.Controls.Text.CodeEdit.GutterWidth.set -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.HighlightOccurrences(string? term) -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.IsCompletionEnabled.get -> bool
+ZeppelinForms.Forms.Controls.Text.CodeEdit.IsCompletionEnabled.set -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.IsFoldingEnabled.get -> bool
+ZeppelinForms.Forms.Controls.Text.CodeEdit.IsFoldingEnabled.set -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.IsReadOnly.get -> bool
+ZeppelinForms.Forms.Controls.Text.CodeEdit.IsReadOnly.set -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.LineNumberColor.get -> ZeppelinForms.Drawing.Primitives.Color
+ZeppelinForms.Forms.Controls.Text.CodeEdit.LineNumberColor.set -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.OccurrenceBrush.get -> ZeppelinForms.Drawing.Primitives.Color
+ZeppelinForms.Forms.Controls.Text.CodeEdit.OccurrenceBrush.set -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.Redo() -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.SelectedText.get -> string!
+ZeppelinForms.Forms.Controls.Text.CodeEdit.SelectionBrush.get -> ZeppelinForms.Drawing.Primitives.Color
+ZeppelinForms.Forms.Controls.Text.CodeEdit.SelectionBrush.set -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.SelectionChanged -> System.EventHandler?
+ZeppelinForms.Forms.Controls.Text.CodeEdit.SelectionLength.get -> int
+ZeppelinForms.Forms.Controls.Text.CodeEdit.SelectionStart.get -> int
+ZeppelinForms.Forms.Controls.Text.CodeEdit.ShowLineNumbers.get -> bool
+ZeppelinForms.Forms.Controls.Text.CodeEdit.ShowLineNumbers.set -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.SyntaxRules.get -> ZeppelinForms.Core.Text.Syntax.SyntaxRuleSet?
+ZeppelinForms.Forms.Controls.Text.CodeEdit.SyntaxRules.set -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.Text.get -> string?
+ZeppelinForms.Forms.Controls.Text.CodeEdit.Text.set -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.TextChanged -> System.EventHandler?
+ZeppelinForms.Forms.Controls.Text.CodeEdit.ToggleFold(int lineStart) -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.Undo() -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.ApplyStyle(ZeppelinForms.Core.Text.RichTextStyle style) -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.CanRedo.get -> bool
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.CanUndo.get -> bool
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.CaretIndex.get -> int
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.Document.get -> ZeppelinForms.Core.Text.RichTextDocument!
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.DocumentEdit() -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.IsReadOnly.get -> bool
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.IsReadOnly.set -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.PageBackground.get -> ZeppelinForms.Drawing.Primitives.Color
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.PageBackground.set -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.PageSettings.get -> ZeppelinForms.Core.Text.DocumentPageSettings!
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.PageSettings.set -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.PageSpacing.get -> float
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.PageSpacing.set -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.Pages.get -> System.Collections.Generic.IReadOnlyList<ZeppelinForms.Core.Text.DocumentPage!>!
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.Print() -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.PrintRequested -> System.EventHandler<ZeppelinForms.Core.Text.DocumentPrintRequest!>?
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.Redo() -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.SelectionBrush.get -> ZeppelinForms.Drawing.Primitives.Color
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.SelectionBrush.set -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.SelectionChanged -> System.EventHandler?
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.SelectionLength.get -> int
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.SelectionStart.get -> int
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.SetFooter(string? text) -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.SetHeader(string? text) -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.SetMargins(ZeppelinForms.Drawing.Primitives.Thickness margins) -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.SetOrientation(ZeppelinForms.Core.Text.PageOrientation orientation) -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.SetPaper(ZeppelinForms.Core.Text.PageSize paper) -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.Text.get -> string?
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.Text.set -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.TextChanged -> System.EventHandler?
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.Undo() -> void
 ZeppelinForms.Forms.Controls.Text.HintLabel
 ZeppelinForms.Forms.Controls.Text.HintLabel.DashGap.get -> float
 ZeppelinForms.Forms.Controls.Text.HintLabel.DashGap.set -> void
@@ -3705,6 +3984,37 @@ ZeppelinForms.Forms.Controls.Text.RichLabel.RichLabel() -> void
 ZeppelinForms.Forms.Controls.Text.RichLabel.SetText(params ZeppelinForms.Drawing.TextRun![]! runs) -> void
 ZeppelinForms.Forms.Controls.Text.RichLabel.VerticalContentAlign.get -> ZeppelinForms.Forms.Enums.VerticalContentAlignment
 ZeppelinForms.Forms.Controls.Text.RichLabel.VerticalContentAlign.set -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox
+ZeppelinForms.Forms.Controls.Text.RichTextBox.ApplyStyle(ZeppelinForms.Core.Text.RichTextStyle style) -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.CanRedo.get -> bool
+ZeppelinForms.Forms.Controls.Text.RichTextBox.CanUndo.get -> bool
+ZeppelinForms.Forms.Controls.Text.RichTextBox.CaretBrush.get -> ZeppelinForms.Drawing.Primitives.Color
+ZeppelinForms.Forms.Controls.Text.RichTextBox.CaretBrush.set -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.CaretIndex.get -> int
+ZeppelinForms.Forms.Controls.Text.RichTextBox.Copy() -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.Cut() -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.Document.get -> ZeppelinForms.Core.Text.RichTextDocument!
+ZeppelinForms.Forms.Controls.Text.RichTextBox.IsReadOnly.get -> bool
+ZeppelinForms.Forms.Controls.Text.RichTextBox.IsReadOnly.set -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.Paste() -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.Redo() -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.RichTextBox() -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.Select(int start, int length) -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.SelectAll() -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.SelectedText.get -> string!
+ZeppelinForms.Forms.Controls.Text.RichTextBox.SelectionBrush.get -> ZeppelinForms.Drawing.Primitives.Color
+ZeppelinForms.Forms.Controls.Text.RichTextBox.SelectionBrush.set -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.SelectionChanged -> System.EventHandler?
+ZeppelinForms.Forms.Controls.Text.RichTextBox.SelectionLength.get -> int
+ZeppelinForms.Forms.Controls.Text.RichTextBox.SelectionStart.get -> int
+ZeppelinForms.Forms.Controls.Text.RichTextBox.SetForeground(ZeppelinForms.Drawing.Primitives.Color color) -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.Text.get -> string?
+ZeppelinForms.Forms.Controls.Text.RichTextBox.Text.set -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.TextChanged -> System.EventHandler?
+ZeppelinForms.Forms.Controls.Text.RichTextBox.ToggleBold() -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.ToggleItalic() -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.ToggleUnderline() -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.Undo() -> void
 ZeppelinForms.Forms.Controls.Text.SuggestionChosenEventArgs
 ZeppelinForms.Forms.Controls.Text.SuggestionChosenEventArgs.Item.get -> object!
 ZeppelinForms.Forms.Controls.Text.SuggestionChosenEventArgs.SuggestionChosenEventArgs(object! item, string! text) -> void
@@ -3762,6 +4072,7 @@ ZeppelinForms.Forms.Controls.Text.TextBox.ScrollTrackColor.set -> void
 ZeppelinForms.Forms.Controls.Text.TextBox.Select(int start, int length) -> void
 ZeppelinForms.Forms.Controls.Text.TextBox.SelectAll() -> void
 ZeppelinForms.Forms.Controls.Text.TextBox.SelectedText.get -> string!
+ZeppelinForms.Forms.Controls.Text.TextBox.SelectionChanged -> System.EventHandler?
 ZeppelinForms.Forms.Controls.Text.TextBox.SelectionColor.get -> ZeppelinForms.Drawing.Primitives.Color
 ZeppelinForms.Forms.Controls.Text.TextBox.SelectionColor.set -> void
 ZeppelinForms.Forms.Controls.Text.TextBox.SelectionLength.get -> int
@@ -4901,6 +5212,27 @@ ZeppelinForms.ITaskbarWindow.SetTaskbarBadge(int? count) -> void
 ZeppelinForms.ITaskbarWindow.SetTaskbarProgress(ZeppelinForms.Forms.TaskbarProgressState state, double value) -> void
 ZeppelinForms.ITextInputMethodWindow
 ZeppelinForms.ITextInputMethodWindow.SetTextInputArea(ZeppelinForms.Drawing.Primitives.Rectangle? caret) -> void
+ZeppelinForms.Input.Commands.AsyncCommand
+ZeppelinForms.Input.Commands.AsyncCommand.AllowConcurrentExecutions.get -> bool
+ZeppelinForms.Input.Commands.AsyncCommand.AllowConcurrentExecutions.init -> void
+ZeppelinForms.Input.Commands.AsyncCommand.AsyncCommand(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! execute) -> void
+ZeppelinForms.Input.Commands.AsyncCommand.AsyncCommand(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! execute, System.Func<bool>? canExecute) -> void
+ZeppelinForms.Input.Commands.AsyncCommand.AsyncCommand(System.Func<System.Threading.Tasks.Task!>! execute) -> void
+ZeppelinForms.Input.Commands.AsyncCommand.AsyncCommand(System.Func<System.Threading.Tasks.Task!>! execute, System.Func<bool>? canExecute) -> void
+ZeppelinForms.Input.Commands.AsyncCommand.AsyncCommand(System.Func<object?, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! execute) -> void
+ZeppelinForms.Input.Commands.AsyncCommand.AsyncCommand(System.Func<object?, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! execute, System.Func<object?, bool>? canExecute) -> void
+ZeppelinForms.Input.Commands.AsyncCommand.CanExecuteChanged -> System.EventHandler?
+ZeppelinForms.Input.Commands.AsyncCommand.Cancel() -> void
+ZeppelinForms.Input.Commands.AsyncCommand.CancelCommand.get -> System.Windows.Input.ICommand!
+ZeppelinForms.Input.Commands.AsyncCommand.Execute(object? parameter) -> void
+ZeppelinForms.Input.Commands.AsyncCommand.ExecuteAsync(object? parameter) -> System.Threading.Tasks.Task!
+ZeppelinForms.Input.Commands.AsyncCommand.ExecutionTask.get -> System.Threading.Tasks.Task?
+ZeppelinForms.Input.Commands.AsyncCommand.Gesture.get -> ZeppelinForms.Input.Keyboard.KeyGesture?
+ZeppelinForms.Input.Commands.AsyncCommand.Gesture.init -> void
+ZeppelinForms.Input.Commands.AsyncCommand.IsCancellationRequested.get -> bool
+ZeppelinForms.Input.Commands.AsyncCommand.IsRunning.get -> bool
+ZeppelinForms.Input.Commands.AsyncCommand.NotifyCanExecuteChanged() -> void
+ZeppelinForms.Input.Commands.AsyncCommand.PropertyChanged -> System.ComponentModel.PropertyChangedEventHandler?
 ZeppelinForms.Input.Commands.Command
 ZeppelinForms.Input.Commands.Command.CanExecuteChanged -> System.EventHandler?
 ZeppelinForms.Input.Commands.Command.Command(System.Action! execute) -> void
@@ -4915,6 +5247,7 @@ ZeppelinForms.Input.Commands.KeyBinding.Command.get -> System.Windows.Input.ICom
 ZeppelinForms.Input.Commands.KeyBinding.CommandParameter.get -> object?
 ZeppelinForms.Input.Commands.KeyBinding.CommandParameter.init -> void
 ZeppelinForms.Input.Commands.KeyBinding.Gesture.get -> ZeppelinForms.Input.Keyboard.KeyGesture
+ZeppelinForms.Input.Commands.KeyBinding.KeyBinding(ZeppelinForms.Input.Commands.AsyncCommand! command) -> void
 ZeppelinForms.Input.Commands.KeyBinding.KeyBinding(ZeppelinForms.Input.Commands.Command! command) -> void
 ZeppelinForms.Input.Commands.KeyBinding.KeyBinding(ZeppelinForms.Input.Keyboard.KeyGesture gesture, System.Windows.Input.ICommand! command) -> void
 ZeppelinForms.Input.Commands.ToggleCommand
@@ -5716,6 +6049,13 @@ override ZeppelinForms.Accessibility.Peers.CheckBoxPeer.ControlStates.get -> Zep
 override ZeppelinForms.Accessibility.Peers.CheckBoxPeer.DefaultRole.get -> ZeppelinForms.Accessibility.AccessibilityRole
 override ZeppelinForms.Accessibility.Peers.CheckBoxPeer.NameFromContent.get -> bool
 override ZeppelinForms.Accessibility.Peers.CheckBoxPeer.Toggle() -> bool
+override ZeppelinForms.Accessibility.Peers.CodeEditPeer.CaretIndex.get -> int
+override ZeppelinForms.Accessibility.Peers.CodeEditPeer.ControlStates.get -> ZeppelinForms.Accessibility.AccessibilityStates
+override ZeppelinForms.Accessibility.Peers.CodeEditPeer.DefaultRole.get -> ZeppelinForms.Accessibility.AccessibilityRole
+override ZeppelinForms.Accessibility.Peers.CodeEditPeer.SelectionLength.get -> int
+override ZeppelinForms.Accessibility.Peers.CodeEditPeer.SelectionStart.get -> int
+override ZeppelinForms.Accessibility.Peers.CodeEditPeer.SetValue(string! value) -> bool
+override ZeppelinForms.Accessibility.Peers.CodeEditPeer.Value.get -> string?
 override ZeppelinForms.Accessibility.Peers.ComboBoxPeer.Collapse() -> bool
 override ZeppelinForms.Accessibility.Peers.ComboBoxPeer.ControlActions.get -> ZeppelinForms.Accessibility.AccessibilityActions
 override ZeppelinForms.Accessibility.Peers.ComboBoxPeer.ControlStates.get -> ZeppelinForms.Accessibility.AccessibilityStates
@@ -5764,6 +6104,13 @@ override ZeppelinForms.Accessibility.Peers.DataGridRowPeer.Role.get -> ZeppelinF
 override ZeppelinForms.Accessibility.Peers.DataGridRowPeer.ScrollIntoView() -> bool
 override ZeppelinForms.Accessibility.Peers.DataGridRowPeer.Select() -> bool
 override ZeppelinForms.Accessibility.Peers.DataGridRowPeer.States.get -> ZeppelinForms.Accessibility.AccessibilityStates
+override ZeppelinForms.Accessibility.Peers.DocumentEditPeer.CaretIndex.get -> int
+override ZeppelinForms.Accessibility.Peers.DocumentEditPeer.ControlStates.get -> ZeppelinForms.Accessibility.AccessibilityStates
+override ZeppelinForms.Accessibility.Peers.DocumentEditPeer.DefaultRole.get -> ZeppelinForms.Accessibility.AccessibilityRole
+override ZeppelinForms.Accessibility.Peers.DocumentEditPeer.SelectionLength.get -> int
+override ZeppelinForms.Accessibility.Peers.DocumentEditPeer.SelectionStart.get -> int
+override ZeppelinForms.Accessibility.Peers.DocumentEditPeer.SetValue(string! value) -> bool
+override ZeppelinForms.Accessibility.Peers.DocumentEditPeer.Value.get -> string?
 override ZeppelinForms.Accessibility.Peers.GalleryItemPeer.Actions.get -> ZeppelinForms.Accessibility.AccessibilityActions
 override ZeppelinForms.Accessibility.Peers.GalleryItemPeer.Bounds.get -> ZeppelinForms.Drawing.Primitives.Rectangle
 override ZeppelinForms.Accessibility.Peers.GalleryItemPeer.Children.get -> System.Collections.Generic.IReadOnlyList<ZeppelinForms.Accessibility.AccessibilityPeer!>!
@@ -5872,6 +6219,13 @@ override ZeppelinForms.Accessibility.Peers.RefreshContainerPeer.ControlActions.g
 override ZeppelinForms.Accessibility.Peers.RefreshContainerPeer.ControlStates.get -> ZeppelinForms.Accessibility.AccessibilityStates
 override ZeppelinForms.Accessibility.Peers.RefreshContainerPeer.DefaultRole.get -> ZeppelinForms.Accessibility.AccessibilityRole
 override ZeppelinForms.Accessibility.Peers.RefreshContainerPeer.Invoke() -> bool
+override ZeppelinForms.Accessibility.Peers.RichTextBoxPeer.CaretIndex.get -> int
+override ZeppelinForms.Accessibility.Peers.RichTextBoxPeer.ControlStates.get -> ZeppelinForms.Accessibility.AccessibilityStates
+override ZeppelinForms.Accessibility.Peers.RichTextBoxPeer.DefaultRole.get -> ZeppelinForms.Accessibility.AccessibilityRole
+override ZeppelinForms.Accessibility.Peers.RichTextBoxPeer.SelectionLength.get -> int
+override ZeppelinForms.Accessibility.Peers.RichTextBoxPeer.SelectionStart.get -> int
+override ZeppelinForms.Accessibility.Peers.RichTextBoxPeer.SetValue(string! value) -> bool
+override ZeppelinForms.Accessibility.Peers.RichTextBoxPeer.Value.get -> string?
 override ZeppelinForms.Accessibility.Peers.ScrollBarPeer.ControlActions.get -> ZeppelinForms.Accessibility.AccessibilityActions
 override ZeppelinForms.Accessibility.Peers.ScrollBarPeer.DefaultRole.get -> ZeppelinForms.Accessibility.AccessibilityRole
 override ZeppelinForms.Accessibility.Peers.ScrollBarPeer.Range.get -> ZeppelinForms.Accessibility.RangeInfo?
@@ -5948,10 +6302,13 @@ override ZeppelinForms.Accessibility.Peers.TabStripTabPeer.Position.get -> Zeppe
 override ZeppelinForms.Accessibility.Peers.TabStripTabPeer.Role.get -> ZeppelinForms.Accessibility.AccessibilityRole
 override ZeppelinForms.Accessibility.Peers.TabStripTabPeer.Select() -> bool
 override ZeppelinForms.Accessibility.Peers.TabStripTabPeer.States.get -> ZeppelinForms.Accessibility.AccessibilityStates
+override ZeppelinForms.Accessibility.Peers.TextBoxPeer.CaretIndex.get -> int
 override ZeppelinForms.Accessibility.Peers.TextBoxPeer.ControlActions.get -> ZeppelinForms.Accessibility.AccessibilityActions
 override ZeppelinForms.Accessibility.Peers.TextBoxPeer.ControlStates.get -> ZeppelinForms.Accessibility.AccessibilityStates
 override ZeppelinForms.Accessibility.Peers.TextBoxPeer.DefaultRole.get -> ZeppelinForms.Accessibility.AccessibilityRole
 override ZeppelinForms.Accessibility.Peers.TextBoxPeer.Description.get -> string?
+override ZeppelinForms.Accessibility.Peers.TextBoxPeer.SelectionLength.get -> int
+override ZeppelinForms.Accessibility.Peers.TextBoxPeer.SelectionStart.get -> int
 override ZeppelinForms.Accessibility.Peers.TextBoxPeer.SetValue(string! value) -> bool
 override ZeppelinForms.Accessibility.Peers.TextBoxPeer.Value.get -> string?
 override ZeppelinForms.Accessibility.Peers.TextPeer.Children.get -> System.Collections.Generic.IReadOnlyList<ZeppelinForms.Accessibility.AccessibilityPeer!>!
@@ -6075,6 +6432,10 @@ override ZeppelinForms.Core.Markdown.TextInline.<Clone>$() -> ZeppelinForms.Core
 override ZeppelinForms.Core.Markdown.TextInline.Equals(object? obj) -> bool
 override ZeppelinForms.Core.Markdown.TextInline.GetHashCode() -> int
 override ZeppelinForms.Core.Markdown.TextInline.ToString() -> string!
+override ZeppelinForms.Core.Text.PageSize.Equals(object? obj) -> bool
+override ZeppelinForms.Core.Text.PageSize.GetHashCode() -> int
+override ZeppelinForms.Core.Text.RichTextStyle.Equals(object? obj) -> bool
+override ZeppelinForms.Core.Text.RichTextStyle.GetHashCode() -> int
 override ZeppelinForms.Core.ZfEventArgs.Equals(object? obj) -> bool
 override ZeppelinForms.Core.ZfEventArgs.GetHashCode() -> int
 override ZeppelinForms.Core.ZfEventArgs.ToString() -> string!
@@ -6547,6 +6908,28 @@ override ZeppelinForms.Forms.Controls.Table.MeasureContentOverride(ZeppelinForms
 override ZeppelinForms.Forms.Controls.Text.AutoCompleteBox.OnKeyDown(ZeppelinForms.Input.Keyboard.KeyEventArgs! e) -> void
 override ZeppelinForms.Forms.Controls.Text.AutoCompleteBox.OnLostFocus() -> void
 override ZeppelinForms.Forms.Controls.Text.AutoCompleteBox.OnTextEdited() -> void
+override ZeppelinForms.Forms.Controls.Text.CodeEdit.AcceptsTextInput.get -> bool
+override ZeppelinForms.Forms.Controls.Text.CodeEdit.DrawContent(ZeppelinForms.Drawing.Graphics! g) -> void
+override ZeppelinForms.Forms.Controls.Text.CodeEdit.GetDefaultContextMenu() -> System.Collections.Generic.List<ZeppelinForms.Forms.Controls.MenuItem!>?
+override ZeppelinForms.Forms.Controls.Text.CodeEdit.MeasureOverride(ZeppelinForms.Drawing.Primitives.Size availableSize) -> ZeppelinForms.Drawing.Primitives.Size
+override ZeppelinForms.Forms.Controls.Text.CodeEdit.OnKeyDown(ZeppelinForms.Input.Keyboard.KeyEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Text.CodeEdit.OnLostFocus() -> void
+override ZeppelinForms.Forms.Controls.Text.CodeEdit.OnMouseDown(ZeppelinForms.Input.Mouse.MouseButtonEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Text.CodeEdit.OnMouseMove(ZeppelinForms.Input.Mouse.MouseMoveEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Text.CodeEdit.OnMouseUp(ZeppelinForms.Input.Mouse.MouseButtonEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Text.CodeEdit.OnMouseWheel(ZeppelinForms.Input.Mouse.MouseWheelEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Text.CodeEdit.OnTextInput(char c) -> void
+override ZeppelinForms.Forms.Controls.Text.DocumentEdit.AcceptsTextInput.get -> bool
+override ZeppelinForms.Forms.Controls.Text.DocumentEdit.DrawContent(ZeppelinForms.Drawing.Graphics! g) -> void
+override ZeppelinForms.Forms.Controls.Text.DocumentEdit.GetDefaultContextMenu() -> System.Collections.Generic.List<ZeppelinForms.Forms.Controls.MenuItem!>?
+override ZeppelinForms.Forms.Controls.Text.DocumentEdit.MeasureOverride(ZeppelinForms.Drawing.Primitives.Size availableSize) -> ZeppelinForms.Drawing.Primitives.Size
+override ZeppelinForms.Forms.Controls.Text.DocumentEdit.OnKeyDown(ZeppelinForms.Input.Keyboard.KeyEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Text.DocumentEdit.OnLostFocus() -> void
+override ZeppelinForms.Forms.Controls.Text.DocumentEdit.OnMouseDown(ZeppelinForms.Input.Mouse.MouseButtonEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Text.DocumentEdit.OnMouseMove(ZeppelinForms.Input.Mouse.MouseMoveEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Text.DocumentEdit.OnMouseUp(ZeppelinForms.Input.Mouse.MouseButtonEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Text.DocumentEdit.OnMouseWheel(ZeppelinForms.Input.Mouse.MouseWheelEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Text.DocumentEdit.OnTextInput(char c) -> void
 override ZeppelinForms.Forms.Controls.Text.HintLabel.DrawContent(ZeppelinForms.Drawing.Graphics! g) -> void
 override ZeppelinForms.Forms.Controls.Text.HintLabel.MeasureOverride(ZeppelinForms.Drawing.Primitives.Size availableSize) -> ZeppelinForms.Drawing.Primitives.Size
 override ZeppelinForms.Forms.Controls.Text.HintLabel.OnClick(ZeppelinForms.Input.Mouse.MouseClickEventArgs! e) -> void
@@ -6578,6 +6961,17 @@ override ZeppelinForms.Forms.Controls.Text.MaskedTextBox.OnMouseDown(ZeppelinFor
 override ZeppelinForms.Forms.Controls.Text.MaskedTextBox.OnTextInput(char c) -> void
 override ZeppelinForms.Forms.Controls.Text.RichLabel.DrawContent(ZeppelinForms.Drawing.Graphics! g) -> void
 override ZeppelinForms.Forms.Controls.Text.RichLabel.MeasureOverride(ZeppelinForms.Drawing.Primitives.Size availableSize) -> ZeppelinForms.Drawing.Primitives.Size
+override ZeppelinForms.Forms.Controls.Text.RichTextBox.AcceptsTextInput.get -> bool
+override ZeppelinForms.Forms.Controls.Text.RichTextBox.DrawContent(ZeppelinForms.Drawing.Graphics! g) -> void
+override ZeppelinForms.Forms.Controls.Text.RichTextBox.GetDefaultContextMenu() -> System.Collections.Generic.List<ZeppelinForms.Forms.Controls.MenuItem!>?
+override ZeppelinForms.Forms.Controls.Text.RichTextBox.MeasureOverride(ZeppelinForms.Drawing.Primitives.Size availableSize) -> ZeppelinForms.Drawing.Primitives.Size
+override ZeppelinForms.Forms.Controls.Text.RichTextBox.OnKeyDown(ZeppelinForms.Input.Keyboard.KeyEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Text.RichTextBox.OnLostFocus() -> void
+override ZeppelinForms.Forms.Controls.Text.RichTextBox.OnMouseDown(ZeppelinForms.Input.Mouse.MouseButtonEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Text.RichTextBox.OnMouseMove(ZeppelinForms.Input.Mouse.MouseMoveEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Text.RichTextBox.OnMouseUp(ZeppelinForms.Input.Mouse.MouseButtonEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Text.RichTextBox.OnMouseWheel(ZeppelinForms.Input.Mouse.MouseWheelEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Text.RichTextBox.OnTextInput(char c) -> void
 override ZeppelinForms.Forms.Controls.Text.TextBox.CurrentBorderColor.get -> ZeppelinForms.Drawing.Primitives.Color
 override ZeppelinForms.Forms.Controls.Text.TextBox.CurrentUnderlineColor.get -> ZeppelinForms.Drawing.Primitives.Color
 override ZeppelinForms.Forms.Controls.Text.TextBox.DrawContent(ZeppelinForms.Drawing.Graphics! g) -> void
@@ -6954,12 +7348,32 @@ static ZeppelinForms.Core.Markdown.TableBlock.operator !=(ZeppelinForms.Core.Mar
 static ZeppelinForms.Core.Markdown.TableBlock.operator ==(ZeppelinForms.Core.Markdown.TableBlock? left, ZeppelinForms.Core.Markdown.TableBlock? right) -> bool
 static ZeppelinForms.Core.Markdown.TextInline.operator !=(ZeppelinForms.Core.Markdown.TextInline? left, ZeppelinForms.Core.Markdown.TextInline? right) -> bool
 static ZeppelinForms.Core.Markdown.TextInline.operator ==(ZeppelinForms.Core.Markdown.TextInline? left, ZeppelinForms.Core.Markdown.TextInline? right) -> bool
+static ZeppelinForms.Core.Text.PageSize.A4.get -> ZeppelinForms.Core.Text.PageSize
+static ZeppelinForms.Core.Text.PageSize.A5.get -> ZeppelinForms.Core.Text.PageSize
+static ZeppelinForms.Core.Text.PageSize.Legal.get -> ZeppelinForms.Core.Text.PageSize
+static ZeppelinForms.Core.Text.PageSize.Letter.get -> ZeppelinForms.Core.Text.PageSize
+static ZeppelinForms.Core.Text.PageSize.operator !=(ZeppelinForms.Core.Text.PageSize left, ZeppelinForms.Core.Text.PageSize right) -> bool
+static ZeppelinForms.Core.Text.PageSize.operator ==(ZeppelinForms.Core.Text.PageSize left, ZeppelinForms.Core.Text.PageSize right) -> bool
+static ZeppelinForms.Core.Text.RichTextStyle.Empty.get -> ZeppelinForms.Core.Text.RichTextStyle
+static ZeppelinForms.Core.Text.RichTextStyle.operator !=(ZeppelinForms.Core.Text.RichTextStyle left, ZeppelinForms.Core.Text.RichTextStyle right) -> bool
+static ZeppelinForms.Core.Text.RichTextStyle.operator ==(ZeppelinForms.Core.Text.RichTextStyle left, ZeppelinForms.Core.Text.RichTextStyle right) -> bool
+static ZeppelinForms.Core.Text.Syntax.SyntaxRuleSet.CSharp() -> ZeppelinForms.Core.Text.Syntax.SyntaxRuleSet!
+static ZeppelinForms.Core.Text.Syntax.SyntaxStyle.Of(ZeppelinForms.Drawing.Primitives.Color foreground, bool bold = false, bool italic = false) -> ZeppelinForms.Core.Text.Syntax.SyntaxStyle!
 static ZeppelinForms.Core.Text.TextElements.Boundaries(string! text) -> System.Collections.Generic.IEnumerable<int>!
 static ZeppelinForms.Core.Text.TextElements.Count(string! text) -> int
 static ZeppelinForms.Core.Text.TextElements.Next(string! text, int index) -> int
 static ZeppelinForms.Core.Text.TextElements.Previous(string! text, int index) -> int
 static ZeppelinForms.Core.ZfEventArgs.operator !=(ZeppelinForms.Core.ZfEventArgs? left, ZeppelinForms.Core.ZfEventArgs? right) -> bool
 static ZeppelinForms.Core.ZfEventArgs.operator ==(ZeppelinForms.Core.ZfEventArgs? left, ZeppelinForms.Core.ZfEventArgs? right) -> bool
+static ZeppelinForms.Data.Binding.DoNothing.get -> object!
+static ZeppelinForms.Data.Binding.UnsetValue.get -> object!
+static ZeppelinForms.Data.BoolConverters.Not.get -> ZeppelinForms.Data.IValueConverter!
+static ZeppelinForms.Data.ObjectConverters.IsNotNull.get -> ZeppelinForms.Data.IValueConverter!
+static ZeppelinForms.Data.ObjectConverters.IsNull.get -> ZeppelinForms.Data.IValueConverter!
+static ZeppelinForms.Data.StreamOperator.FromObservable<T>() -> ZeppelinForms.Data.StreamOperator!
+static ZeppelinForms.Data.StreamOperator.FromTask<T>() -> ZeppelinForms.Data.StreamOperator!
+static ZeppelinForms.Data.StringConverters.IsNotNullOrEmpty.get -> ZeppelinForms.Data.IValueConverter!
+static ZeppelinForms.Data.StringConverters.IsNullOrEmpty.get -> ZeppelinForms.Data.IValueConverter!
 static ZeppelinForms.Diagnostics.ZfContract.Behavior.get -> ZeppelinForms.Diagnostics.ContractViolationBehavior
 static ZeppelinForms.Diagnostics.ZfContract.Behavior.set -> void
 static ZeppelinForms.Diagnostics.ZfContract.Fail(string! message, string? member = null, string? file = null, int line = 0) -> void
@@ -7100,6 +7514,8 @@ static ZeppelinForms.Forms.Controls.GridLength.Parse(string! definition) -> Syst
 static ZeppelinForms.Forms.Controls.GridLength.Star(float weight = 1) -> ZeppelinForms.Forms.Controls.GridLength
 static ZeppelinForms.Forms.Controls.GridLength.operator !=(ZeppelinForms.Forms.Controls.GridLength left, ZeppelinForms.Forms.Controls.GridLength right) -> bool
 static ZeppelinForms.Forms.Controls.GridLength.operator ==(ZeppelinForms.Forms.Controls.GridLength left, ZeppelinForms.Forms.Controls.GridLength right) -> bool
+static ZeppelinForms.Forms.Controls.Map.MapControl.DiskCache.get -> ZeppelinForms.Core.Caching.DiskCache?
+static ZeppelinForms.Forms.Controls.Map.MapControl.DiskCache.set -> void
 static ZeppelinForms.Forms.Controls.Map.TileSource.OpenStreetMap.get -> ZeppelinForms.Forms.Controls.Map.TileSource!
 static ZeppelinForms.Forms.Controls.Map.TileSource.operator !=(ZeppelinForms.Forms.Controls.Map.TileSource? left, ZeppelinForms.Forms.Controls.Map.TileSource? right) -> bool
 static ZeppelinForms.Forms.Controls.Map.TileSource.operator ==(ZeppelinForms.Forms.Controls.Map.TileSource? left, ZeppelinForms.Forms.Controls.Map.TileSource? right) -> bool
@@ -7738,6 +8154,22 @@ static readonly ZeppelinForms.Forms.Controls.Table.RowHeightProperty -> Zeppelin
 static readonly ZeppelinForms.Forms.Controls.Table.ShowAlternateRowsProperty -> ZeppelinForms.Forms.Styling.StyledProperty<bool>!
 static readonly ZeppelinForms.Forms.Controls.Table.ShowGridLinesProperty -> ZeppelinForms.Forms.Styling.StyledProperty<bool>!
 static readonly ZeppelinForms.Forms.Controls.Table.ShowHeaderProperty -> ZeppelinForms.Forms.Styling.StyledProperty<bool>!
+static readonly ZeppelinForms.Forms.Controls.Text.CodeEdit.DuplicateLineEnabledProperty -> ZeppelinForms.Forms.Styling.StyledProperty<bool>!
+static readonly ZeppelinForms.Forms.Controls.Text.CodeEdit.GutterBackgroundProperty -> ZeppelinForms.Forms.Styling.StyledProperty<ZeppelinForms.Drawing.Primitives.Color>!
+static readonly ZeppelinForms.Forms.Controls.Text.CodeEdit.GutterWidthProperty -> ZeppelinForms.Forms.Styling.StyledProperty<float>!
+static readonly ZeppelinForms.Forms.Controls.Text.CodeEdit.IsCompletionEnabledProperty -> ZeppelinForms.Forms.Styling.StyledProperty<bool>!
+static readonly ZeppelinForms.Forms.Controls.Text.CodeEdit.IsFoldingEnabledProperty -> ZeppelinForms.Forms.Styling.StyledProperty<bool>!
+static readonly ZeppelinForms.Forms.Controls.Text.CodeEdit.IsReadOnlyProperty -> ZeppelinForms.Forms.Styling.StyledProperty<bool>!
+static readonly ZeppelinForms.Forms.Controls.Text.CodeEdit.LineNumberColorProperty -> ZeppelinForms.Forms.Styling.StyledProperty<ZeppelinForms.Drawing.Primitives.Color>!
+static readonly ZeppelinForms.Forms.Controls.Text.CodeEdit.OccurrenceBrushProperty -> ZeppelinForms.Forms.Styling.StyledProperty<ZeppelinForms.Drawing.Primitives.Color>!
+static readonly ZeppelinForms.Forms.Controls.Text.CodeEdit.SelectionBrushProperty -> ZeppelinForms.Forms.Styling.StyledProperty<ZeppelinForms.Drawing.Primitives.Color>!
+static readonly ZeppelinForms.Forms.Controls.Text.CodeEdit.ShowLineNumbersProperty -> ZeppelinForms.Forms.Styling.StyledProperty<bool>!
+static readonly ZeppelinForms.Forms.Controls.Text.CodeEdit.TextProperty -> ZeppelinForms.Forms.Styling.StyledProperty<string?>!
+static readonly ZeppelinForms.Forms.Controls.Text.DocumentEdit.IsReadOnlyProperty -> ZeppelinForms.Forms.Styling.StyledProperty<bool>!
+static readonly ZeppelinForms.Forms.Controls.Text.DocumentEdit.PageBackgroundProperty -> ZeppelinForms.Forms.Styling.StyledProperty<ZeppelinForms.Drawing.Primitives.Color>!
+static readonly ZeppelinForms.Forms.Controls.Text.DocumentEdit.PageSpacingProperty -> ZeppelinForms.Forms.Styling.StyledProperty<float>!
+static readonly ZeppelinForms.Forms.Controls.Text.DocumentEdit.SelectionBrushProperty -> ZeppelinForms.Forms.Styling.StyledProperty<ZeppelinForms.Drawing.Primitives.Color>!
+static readonly ZeppelinForms.Forms.Controls.Text.DocumentEdit.TextProperty -> ZeppelinForms.Forms.Styling.StyledProperty<string?>!
 static readonly ZeppelinForms.Forms.Controls.Text.Label.HorizontalContentAlignProperty -> ZeppelinForms.Forms.Styling.StyledProperty<ZeppelinForms.Forms.Enums.HorizontalContentAlignment>!
 static readonly ZeppelinForms.Forms.Controls.Text.Label.MaxLinesProperty -> ZeppelinForms.Forms.Styling.StyledProperty<int>!
 static readonly ZeppelinForms.Forms.Controls.Text.Label.TextProperty -> ZeppelinForms.Forms.Styling.StyledProperty<string?>!
@@ -7764,6 +8196,10 @@ static readonly ZeppelinForms.Forms.Controls.Text.MarkdownViewer.TaskColorProper
 static readonly ZeppelinForms.Forms.Controls.Text.MaskedTextBox.CaretColorProperty -> ZeppelinForms.Forms.Styling.StyledProperty<ZeppelinForms.Drawing.Primitives.Color>!
 static readonly ZeppelinForms.Forms.Controls.Text.RichLabel.HorizontalContentAlignProperty -> ZeppelinForms.Forms.Styling.StyledProperty<ZeppelinForms.Forms.Enums.HorizontalContentAlignment>!
 static readonly ZeppelinForms.Forms.Controls.Text.RichLabel.VerticalContentAlignProperty -> ZeppelinForms.Forms.Styling.StyledProperty<ZeppelinForms.Forms.Enums.VerticalContentAlignment>!
+static readonly ZeppelinForms.Forms.Controls.Text.RichTextBox.CaretBrushProperty -> ZeppelinForms.Forms.Styling.StyledProperty<ZeppelinForms.Drawing.Primitives.Color>!
+static readonly ZeppelinForms.Forms.Controls.Text.RichTextBox.IsReadOnlyProperty -> ZeppelinForms.Forms.Styling.StyledProperty<bool>!
+static readonly ZeppelinForms.Forms.Controls.Text.RichTextBox.SelectionBrushProperty -> ZeppelinForms.Forms.Styling.StyledProperty<ZeppelinForms.Drawing.Primitives.Color>!
+static readonly ZeppelinForms.Forms.Controls.Text.RichTextBox.TextProperty -> ZeppelinForms.Forms.Styling.StyledProperty<string?>!
 static readonly ZeppelinForms.Forms.Controls.Text.TextBox.CaretColorProperty -> ZeppelinForms.Forms.Styling.StyledProperty<ZeppelinForms.Drawing.Primitives.Color>!
 static readonly ZeppelinForms.Forms.Controls.Text.TextBox.HorizontalContentAlignProperty -> ZeppelinForms.Forms.Styling.StyledProperty<ZeppelinForms.Forms.Enums.HorizontalContentAlignment>!
 static readonly ZeppelinForms.Forms.Controls.Text.TextBox.IconColorProperty -> ZeppelinForms.Forms.Styling.StyledProperty<ZeppelinForms.Drawing.Primitives.Color>!
@@ -7828,6 +8264,7 @@ static readonly ZeppelinForms.Forms.Styling.PseudoClass.Selected -> ZeppelinForm
 static readonly ZeppelinForms.Forms.Styling.PseudoClass.Valid -> ZeppelinForms.Forms.Styling.PseudoClass!
 virtual ZeppelinForms.Accessibility.AccessibilityPeer.AccessKey.get -> string?
 virtual ZeppelinForms.Accessibility.AccessibilityPeer.Actions.get -> ZeppelinForms.Accessibility.AccessibilityActions
+virtual ZeppelinForms.Accessibility.AccessibilityPeer.CaretIndex.get -> int
 virtual ZeppelinForms.Accessibility.AccessibilityPeer.Collapse() -> bool
 virtual ZeppelinForms.Accessibility.AccessibilityPeer.Description.get -> string?
 virtual ZeppelinForms.Accessibility.AccessibilityPeer.Element.get -> ZeppelinForms.Forms.Controls.Base.UIElement?
@@ -7842,6 +8279,8 @@ virtual ZeppelinForms.Accessibility.AccessibilityPeer.Position.get -> ZeppelinFo
 virtual ZeppelinForms.Accessibility.AccessibilityPeer.Range.get -> ZeppelinForms.Accessibility.RangeInfo?
 virtual ZeppelinForms.Accessibility.AccessibilityPeer.ScrollIntoView() -> bool
 virtual ZeppelinForms.Accessibility.AccessibilityPeer.Select() -> bool
+virtual ZeppelinForms.Accessibility.AccessibilityPeer.SelectionLength.get -> int
+virtual ZeppelinForms.Accessibility.AccessibilityPeer.SelectionStart.get -> int
 virtual ZeppelinForms.Accessibility.AccessibilityPeer.SetRangeValue(double value) -> bool
 virtual ZeppelinForms.Accessibility.AccessibilityPeer.SetValue(string! value) -> bool
 virtual ZeppelinForms.Accessibility.AccessibilityPeer.States.get -> ZeppelinForms.Accessibility.AccessibilityStates
@@ -7986,6 +8425,8 @@ virtual ZeppelinForms.Forms.Form.OnSizeChanged(System.EventArgs! e) -> void
 virtual ZeppelinForms.Forms.Form.OnTextInput(ZeppelinForms.Input.Keyboard.TextInputEventArgs! e) -> void
 virtual ZeppelinForms.Forms.Form.OnVisibleChanged(System.EventArgs! e) -> void
 virtual ZeppelinForms.Forms.Form.OnWindowStateChanged(System.EventArgs! e) -> void
+virtual ZeppelinForms.Input.Commands.AsyncCommand.CanExecute(object? parameter) -> bool
+virtual ZeppelinForms.Input.Commands.AsyncCommand.OnPropertyChanged(string! propertyName) -> void
 virtual ZeppelinForms.Input.Commands.Command.CanExecute(object? parameter) -> bool
 virtual ZeppelinForms.Input.Commands.Command.Execute(object? parameter) -> void
 virtual ZeppelinForms.Input.Gestures.GestureRecognizer.MaxContacts.get -> int
@@ -8031,3 +8472,4 @@ virtual ZeppelinForms.Input.Gestures.GestureRecognizer.OnPointerUp(ZeppelinForms
 ~override ZeppelinForms.PlatformHandle.ToString() -> string
 ~override ZeppelinForms.Theming.TypeRampStep.Equals(object obj) -> bool
 ~override ZeppelinForms.Theming.TypeRampStep.ToString() -> string
+﻿#nullable enable
