@@ -408,13 +408,14 @@ public sealed class NewTextEditorTests
             edit.Document.SetCaret(body + 4, extendSelection: true);
             edit.Document.Insert("body\n// inserted");
 
+            int scannedCharacters = edit.FoldLastScannedCharacters;
             (int StartLine, int EndLine)[] incremental = edit.FoldRegions.ToArray();
             SyntaxRuleSet? rules = edit.SyntaxRules;
             edit.SyntaxRules = rules;
 
             Assert.Equal(incremental, edit.FoldRegions);
             Assert.Contains((0, lines.Length + 3), edit.FoldRegions);
-            Assert.True(edit.FoldLastScannedCharacters < edit.Text!.Length / 2);
+            Assert.True(scannedCharacters < edit.Text!.Length / 2);
         }
 
         [Fact]
