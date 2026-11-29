@@ -253,7 +253,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         _pendingFoldAnchors = null;
     }
 
-    private void RebuildFolds() => RebuildFoldsFrom(0, 0, default, []);
+    private void RebuildFolds() => RebuildFoldsFrom(0, 0, default, null);
 
     private void RebuildFoldsIncremental(int editPosition)
     {
@@ -290,7 +290,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         int startOffset,
         int startLine,
         FoldParserState initialState,
-        (int Line, int Index)[] initialOpenBraces)
+        OpenBraceNode? initialOpenBraces)
     {
         if (startOffset == 0)
         {
@@ -299,9 +299,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         }
 
         string text = _document.Text;
-        var stack = new Stack<(int Line, int Index)>();
-        foreach ((int line, int index) in initialOpenBraces)
-            stack.Push((line, index));
+        OpenBraceNode? openBraces = initialOpenBraces;
 
         bool inLineComment = initialState.InLineComment;
         bool inBlockComment = initialState.InBlockComment;
@@ -314,7 +312,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
         if (_foldCheckpoints.Count == 0)
             AddFoldCheckpoint(startOffset, currentLine, inLineComment, inBlockComment,
-                inString, inChar, verbatim, inRawString, rawQuoteCount, stack);
+                inString, inChar, verbatim, inRawString, rawQuoteCount, openBraces);
 
         for (int i = startOffset; i < text.Length; i++)
         {
@@ -426,10 +424,12 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             if (c == '\'') { inChar = true; continue; }
 
             if (c == '{')
-                stack.Push((currentLine, i));
-            else if (c == '}' && stack.Count > 0)
+                openBraces = new OpenBraceNode(currentLine, i, openBraces);
+            else if (c == '}' && openBraces is { } opening)
             {
-                (int openLine, int openIndex) = stack.Pop();
+                openBraces = opening.Parent;
+                int openLine = opening.Line;
+                int openIndex = opening.Index;
                 int closeLine = currentLine;
                 if (closeLine > openLine)
                     _folds.Add(new FoldRegion(openLine, closeLine, openIndex, i));
@@ -454,9 +454,8 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         bool verbatim,
         bool inRawString,
         int rawQuoteCount,
-        Stack<(int Line, int Index)> stack)
+        OpenBraceNode? openBraces)
     {
-        var openBraces = stack.Reverse().ToArray();
         _foldCheckpoints.Add(new FoldCheckpoint(
             offset,
             line,
@@ -1197,7 +1196,9 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         int Offset,
         int Line,
         FoldParserState State,
-        (int Line, int Index)[] OpenBraces);
+        OpenBraceNode? OpenBraces);
+
+    private sealed record OpenBraceNode(int Line, int Index, OpenBraceNode? Parent);
     /// <inheritdoc />
     protected override List<MenuItem>? GetDefaultContextMenu()
     {
