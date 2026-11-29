@@ -356,15 +356,39 @@ public sealed class NewTextEditorTests
                 Assert.Equal(incremental, edit.FoldRegions);
             }
 
-            Replace(0, 0, "/* header\n");
+            Replace(0, 0, "/* header\\n*/\\n");
+            Assert.Single(edit.FoldRegions);
+            Assert.Equal((2, 4), edit.FoldRegions[0]);
+
+            Replace(edit.Text!.IndexOf("*/", StringComparison.Ordinal), 2, "");
             Assert.Empty(edit.FoldRegions);
 
             Replace(edit.Text!.IndexOf("/*", StringComparison.Ordinal), 2, "//");
             Assert.Single(edit.FoldRegions);
-            Assert.Equal((1, 3), edit.FoldRegions[0]);
+            Assert.Equal((2, 4), edit.FoldRegions[0]);
+        }
 
-            Replace(edit.Text!.IndexOf("*/", StringComparison.Ordinal), 2, "");
-            Assert.Empty(edit.FoldRegions);
+        [Fact]
+        public void IncrementalFoldParsingResumesWithAnOpenBraceFromThePreviousLine()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "// header\\n{\\n  body\\n}\\n{\\n  other\\n}\\n",
+                Size = new Size(400, 200),
+            };
+            Show(edit);
+
+            int body = edit.Text!.IndexOf("body", StringComparison.Ordinal);
+            edit.Document.SetCaret(body);
+            edit.Document.Insert("updated ");
+
+            (int StartLine, int EndLine)[] incremental = edit.FoldRegions.ToArray();
+            SyntaxRuleSet? rules = edit.SyntaxRules;
+            edit.SyntaxRules = rules;
+
+            Assert.Equal(incremental, edit.FoldRegions);
+            Assert.Contains((1, 3), edit.FoldRegions);
+            Assert.Contains((4, 6), edit.FoldRegions);
         }
 
         [Fact]
