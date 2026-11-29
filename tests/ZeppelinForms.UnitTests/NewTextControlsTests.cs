@@ -383,7 +383,7 @@ public sealed class NewTextEditorTests
             edit.Document.SetCaret(body + 4, extendSelection: true);
             edit.Document.Insert("updated");
 
-            Assert.True(edit.FoldLastScannedCharacters < edit.Text.Length / 4);
+            Assert.True(edit.FoldLastScannedCharacters < edit.Text!.Length / 4);
 
             (int StartLine, int EndLine)[] incremental = edit.FoldRegions.ToArray();
             SyntaxRuleSet? rules = edit.SyntaxRules;
