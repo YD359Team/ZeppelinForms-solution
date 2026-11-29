@@ -6923,6 +6923,8 @@ override ZeppelinForms.Forms.Controls.Text.DocumentEdit.AcceptsTextInput.get -> 
 override ZeppelinForms.Forms.Controls.Text.DocumentEdit.DrawContent(ZeppelinForms.Drawing.Graphics! g) -> void
 override ZeppelinForms.Forms.Controls.Text.DocumentEdit.GetDefaultContextMenu() -> System.Collections.Generic.List<ZeppelinForms.Forms.Controls.MenuItem!>?
 override ZeppelinForms.Forms.Controls.Text.DocumentEdit.MeasureOverride(ZeppelinForms.Drawing.Primitives.Size availableSize) -> ZeppelinForms.Drawing.Primitives.Size
+override ZeppelinForms.Forms.Controls.Text.DocumentEdit.OnAttached() -> void
+override ZeppelinForms.Forms.Controls.Text.DocumentEdit.OnDetached() -> void
 override ZeppelinForms.Forms.Controls.Text.DocumentEdit.OnKeyDown(ZeppelinForms.Input.Keyboard.KeyEventArgs! e) -> void
 override ZeppelinForms.Forms.Controls.Text.DocumentEdit.OnLostFocus() -> void
 override ZeppelinForms.Forms.Controls.Text.DocumentEdit.OnMouseDown(ZeppelinForms.Input.Mouse.MouseButtonEventArgs! e) -> void
@@ -8472,4 +8474,3 @@ virtual ZeppelinForms.Input.Gestures.GestureRecognizer.OnPointerUp(ZeppelinForms
 ~override ZeppelinForms.PlatformHandle.ToString() -> string
 ~override ZeppelinForms.Theming.TypeRampStep.Equals(object obj) -> bool
 ~override ZeppelinForms.Theming.TypeRampStep.ToString() -> string
-﻿#nullable enable
