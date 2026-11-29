@@ -335,6 +335,61 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+        public void IncrementalFoldParsingMatchesAFullPassAfterMultilineCommentEdits()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "{\n  body\n}\n",
+                Size = new Size(400, 200),
+            };
+            Show(edit);
+
+            void Replace(int position, int length, string insertion)
+            {
+                edit.Document.SetCaret(position);
+                edit.Document.SetCaret(position + length, extendSelection: true);
+                edit.Document.Insert(insertion);
+
+                (int StartLine, int EndLine)[] incremental = edit.FoldRegions.ToArray();
+                SyntaxRuleSet? rules = edit.SyntaxRules;
+                edit.SyntaxRules = rules;
+                Assert.Equal(incremental, edit.FoldRegions);
+            }
+
+            Replace(0, 0, "/* header\n");
+            Assert.Empty(edit.FoldRegions);
+
+            Replace(edit.Text!.IndexOf("/*", StringComparison.Ordinal), 2, "//");
+            Assert.Single(edit.FoldRegions);
+            Assert.Equal((1, 3), edit.FoldRegions[0]);
+
+            Replace(edit.Text!.IndexOf("*/", StringComparison.Ordinal), 2, "");
+            Assert.Empty(edit.FoldRegions);
+        }
+
+        [Fact]
+        public void IncrementalFoldParsingKeepsUnmatchedBracesAcrossCheckpointLines()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "{\n  {\n    body\n  }\n}\n",
+                Size = new Size(400, 200),
+            };
+            Show(edit);
+
+            edit.Document.SetCaret(0);
+            edit.Document.Insert("// header\n");
+
+            (int StartLine, int EndLine)[] incremental = edit.FoldRegions.ToArray();
+            SyntaxRuleSet? rules = edit.SyntaxRules;
+            edit.SyntaxRules = rules;
+
+            Assert.Equal(incremental, edit.FoldRegions);
+            Assert.Contains((1, 5), edit.FoldRegions);
+            Assert.Contains((2, 4), edit.FoldRegions);
+        }
+
+        [Fact]
         public void EditingInsideAFoldedBlockKeepsItFolded()
         {
             var edit = new CodeEdit { Text = "{\n  body\n}\n", Size = new Size(400, 200) };

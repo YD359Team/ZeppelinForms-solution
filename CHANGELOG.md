@@ -2,6 +2,8 @@
 
 ## [0.21.0] Tower of Babel
 
+- CodeEdit resumes folding analysis from cached line checkpoints after edits, preserving lexical and unmatched-brace state before the edited line.
+
 ### Breaking changes
 
 - X11 on GNOME: the display scale no longer includes GNOME's text scaling factor ("Large
