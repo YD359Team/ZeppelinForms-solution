@@ -2,7 +2,7 @@
 
 ## [0.21.0] Tower of Babel
 
-- CodeEdit resumes folding analysis from cached line checkpoints after edits, preserving lexical and unmatched-brace state before the edited line.
+- CodeEdit resumes folding analysis from cached line checkpoints, then reuses the unchanged suffix once lexical state and the complete unmatched-brace stack converge.
 
 ### Breaking changes
 
