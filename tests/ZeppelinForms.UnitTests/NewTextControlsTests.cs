@@ -460,6 +460,32 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+        public void IncrementalFoldParsingConvergesAfterARawStringDelimiterChanges()
+        {
+            string[] lines = Enumerable.Range(0, 40)
+                .Select(index => $"var after{index} = {index};")
+                .ToArray();
+            string source = "{\n  var text = \"\"\"\"\n{\n}\n\"\"\"\";\n}\n" +
+                string.Join('\n', lines) + "\n";
+            var edit = new CodeEdit { Text = source, Size = new Size(400, 200) };
+            Show(edit);
+
+            int closingDelimiter = edit.Text!.IndexOf("\"\"\"\";", StringComparison.Ordinal);
+            edit.Document.SetCaret(closingDelimiter);
+            edit.Document.SetCaret(closingDelimiter + 4, extendSelection: true);
+            edit.Document.Insert("\"\"\"\"\"");
+
+            int scannedCharacters = edit.FoldLastScannedCharacters;
+            (int StartLine, int EndLine)[] incremental = edit.FoldRegions.ToArray();
+            SyntaxRuleSet? rules = edit.SyntaxRules;
+            edit.SyntaxRules = rules;
+
+            Assert.Equal(incremental, edit.FoldRegions);
+            Assert.Contains(edit.FoldRegions, fold => fold.StartLine == 0);
+            Assert.True(scannedCharacters < edit.Text!.Length / 2);
+        }
+
+        [Fact]
         public void IncrementalFoldParsingResumesWithAnOpenBraceFromThePreviousLine()
         {
             var edit = new CodeEdit
