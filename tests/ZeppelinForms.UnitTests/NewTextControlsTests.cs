@@ -369,6 +369,31 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+        public void IncrementalFoldParsingReusesTheSuffixAfterTheParserStateConverges()
+        {
+            string[] lines = Enumerable.Range(0, 500)
+                .Select(index => $"    var value{index} = {index};")
+                .ToArray();
+            string source = "{\nbody\n" + string.Join('\n', lines) + "\n}\n";
+            var edit = new CodeEdit { Text = source, Size = new Size(400, 200) };
+            Show(edit);
+
+            int body = edit.Text!.IndexOf("body", StringComparison.Ordinal);
+            edit.Document.SetCaret(body);
+            edit.Document.SetCaret(body + 4, extendSelection: true);
+            edit.Document.Insert("updated");
+
+            Assert.True(edit.FoldLastScannedCharacters < edit.Text.Length / 4);
+
+            (int StartLine, int EndLine)[] incremental = edit.FoldRegions.ToArray();
+            SyntaxRuleSet? rules = edit.SyntaxRules;
+            edit.SyntaxRules = rules;
+
+            Assert.Equal(incremental, edit.FoldRegions);
+            Assert.Contains((0, lines.Length + 2), edit.FoldRegions);
+        }
+
+        [Fact]
         public void IncrementalFoldParsingResumesWithAnOpenBraceFromThePreviousLine()
         {
             var edit = new CodeEdit
