@@ -442,6 +442,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                     if (quoteRun >= rawQuoteCount)
                     {
                         inRawString = false;
+                        rawQuoteCount = 0;
                         i += quoteRun - 1;
                     }
                 }
@@ -463,12 +464,20 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 if (verbatim)
                 {
                     if (c == '"' && next == '"') { i++; continue; }
-                    if (c == '"') inString = false;
+                    if (c == '"')
+                    {
+                        inString = false;
+                        verbatim = false;
+                    }
                 }
                 else
                 {
                     if (c == '\\') { i++; continue; }
-                    if (c == '"') inString = false;
+                    if (c == '"')
+                    {
+                        inString = false;
+                        verbatim = false;
+                    }
                 }
                 continue;
             }
