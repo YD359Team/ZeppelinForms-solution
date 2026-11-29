@@ -32,6 +32,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     private bool _dragging;
     private readonly HashSet<int> _foldedLines = []; // start line of a fold
     private readonly List<FoldRegion> _folds = [];
+    private readonly List<FoldCheckpoint> _foldCheckpoints = [];
     private HashSet<int>? _pendingFoldAnchors;
     private readonly List<string> _completionItems = [];
     private int _completionIndex = -1;
@@ -57,8 +58,6 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             if (_completionOpen)
                 CloseCompletion();
 
-            RebuildFolds();
-            RestoreFoldStateAfterEdit();
             if (!_writingText)
                 NotifyBoundValueChanged(TextProperty, _document.Text);
             TextChanged?.Invoke(this, EventArgs.Empty);
@@ -235,6 +234,8 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
         _pendingFoldAnchors = anchors;
         _tokenizer?.ApplyEdit(_document.Text, position, removedLength, insertedLength);
+        RebuildFoldsIncremental(position);
+        RestoreFoldStateAfterEdit();
     }
 
     private void RestoreFoldStateAfterEdit()
@@ -252,30 +253,82 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         _pendingFoldAnchors = null;
     }
 
-    private void RebuildFolds()
-    {
-        _folds.Clear();
+    private void RebuildFolds() => RebuildFoldsFrom(0, 0, default, []);
 
-        // Structural folds come from braces in the text, not from highlight BlockRules
-        // (strings/comments also contain braces that must be ignored).
+    private void RebuildFoldsIncremental(int editPosition)
+    {
+        if (_foldCheckpoints.Count == 0)
+        {
+            RebuildFolds();
+            return;
+        }
+
+        // Resume at the start of the edited line. The checkpoint carries both
+        // lexical mode and unmatched opening braces, so multiline constructs
+        // crossing that line keep their meaning.
+        int checkpointIndex = 0;
+        for (int i = 1; i < _foldCheckpoints.Count; i++)
+        {
+            if (_foldCheckpoints[i].Offset > editPosition)
+                break;
+            checkpointIndex = i;
+        }
+
+        FoldCheckpoint checkpoint = _foldCheckpoints[checkpointIndex];
+        _folds.RemoveAll(fold => fold.EndIndex >= checkpoint.Offset);
+        if (_foldCheckpoints.Count > checkpointIndex + 1)
+            _foldCheckpoints.RemoveRange(checkpointIndex + 1, _foldCheckpoints.Count - checkpointIndex - 1);
+
+        RebuildFoldsFrom(
+            checkpoint.Offset,
+            checkpoint.Line,
+            checkpoint.State,
+            checkpoint.OpenBraces);
+    }
+
+    private void RebuildFoldsFrom(
+        int startOffset,
+        int startLine,
+        FoldParserState initialState,
+        (int Line, int Index)[] initialOpenBraces)
+    {
+        if (startOffset == 0)
+        {
+            _folds.Clear();
+            _foldCheckpoints.Clear();
+        }
+
         string text = _document.Text;
         var stack = new Stack<(int Line, int Index)>();
-        bool inLineComment = false;
-        bool inBlockComment = false;
-        bool inString = false;
-        bool inChar = false;
-        bool verbatim = false;
-        bool inRawString = false;
-        int rawQuoteCount = 0;
-        int currentLine = 0;
+        foreach ((int line, int index) in initialOpenBraces)
+            stack.Push((line, index));
 
-        for (int i = 0; i < text.Length; i++)
+        bool inLineComment = initialState.InLineComment;
+        bool inBlockComment = initialState.InBlockComment;
+        bool inString = initialState.InString;
+        bool inChar = initialState.InChar;
+        bool verbatim = initialState.Verbatim;
+        bool inRawString = initialState.InRawString;
+        int rawQuoteCount = initialState.RawQuoteCount;
+        int currentLine = startLine;
+
+        if (_foldCheckpoints.Count == 0)
+            AddFoldCheckpoint(startOffset, currentLine, inLineComment, inBlockComment,
+                inString, inChar, verbatim, inRawString, rawQuoteCount, stack);
+
+        for (int i = startOffset; i < text.Length; i++)
         {
+            // The previous iteration has fully processed the line break. Capture
+            // state at the next line's first character before reading that line.
+            if (i > startOffset && text[i - 1] == '\n')
+            {
+                currentLine++;
+                AddFoldCheckpoint(i, currentLine, inLineComment, inBlockComment,
+                    inString, inChar, verbatim, inRawString, rawQuoteCount, stack);
+            }
+
             char c = text[i];
             char next = i + 1 < text.Length ? text[i + 1] : '\0';
-
-            if (c == '\n')
-                currentLine++;
 
             if (inRawString)
             {
@@ -367,9 +420,9 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 }
             }
 
-            if (c == '@' && next == 34) { inString = true; verbatim = true; i++; continue; }
-            if (c == 36 && next == 34) { inString = true; verbatim = false; i++; continue; }
-            if (c == 34) { inString = true; verbatim = false; continue; }
+            if (c == '@' && next == '"') { inString = true; verbatim = true; i++; continue; }
+            if (c == 36 && next == '"') { inString = true; verbatim = false; i++; continue; }
+            if (c == '"') { inString = true; verbatim = false; continue; }
             if (c == '\'') { inChar = true; continue; }
 
             if (c == '{')
@@ -379,9 +432,37 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 (int openLine, int openIndex) = stack.Pop();
                 int closeLine = currentLine;
                 if (closeLine > openLine)
-                    _folds.Add(new FoldRegion(openLine, closeLine, openIndex));
+                    _folds.Add(new FoldRegion(openLine, closeLine, openIndex, i));
             }
         }
+
+        if (text.Length > startOffset && text[^1] == '\n')
+        {
+            currentLine++;
+            AddFoldCheckpoint(text.Length, currentLine, inLineComment, inBlockComment,
+                inString, inChar, verbatim, inRawString, rawQuoteCount, stack);
+        }
+    }
+
+    private void AddFoldCheckpoint(
+        int offset,
+        int line,
+        bool inLineComment,
+        bool inBlockComment,
+        bool inString,
+        bool inChar,
+        bool verbatim,
+        bool inRawString,
+        int rawQuoteCount,
+        Stack<(int Line, int Index)> stack)
+    {
+        var openBraces = stack.Reverse().ToArray();
+        _foldCheckpoints.Add(new FoldCheckpoint(
+            offset,
+            line,
+            new FoldParserState(inLineComment, inBlockComment, inString, inChar,
+                verbatim, inRawString, rawQuoteCount),
+            openBraces));
     }
 
     internal IReadOnlyList<(int StartLine, int EndLine)> FoldRegions =>
@@ -1101,7 +1182,22 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     protected override Size MeasureOverride(Size availableSize) =>
         new(Math.Min(availableSize.Width, 400), Math.Min(availableSize.Height, 240));
 
-    private readonly record struct FoldRegion(int StartLine, int EndLine, int StartIndex);
+    private readonly record struct FoldRegion(int StartLine, int EndLine, int StartIndex, int EndIndex);
+
+    private readonly record struct FoldParserState(
+        bool InLineComment,
+        bool InBlockComment,
+        bool InString,
+        bool InChar,
+        bool Verbatim,
+        bool InRawString,
+        int RawQuoteCount);
+
+    private readonly record struct FoldCheckpoint(
+        int Offset,
+        int Line,
+        FoldParserState State,
+        (int Line, int Index)[] OpenBraces);
     /// <inheritdoc />
     protected override List<MenuItem>? GetDefaultContextMenu()
     {
