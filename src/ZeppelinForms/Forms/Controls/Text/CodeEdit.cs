@@ -489,7 +489,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             }
 
             if ((c == (char)36 || c == (char)64) &&
-                TrySkipSingleLineInterpolatedString(text, i, out int interpolatedEnd))
+                TrySkipInterpolatedString(text, i, out int interpolatedEnd))
             {
                 i = interpolatedEnd - 1;
                 continue;
@@ -714,11 +714,11 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         return parent;
     }
 
-    // A single-line interpolated string is opaque to structural folding. Its
-    // interpolation expressions can contain nested strings and comments; treating
-    // the first nested quote as the end of the outer string corrupts lexical state.
-    // Multiline strings stay in the checkpointed scanner so edits can resume inside them.
-    private static bool TrySkipSingleLineInterpolatedString(string text, int start, out int end)
+    // An interpolated string is opaque to structural folding. Its interpolation
+    // expressions can contain nested strings and comments; treating the first nested
+    // quote as the end of the outer string corrupts lexical state. Verbatim strings
+    // may span lines, so keep scanning until their actual closing delimiter.
+    private static bool TrySkipInterpolatedString(string text, int start, out int end)
     {
         end = start;
         int cursor = start;
@@ -757,7 +757,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         while (cursor < text.Length)
         {
             char c = text[cursor];
-            if (c == (char)10)
+            if (c == (char)10 && !verbatim)
                 return false;
 
             if (c == '{')
@@ -813,7 +813,15 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             char next = cursor + 1 < text.Length ? text[cursor + 1] : (char)0;
 
             if (c == '/' && next == '/')
-                return false;
+            {
+                // A line comment belongs to the interpolation expression, not
+                // the surrounding string. Verbatim interpolated strings may
+                // continue on the next line after the comment.
+                cursor += 2;
+                while (cursor < text.Length && text[cursor] != (char)10)
+                    cursor++;
+                continue;
+            }
             if (c == '/' && next == '*')
             {
                 int close = text.IndexOf("*/", cursor + 2, StringComparison.Ordinal);
@@ -824,7 +832,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             }
 
             if ((c == (char)36 || c == (char)64) &&
-                TrySkipSingleLineInterpolatedString(text, cursor, out int nestedInterpolatedEnd))
+                TrySkipInterpolatedString(text, cursor, out int nestedInterpolatedEnd))
             {
                 cursor = nestedInterpolatedEnd;
                 continue;
