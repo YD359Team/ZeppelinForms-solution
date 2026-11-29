@@ -489,12 +489,12 @@ public sealed class NewTextEditorTests
         public void IncrementalFoldParsingHandlesVerbatimInterpolationWithLineComments()
         {
             string source =
-                "{\\n" +
-                "  var text = $@\"{Format(\\n" +
-                "    // comment with an ignored } brace\\n" +
-                "    \"nested\"\\n" +
-                "  )}\";\\n" +
-                "}\\n";
+                "{\n" +
+                "  var text = $@\"{Format(\n" +
+                "    // comment with an ignored } brace\n" +
+                "    \"nested\"\n" +
+                "  )}\";\n" +
+                "}\n";
             var edit = new CodeEdit { Text = source, Size = new Size(400, 200) };
             Show(edit);
 
