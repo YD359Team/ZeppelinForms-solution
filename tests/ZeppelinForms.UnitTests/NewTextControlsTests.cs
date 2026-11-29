@@ -425,7 +425,7 @@ public sealed class NewTextEditorTests
             var edit = new CodeEdit { Text = source, Size = new Size(400, 200) };
             Show(edit);
 
-            int closingBrace = edit.Text!.IndexOf('}');
+            int closingBrace = edit.Text!.LastIndexOf('}');
             edit.Document.SetCaret(closingBrace);
             edit.Document.SetCaret(closingBrace + 1, extendSelection: true);
             edit.Document.Insert("");
@@ -436,7 +436,7 @@ public sealed class NewTextEditorTests
 
             Assert.Equal(incremental, edit.FoldRegions);
             Assert.Single(edit.FoldRegions);
-            Assert.Equal((0, 5), edit.FoldRegions[0]);
+            Assert.Equal((0, 2), edit.FoldRegions[0]);
         }
 
         [Fact]
