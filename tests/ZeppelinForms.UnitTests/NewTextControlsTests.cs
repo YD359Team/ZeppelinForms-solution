@@ -394,6 +394,71 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+        public void IncrementalFoldParsingShiftsReusedSuffixAfterInsertedLines()
+        {
+            string[] lines = Enumerable.Range(0, 40)
+                .Select(index => $"    var value{index} = {index};")
+                .ToArray();
+            string source = "{\nbody\n" + string.Join('\n', lines) + "\n}\n";
+            var edit = new CodeEdit { Text = source, Size = new Size(400, 200) };
+            Show(edit);
+
+            int body = edit.Text!.IndexOf("body", StringComparison.Ordinal);
+            edit.Document.SetCaret(body);
+            edit.Document.SetCaret(body + 4, extendSelection: true);
+            edit.Document.Insert("body\n// inserted");
+
+            (int StartLine, int EndLine)[] incremental = edit.FoldRegions.ToArray();
+            SyntaxRuleSet? rules = edit.SyntaxRules;
+            edit.SyntaxRules = rules;
+
+            Assert.Equal(incremental, edit.FoldRegions);
+            Assert.Contains((0, lines.Length + 3), edit.FoldRegions);
+            Assert.True(edit.FoldLastScannedCharacters < edit.Text!.Length / 2);
+        }
+
+        [Fact]
+        public void IncrementalFoldParsingDoesNotReuseFoldsAfterAClosingBraceIsDeleted()
+        {
+            const string source = "{\n  first\n}\n{\n  second\n}\n";
+            var edit = new CodeEdit { Text = source, Size = new Size(400, 200) };
+            Show(edit);
+
+            int closingBrace = edit.Text!.IndexOf('}');
+            edit.Document.SetCaret(closingBrace);
+            edit.Document.SetCaret(closingBrace + 1, extendSelection: true);
+            edit.Document.Insert("");
+
+            (int StartLine, int EndLine)[] incremental = edit.FoldRegions.ToArray();
+            SyntaxRuleSet? rules = edit.SyntaxRules;
+            edit.SyntaxRules = rules;
+
+            Assert.Equal(incremental, edit.FoldRegions);
+            Assert.Single(edit.FoldRegions);
+            Assert.Equal((0, 5), edit.FoldRegions[0]);
+        }
+
+        [Fact]
+        public void IncrementalFoldParsingReevaluatesMultilineStringBoundaries()
+        {
+            const string source = "{\n  var text = @\"first\n{\nsecond\";\n}\n";
+            var edit = new CodeEdit { Text = source, Size = new Size(400, 200) };
+            Show(edit);
+            Assert.Single(edit.FoldRegions);
+
+            int closingQuote = edit.Text!.IndexOf("second\"", StringComparison.Ordinal) + "second".Length;
+            edit.Document.SetCaret(closingQuote);
+            edit.Document.Insert("");
+
+            (int StartLine, int EndLine)[] incremental = edit.FoldRegions.ToArray();
+            SyntaxRuleSet? rules = edit.SyntaxRules;
+            edit.SyntaxRules = rules;
+
+            Assert.Equal(incremental, edit.FoldRegions);
+            Assert.Empty(edit.FoldRegions);
+        }
+
+        [Fact]
         public void IncrementalFoldParsingResumesWithAnOpenBraceFromThePreviousLine()
         {
             var edit = new CodeEdit
