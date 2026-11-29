@@ -486,6 +486,66 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+        public void IncrementalFoldParsingHandlesNestedInterpolatedStringsAndComments()
+        {
+            const string source = "{\n  var text = $\"{Format($\"{value /* comment } */}\")}\";\n}\n";
+            var edit = new CodeEdit { Text = source, Size = new Size(400, 200) };
+            Show(edit);
+
+            Assert.Single(edit.FoldRegions);
+            Assert.Equal((0, 2), edit.FoldRegions[0]);
+
+            int value = edit.Text!.IndexOf("value", StringComparison.Ordinal);
+            edit.Document.SetCaret(value);
+            edit.Document.SetCaret(value + "value".Length, extendSelection: true);
+            edit.Document.Insert("result");
+
+            AssertIncrementalFoldsMatchFullPass(edit);
+            Assert.True(edit.Document.Undo());
+            AssertIncrementalFoldsMatchFullPass(edit);
+            Assert.True(edit.Document.Redo());
+            AssertIncrementalFoldsMatchFullPass(edit);
+        }
+
+        [Fact]
+        public void IncrementalFoldParsingMatchesFullPassAfterBulkTextReplacementAndHistoryEdits()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "{\n  first\n}\n",
+                Size = new Size(400, 200),
+            };
+            Show(edit);
+
+            edit.Text = "// replaced in one operation\n{\n  var text = $\"literal // /* {value} */\";\n}\n";
+            AssertIncrementalFoldsMatchFullPass(edit);
+            Assert.Contains((1, 3), edit.FoldRegions);
+
+            int value = edit.Text!.IndexOf("value", StringComparison.Ordinal);
+            edit.Document.SetCaret(value);
+            edit.Document.Insert("Updated");
+            AssertIncrementalFoldsMatchFullPass(edit);
+
+            Assert.True(edit.Document.Undo());
+            AssertIncrementalFoldsMatchFullPass(edit);
+
+            Assert.True(edit.Document.Redo());
+            AssertIncrementalFoldsMatchFullPass(edit);
+
+            edit.Text = "{\n  /* bulk comment\n     { ignored }\n  */\n  body\n}\n";
+            AssertIncrementalFoldsMatchFullPass(edit);
+            Assert.Contains((0, 5), edit.FoldRegions);
+        }
+
+        private static void AssertIncrementalFoldsMatchFullPass(CodeEdit edit)
+        {
+            (int StartLine, int EndLine)[] incremental = edit.FoldRegions.ToArray();
+            SyntaxRuleSet? rules = edit.SyntaxRules;
+            edit.SyntaxRules = rules;
+            Assert.Equal(incremental, edit.FoldRegions);
+        }
+
+        [Fact]
         public void IncrementalFoldParsingResumesWithAnOpenBraceFromThePreviousLine()
         {
             var edit = new CodeEdit
