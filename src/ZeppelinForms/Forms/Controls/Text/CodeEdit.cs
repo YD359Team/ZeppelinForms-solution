@@ -211,14 +211,8 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         InvalidateVisual();
     }
 
-    private int _lastRemovedLength;
-    private int _lastInsertedLength;
-
     private void OnDocumentEditApplied(int position, int removedLength, int insertedLength)
     {
-        _lastRemovedLength = removedLength;
-        _lastInsertedLength = insertedLength;
-
         // Preserve folds by the opening brace's character offset, not its old line.
         // Line numbers are unstable when text is inserted or removed above a region.
         int removedEnd = position + removedLength;
@@ -240,7 +234,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
         _pendingFoldAnchors = anchors;
         _tokenizer?.ApplyEdit(_document.Text, position, removedLength, insertedLength);
-        RebuildFoldsIncremental(position);
+        RebuildFoldsIncremental(position, removedLength, insertedLength);
         RestoreFoldStateAfterEdit();
     }
 
@@ -261,7 +255,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
     private void RebuildFolds() => RebuildFoldsFrom(0, 0, default, null);
 
-    private void RebuildFoldsIncremental(int editPosition)
+    private void RebuildFoldsIncremental(int editPosition, int removedLength, int insertedLength)
     {
         if (_foldCheckpoints.Count == 0)
         {
@@ -284,9 +278,9 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
         // Keep the old suffix until the new scan reaches a checkpoint with the
         // same lexical state and the same unmatched opening braces.
-        int oldSuffixStart = editPosition + _lastRemovedLength;
-        int newSuffixStart = editPosition + _lastInsertedLength;
-        int offsetDelta = _lastInsertedLength - _lastRemovedLength;
+        int oldSuffixStart = editPosition + removedLength;
+        int newSuffixStart = editPosition + insertedLength;
+        int offsetDelta = insertedLength - removedLength;
         FoldCheckpoint[] oldSuffixCheckpoints = _foldCheckpoints
             .Where(item => item.Offset >= oldSuffixStart)
             .ToArray();
@@ -344,7 +338,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         Dictionary<int, FoldCheckpoint>? oldCheckpointsByOffset = oldSuffixCheckpoints is null
             ? null
             : oldSuffixCheckpoints.ToDictionary(item => item.Offset);
-        var shiftedBraceNodes = new Dictionary<OpenBraceNode, OpenBraceNode>();
+        var shiftedBraceNodes = new Dictionary<OpenBraceNode, OpenBraceNode>(ReferenceEqualityComparer.Instance);
 
         if (_foldCheckpoints.Count == 0)
             AddFoldCheckpoint(startOffset, currentLine, inLineComment, inBlockComment,
@@ -603,7 +597,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         if (node is null)
             return null;
 
-        if (shiftedNodes.TryGetValue(node, out OpenBraceNode? cached))
+        if (shiftedNodes.TryGetValue(node, out OpenBraceNode cached))
             return cached;
 
         var path = new List<OpenBraceNode>();
