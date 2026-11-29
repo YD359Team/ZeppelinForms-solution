@@ -335,15 +335,11 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         int rawQuoteCount = initialState.RawQuoteCount;
         int currentLine = startLine;
 
-        Dictionary<int, FoldCheckpoint>? oldCheckpointsByOffset = oldSuffixCheckpoints is null
-            ? null
-            : oldSuffixCheckpoints.ToDictionary(item => item.Offset);
-        var shiftedBraceNodes = new Dictionary<OpenBraceNode, OpenBraceNode>(ReferenceEqualityComparer.Instance);
-
         if (_foldCheckpoints.Count == 0)
             AddFoldCheckpoint(startOffset, currentLine, inLineComment, inBlockComment,
                 inString, inChar, verbatim, inRawString, rawQuoteCount, openBraces);
 
+        FoldLastScannedCharacters = 0;
         for (int i = startOffset; i < text.Length; i++)
         {
             // The previous iteration has fully processed the line break. Capture
@@ -354,7 +350,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 AddFoldCheckpoint(i, currentLine, inLineComment, inBlockComment,
                     inString, inChar, verbatim, inRawString, rawQuoteCount, openBraces);
 
-                if (oldCheckpointsByOffset is not null &&
+                if (oldSuffixCheckpoints is not null &&
                     i >= newSuffixStart &&
                     TryReuseFoldSuffix(
                         i,
@@ -369,14 +365,15 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                         openBraces,
                         oldSuffixStart,
                         offsetDelta,
-                        oldCheckpointsByOffset,
-                        oldSuffixFolds!,
-                        shiftedBraceNodes))
+                        oldSuffixCheckpoints,
+                        oldSuffixFolds!))
                 {
+                    FoldLastScannedCharacters = i - startOffset;
                     return;
                 }
             }
 
+            FoldLastScannedCharacters = i - startOffset + 1;
             char c = text[i];
             char next = i + 1 < text.Length ? text[i + 1] : '\0';
 
@@ -496,6 +493,8 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         }
     }
 
+    internal int FoldLastScannedCharacters { get; private set; }
+
     private bool TryReuseFoldSuffix(
         int newOffset,
         int newLine,
@@ -509,14 +508,36 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         OpenBraceNode? openBraces,
         int oldSuffixStart,
         int offsetDelta,
-        IReadOnlyDictionary<int, FoldCheckpoint> oldCheckpointsByOffset,
-        IReadOnlyList<FoldRegion> oldSuffixFolds,
-        Dictionary<OpenBraceNode, OpenBraceNode> shiftedBraceNodes)
+        IReadOnlyList<FoldCheckpoint> oldSuffixCheckpoints,
+        IReadOnlyList<FoldRegion> oldSuffixFolds)
     {
         int oldOffset = newOffset - offsetDelta;
-        if (oldOffset < oldSuffixStart ||
-            !oldCheckpointsByOffset.TryGetValue(oldOffset, out FoldCheckpoint oldCheckpoint))
+        if (oldOffset < oldSuffixStart)
             return false;
+
+        int low = 0;
+        int high = oldSuffixCheckpoints.Count - 1;
+        int checkpointIndex = -1;
+        while (low <= high)
+        {
+            int middle = low + ((high - low) / 2);
+            int candidateOffset = oldSuffixCheckpoints[middle].Offset;
+            if (candidateOffset == oldOffset)
+            {
+                checkpointIndex = middle;
+                break;
+            }
+
+            if (candidateOffset < oldOffset)
+                low = middle + 1;
+            else
+                high = middle - 1;
+        }
+
+        if (checkpointIndex < 0)
+            return false;
+
+        FoldCheckpoint oldCheckpoint = oldSuffixCheckpoints[checkpointIndex];
 
         var newState = new FoldParserState(
             inLineComment, inBlockComment, inString, inChar,
@@ -544,10 +565,10 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 fold.EndIndex + offsetDelta));
         }
 
-        foreach (FoldCheckpoint oldCheckpointAfter in oldCheckpointsByOffset.Values
-                     .Where(item => item.Offset > oldOffset)
-                     .OrderBy(item => item.Offset))
+        var shiftedBraceNodes = new Dictionary<OpenBraceNode, OpenBraceNode>(ReferenceEqualityComparer.Instance);
+        for (int i = checkpointIndex + 1; i < oldSuffixCheckpoints.Count; i++)
         {
+            FoldCheckpoint oldCheckpointAfter = oldSuffixCheckpoints[i];
             _foldCheckpoints.Add(new FoldCheckpoint(
                 oldCheckpointAfter.Offset + offsetDelta,
                 oldCheckpointAfter.Line + lineDelta,
