@@ -66,7 +66,7 @@
 - `CodeEdit` incrementally retokenizes from the edited line through the next unchanged lexical
   boundary, draws from token ranges instead of looking up every character on each repaint, uses a
   readable caret colour on dark themes, closes stale completion on edits and focus loss, and
-  ignores braces inside C# raw string literals and nested interpolated strings when it builds folds
+  ignores braces inside C# raw string literals and nested single-line interpolated strings when it builds folds
 
 ### Accessibility
 
