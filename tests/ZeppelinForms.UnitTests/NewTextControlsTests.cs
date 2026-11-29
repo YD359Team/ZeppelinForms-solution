@@ -356,7 +356,7 @@ public sealed class NewTextEditorTests
                 Assert.Equal(incremental, edit.FoldRegions);
             }
 
-            Replace(0, 0, "/* header\\n*/\\n");
+            Replace(0, 0, "/* header\n*/\n");
             Assert.Single(edit.FoldRegions);
             Assert.Equal((2, 4), edit.FoldRegions[0]);
 
@@ -373,7 +373,7 @@ public sealed class NewTextEditorTests
         {
             var edit = new CodeEdit
             {
-                Text = "// header\\n{\\n  body\\n}\\n{\\n  other\\n}\\n",
+                Text = "// header\n{\n  body\n}\n{\n  other\n}\n",
                 Size = new Size(400, 200),
             };
             Show(edit);
