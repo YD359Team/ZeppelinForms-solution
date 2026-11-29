@@ -488,7 +488,8 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 continue;
             }
 
-            if (TrySkipSingleLineInterpolatedString(text, i, out int interpolatedEnd))
+            if ((c == (char)36 || c == (char)64) &&
+                TrySkipSingleLineInterpolatedString(text, i, out int interpolatedEnd))
             {
                 i = interpolatedEnd - 1;
                 continue;
