@@ -688,7 +688,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         if (node is null)
             return null;
 
-        if (shiftedNodes.TryGetValue(node, out OpenBraceNode cached))
+        if (shiftedNodes.TryGetValue(node, out OpenBraceNode? cached))
             return cached;
 
         var path = new List<OpenBraceNode>();
