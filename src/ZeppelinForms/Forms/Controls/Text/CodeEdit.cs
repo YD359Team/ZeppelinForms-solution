@@ -255,6 +255,60 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
     private void RebuildFolds() => RebuildFoldsFrom(0, 0, default, null);
 
+    private int FindLastFoldCheckpointAtOrBefore(int offset)
+    {
+        int low = 0;
+        int high = _foldCheckpoints.Count - 1;
+        int result = 0;
+        while (low <= high)
+        {
+            int middle = low + ((high - low) / 2);
+            if (_foldCheckpoints[middle].Offset <= offset)
+            {
+                result = middle;
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle - 1;
+            }
+        }
+
+        return result;
+    }
+
+    private int FindFirstFoldCheckpointAtOrAfter(int offset)
+    {
+        int low = 0;
+        int high = _foldCheckpoints.Count;
+        while (low < high)
+        {
+            int middle = low + ((high - low) / 2);
+            if (_foldCheckpoints[middle].Offset < offset)
+                low = middle + 1;
+            else
+                high = middle;
+        }
+
+        return low;
+    }
+
+    private int FindFirstFoldEndingAtOrAfter(int offset)
+    {
+        int low = 0;
+        int high = _folds.Count;
+        while (low < high)
+        {
+            int middle = low + ((high - low) / 2);
+            if (_folds[middle].EndIndex < offset)
+                low = middle + 1;
+            else
+                high = middle;
+        }
+
+        return low;
+    }
+
     private void RebuildFoldsIncremental(int editPosition, int removedLength, int insertedLength)
     {
         if (_foldCheckpoints.Count == 0)
@@ -266,14 +320,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         // Resume at the start of the edited line. The checkpoint carries both
         // lexical mode and unmatched opening braces, so multiline constructs
         // crossing that line keep their meaning.
-        int checkpointIndex = 0;
-        for (int i = 1; i < _foldCheckpoints.Count; i++)
-        {
-            if (_foldCheckpoints[i].Offset > editPosition)
-                break;
-            checkpointIndex = i;
-        }
-
+        int checkpointIndex = FindLastFoldCheckpointAtOrBefore(editPosition);
         FoldCheckpoint checkpoint = _foldCheckpoints[checkpointIndex];
 
         // Keep the old suffix until the new scan reaches a checkpoint with the
@@ -281,14 +328,21 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         int oldSuffixStart = editPosition + removedLength;
         int newSuffixStart = editPosition + insertedLength;
         int offsetDelta = insertedLength - removedLength;
+        int suffixCheckpointIndex = FindFirstFoldCheckpointAtOrAfter(oldSuffixStart);
         FoldCheckpoint[] oldSuffixCheckpoints = _foldCheckpoints
-            .Where(item => item.Offset >= oldSuffixStart)
-            .ToArray();
-        FoldRegion[] oldSuffixFolds = _folds
-            .Where(item => item.EndIndex >= oldSuffixStart)
+            .GetRange(suffixCheckpointIndex, _foldCheckpoints.Count - suffixCheckpointIndex)
             .ToArray();
 
-        _folds.RemoveAll(fold => fold.EndIndex >= checkpoint.Offset);
+        // Folds are appended when their closing brace is parsed, so EndIndex is
+        // monotonically increasing. Binary search avoids scanning the whole list.
+        int suffixFoldIndex = FindFirstFoldEndingAtOrAfter(oldSuffixStart);
+        FoldRegion[] oldSuffixFolds = _folds
+            .GetRange(suffixFoldIndex, _folds.Count - suffixFoldIndex)
+            .ToArray();
+
+        int affectedFoldIndex = FindFirstFoldEndingAtOrAfter(checkpoint.Offset);
+        if (affectedFoldIndex < _folds.Count)
+            _folds.RemoveRange(affectedFoldIndex, _folds.Count - affectedFoldIndex);
         if (_foldCheckpoints.Count > checkpointIndex + 1)
             _foldCheckpoints.RemoveRange(checkpointIndex + 1, _foldCheckpoints.Count - checkpointIndex - 1);
 
