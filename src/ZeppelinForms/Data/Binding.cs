@@ -608,7 +608,7 @@ public sealed class Binding
         if (element.PeekOwner() is not { PlatformWindow: not null } owner)
             return false;
 
-        Dispatcher dispatcher = owner.Dispatcher;
+        var dispatcher = owner.Dispatcher;
         if (dispatcher.CheckAccess())
             return false;
 
