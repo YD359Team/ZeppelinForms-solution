@@ -73,7 +73,14 @@ public sealed class NewTextControlsTests
             incremental.Tokens.Select(token => (token.Start, token.Length,
                 token.Style.Foreground, token.Style.Background, token.Style.Bold, token.Style.Italic)));
         for (int i = 0; i < updated.Length; i++)
-            Assert.Equal(full.StyleAt(i), incremental.StyleAt(i));
+        {
+            SyntaxStyle? expectedStyle = full.StyleAt(i);
+            SyntaxStyle? actualStyle = incremental.StyleAt(i);
+            Assert.Equal(expectedStyle?.Foreground, actualStyle?.Foreground);
+            Assert.Equal(expectedStyle?.Background, actualStyle?.Background);
+            Assert.Equal(expectedStyle?.Bold, actualStyle?.Bold);
+            Assert.Equal(expectedStyle?.Italic, actualStyle?.Italic);
+        }
     }
 
     [Fact]
