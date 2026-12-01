@@ -118,6 +118,9 @@ public static class Baseline
         // and in absolute terms.
         const double timeFloorMs = 0.05;
         const double byteFloor = 1024;
+        // A full GC's managed-heap delta can move by several KB from runtime
+        // bookkeeping alone; retained memory needs a higher absolute floor.
+        const double retainedByteFloor = 16 * 1024;
 
         var regressions = new List<Regression>();
 
@@ -142,7 +145,7 @@ public static class Baseline
             if (metrics.HasFlag(GatedMetrics.Retained))
                 Check(result.Name, "retained-bytes",
                     old.RetainedBytes, result.RetainedBytes,
-                    allocationTolerance, byteFloor);
+                    allocationTolerance, retainedByteFloor);
         }
 
         return regressions;
