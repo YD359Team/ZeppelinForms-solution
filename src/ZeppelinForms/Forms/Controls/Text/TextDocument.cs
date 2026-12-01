@@ -193,7 +193,8 @@ public sealed class TextDocument
     /// </remarks>
     public void Insert(string value)
     {
-        if (string.IsNullOrEmpty(value)) return;
+        value ??= string.Empty;
+        if (value.Length == 0 && SelectionLength == 0) return;
 
         int start = SelectionStart;
         int length = SelectionLength;
