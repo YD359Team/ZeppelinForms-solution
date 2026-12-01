@@ -491,6 +491,13 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             if ((c == (char)36 || c == (char)64) &&
                 TrySkipInterpolatedString(text, i, out int interpolatedEnd))
             {
+                // The interpolated string is opaque to folding, but its line breaks
+                // still advance the line number of the code that follows it.
+                for (int skipped = i; skipped < interpolatedEnd; skipped++)
+                    if (text[skipped] == '\n')
+                        currentLine++;
+
+                FoldLastScannedCharacters = interpolatedEnd - startOffset;
                 i = interpolatedEnd - 1;
                 continue;
             }
