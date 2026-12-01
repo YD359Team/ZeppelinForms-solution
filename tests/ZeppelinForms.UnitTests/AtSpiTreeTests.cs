@@ -94,7 +94,10 @@ public sealed class AtSpiTreeTests
         Assert.Equal(AtSpi.RoleApplication, fixture.Single(AtSpi.RootPath, AtSpi.AccessibleInterface, "GetRole"));
 
         var children = (List<object?>)fixture.Single(AtSpi.RootPath, AtSpi.AccessibleInterface, "GetChildren")!;
-        var form = (object?[])Assert.Single(children)!;
+        string formPath = (string)fixture.Tree.Reference(fixture.Form.GetAccessibilityPeer())[1]!;
+        var form = (object?[])Assert.Single(children, child =>
+            child is object?[] reference &&
+            string.Equals((string)reference[1]!, formPath, StringComparison.Ordinal))!;
 
         Assert.Equal(BusName, form[0]);
         Assert.Equal(AtSpi.RoleFrame, fixture.Single((string)form[1]!, AtSpi.AccessibleInterface, "GetRole"));
