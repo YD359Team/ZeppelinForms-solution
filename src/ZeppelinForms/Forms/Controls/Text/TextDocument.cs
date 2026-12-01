@@ -199,7 +199,7 @@ public sealed class TextDocument
         int start = SelectionStart;
         int length = SelectionLength;
 
-        if (_text.Length - length + value.Length > MaxLength)
+        if (value.Length > 0 && _text.Length - length + value.Length > MaxLength)
         {
             int room = MaxLength - (Length - TextElements.Count(SelectedText));
 
