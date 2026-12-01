@@ -605,7 +605,11 @@ public sealed class Binding
         // the thread that opened its window. An element out of every form is written
         // where it is told, as before — nothing draws it, and the form it enters
         // reads it on its own thread
-        if (element.PeekOwner()?.Dispatcher is not { } dispatcher || dispatcher.CheckAccess())
+        if (element.PeekOwner() is not { PlatformWindow: not null } owner)
+            return false;
+
+        Dispatcher dispatcher = owner.Dispatcher;
+        if (dispatcher.CheckAccess())
             return false;
 
         if (Interlocked.Exchange(ref _refreshQueued, 1) == 0)
