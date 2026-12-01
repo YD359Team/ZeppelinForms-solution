@@ -68,8 +68,10 @@ public sealed class NewTextControlsTests
         full.Retokenize(updated);
 
         Assert.Equal(
-            full.Tokens.Select(token => (token.Start, token.Length, token.Style)),
-            incremental.Tokens.Select(token => (token.Start, token.Length, token.Style)));
+            full.Tokens.Select(token => (token.Start, token.Length,
+                token.Style.Foreground, token.Style.Background, token.Style.Bold, token.Style.Italic)),
+            incremental.Tokens.Select(token => (token.Start, token.Length,
+                token.Style.Foreground, token.Style.Background, token.Style.Bold, token.Style.Italic)));
         for (int i = 0; i < updated.Length; i++)
             Assert.Equal(full.StyleAt(i), incremental.StyleAt(i));
     }
