@@ -24,7 +24,7 @@ internal static class TextWrapper
     /// is one empty row.</summary>
     public static List<(int Start, int Length)> Wrap(string line, float width, Font font) =>
         Wrap(line, width, (start, length) =>
-            TextMeasurer.Current.MeasureTextWidth(line, start + length, font));
+            TextMeasurer.Current.MeasureTextWidth(line.Substring(start, length), length, font));
 
     /// <summary>Wraps a line using a caller-supplied measurement for each slice.</summary>
     public static List<(int Start, int Length)> Wrap(
