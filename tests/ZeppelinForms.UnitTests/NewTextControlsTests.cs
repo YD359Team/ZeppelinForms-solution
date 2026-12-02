@@ -297,6 +297,67 @@ public sealed class NewTextEditorTests
             Assert.Contains(edit.FoldRegions, fold => fold.StartLine == 5 && fold.EndLine == 7);
         }
 
+        private sealed class FoldMarkerRecorder : HeadlessGraphics
+        {
+            public List<Point[]> Polygons { get; } = [];
+
+            public override void FillPolygon(ReadOnlySpan<Point> points, Color color) =>
+                Polygons.Add(points.ToArray());
+        }
+
+        [Fact]
+        public void CodeEditDrawsDisclosureTrianglesForExpandedAndCollapsedRegions()
+        {
+            var edit = new CodeEdit { Text = "{\\n  body\\n}\\n", Size = new Size(400, 200) };
+            Form form = Show(edit);
+
+            var expanded = new FoldMarkerRecorder();
+            ElementTreeRenderer.Draw(form.Content!, expanded);
+            Assert.Contains(expanded.Polygons, polygon => polygon.Length == 3);
+
+            edit.ToggleFold(0);
+
+            var collapsed = new FoldMarkerRecorder();
+            ElementTreeRenderer.Draw(form.Content!, collapsed);
+            Assert.Contains(collapsed.Polygons, polygon => polygon.Length == 3);
+        }
+
+        [Fact]
+        public void CodeEditTogglesFoldWhenItsGutterMarkerIsClickedWithoutSelectingTheLine()
+        {
+            var edit = new CodeEdit { Text = "{\\n  body\\n}\\n", Size = new Size(400, 200) };
+            Form form = Show(edit);
+            Point origin = edit.GetAbsolutePosition();
+
+            HeadlessInput.Click(form, origin.X + 8, origin.Y + 8);
+
+            Assert.Contains(0, edit.FoldedLineStarts);
+            Assert.Equal(0, edit.SelectionLength);
+
+            HeadlessInput.Click(form, origin.X + 8, origin.Y + 8);
+
+            Assert.DoesNotContain(0, edit.FoldedLineStarts);
+        }
+
+        [Fact]
+        public void CodeEditCollapseAllAndExpandAllOperateOnEveryRegion()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "{\\n  {\\n    inner\\n  }\\n}\\n",
+                Size = new Size(400, 200),
+            };
+            Show(edit);
+
+            edit.CollapseAllFolds();
+
+            Assert.Equal(2, edit.FoldedLineStarts.Count);
+
+            edit.ExpandAllFolds();
+
+            Assert.Empty(edit.FoldedLineStarts);
+        }
+
         [Fact]
         public void CodeEditFoldsABraceBlock()
         {
