@@ -308,7 +308,7 @@ public sealed class NewTextEditorTests
         [Fact]
         public void CodeEditDrawsDisclosureTrianglesForExpandedAndCollapsedRegions()
         {
-            var edit = new CodeEdit { Text = "{\\n  body\\n}\\n", Size = new Size(400, 200) };
+            var edit = new CodeEdit { Text = "{\n  body\n}\n", Size = new Size(400, 200) };
             Form form = Show(edit);
 
             var expanded = new FoldMarkerRecorder();
@@ -325,7 +325,7 @@ public sealed class NewTextEditorTests
         [Fact]
         public void CodeEditTogglesFoldWhenItsGutterMarkerIsClickedWithoutSelectingTheLine()
         {
-            var edit = new CodeEdit { Text = "{\\n  body\\n}\\n", Size = new Size(400, 200) };
+            var edit = new CodeEdit { Text = "{\n  body\n}\n", Size = new Size(400, 200) };
             Form form = Show(edit);
             Point origin = edit.GetAbsolutePosition();
 
@@ -344,7 +344,7 @@ public sealed class NewTextEditorTests
         {
             var edit = new CodeEdit
             {
-                Text = "{\\n  {\\n    inner\\n  }\\n}\\n",
+                Text = "{\n  {\n    inner\n  }\n}\n",
                 Size = new Size(400, 200),
             };
             Show(edit);
