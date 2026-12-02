@@ -1276,9 +1276,9 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         ClearComposition();
 
         Point local = ToLocal(e.Location);
-        float gutter = ShowLineNumbers ? GutterWidth : 0;
+        float gutter = ShowLineNumbers || IsFoldingEnabled ? GutterWidth : 0;
 
-        if (ShowLineNumbers && local.X < gutter)
+        if (gutter > 0 && local.X < gutter)
         {
             int line = LineAtLocalY(local.Y);
 
@@ -1289,6 +1289,12 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 _folds.Any(fold => fold.StartLine == line))
             {
                 ToggleFold(line);
+                e.Handled = true;
+                return;
+            }
+
+            if (!ShowLineNumbers)
+            {
                 e.Handled = true;
                 return;
             }
@@ -1352,7 +1358,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     {
         Point local = ToLocal(absolute);
         Font font = EffectiveFont;
-        float gutter = ShowLineNumbers ? GutterWidth : 0;
+        float gutter = ShowLineNumbers || IsFoldingEnabled ? GutterWidth : 0;
 
         int line = LineAtLocalY(local.Y);
         int lineStart = _document.FromPosition(line, 0);
@@ -1416,16 +1422,14 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     protected override void DrawContent(Graphics g)
     {
         Rectangle bounds = LocalBounds;
-        float gutter = ShowLineNumbers ? GutterWidth : 0;
+        float gutter = ShowLineNumbers || IsFoldingEnabled ? GutterWidth : 0;
         Font font = EffectiveFont;
         float lineHeight = TextMeasurer.LineHeight(font);
         string[] lines = _document.Lines;
         Color textColor = ResolveEditorTextColor();
 
-        if (ShowLineNumbers)
-        {
+        if (gutter > 0)
             g.FillRectangle(new Rectangle(0, 0, gutter, bounds.Height), GutterBackground);
-        }
 
         g.Save();
         g.ClipRect(new Rectangle(gutter, 0, bounds.Width - gutter, bounds.Height));
@@ -1459,7 +1463,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         g.Restore();
 
         // line numbers + fold markers over the gutter
-        if (ShowLineNumbers)
+        if (gutter > 0)
         {
             y = Padding.Top - _scrollY;
             for (int line = 0; line < lines.Length; line++)
@@ -1467,9 +1471,12 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 if (IsLineHidden(line)) continue;
                 if (y + lineHeight >= 0 && y <= bounds.Height)
                 {
-                    string num = (line + 1).ToString(CultureInfo.CurrentCulture).PadLeft(digits);
-                    float numX = gutter - 8 - TextMeasurer.Current.MeasureText(num, font).Width;
-                    g.DrawText(num, new Point(Math.Max(4, numX), y), LineNumberColor, font);
+                    if (ShowLineNumbers)
+                    {
+                        string num = (line + 1).ToString(CultureInfo.CurrentCulture).PadLeft(digits);
+                        float numX = gutter - 8 - TextMeasurer.Current.MeasureText(num, font).Width;
+                        g.DrawText(num, new Point(Math.Max(4, numX), y), LineNumberColor, font);
+                    }
 
                     if (IsFoldingEnabled && _folds.Any(f => f.StartLine == line))
                     {
