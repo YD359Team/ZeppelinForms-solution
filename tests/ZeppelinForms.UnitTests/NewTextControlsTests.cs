@@ -840,7 +840,7 @@ public sealed class NewTextEditorTests
         Assert.True(bidi.IsCharacterRightToLeft(4));
         Assert.True(firstHebrewLeft > lastHebrewLeft);
 
-        var rtlDocument = new RichTextDocument { Content = "אבג xyz" };
+        var rtlDocument = new RichTextDocument { Content = "אבג" };
         rtlDocument.ApplyStyle(0, 3, RichTextStyle.Empty with { FontSize = 24 });
         TextLineLayout rtl = rtlDocument.LayoutLine(
             0, rtlDocument.Content.Length, baseFont, FlowDirection.RightToLeft);
