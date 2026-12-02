@@ -30,6 +30,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
     private bool _pageSettingsSubscribed;
     /// <summary>Wrapped lines: start index and length in the document text.</summary>
     private readonly List<(int Start, int Length)> _visualLines = [];
+    private readonly List<float> _visualLineHeights = [];
     private float _headerBand;
     private float _footerBand;
     /// <summary>Index into <see cref="_visualLines"/> for the first line of each page.</summary>
@@ -291,6 +292,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         _layoutDirty = false;
         _pages.Clear();
         _visualLines.Clear();
+        _visualLineHeights.Clear();
 
         Font font = EffectiveFont;
         float lineHeight = TextMeasurer.LineHeight(font);
@@ -311,7 +313,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
             if (i == text.Length)
             {
                 if (text.Length == 0 || text.EndsWith('\n'))
-                    _visualLines.Add((i, 0));
+                    AddVisualLine(i, 0, font);
                 break;
             }
 
@@ -321,36 +323,50 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
 
             if (hardLen == 0)
             {
-                _visualLines.Add((i, 0));
+                AddVisualLine(i, 0, font);
             }
             else
             {
                 string hard = text.Substring(i, hardLen);
-                foreach ((int start, int length) in TextWrapper.Wrap(hard, contentWidth, font))
-                    _visualLines.Add((i + start, length));
+                foreach ((int start, int length) in TextWrapper.Wrap(
+                    hard, contentWidth,
+                    (offset, count) => _document.MeasureRangeWidth(i + offset, count, font)))
+                    AddVisualLine(i + start, length, font);
             }
 
             i = hardEnd < text.Length ? hardEnd + 1 : text.Length;
             if (i >= text.Length)
             {
                 if (text.EndsWith('\n'))
-                    _visualLines.Add((text.Length, 0));
+                    AddVisualLine(text.Length, 0, font);
                 break;
             }
         }
 
         if (_visualLines.Count == 0)
-            _visualLines.Add((0, 0));
+            AddVisualLine(0, 0, font);
 
-        // Pack visual lines into pages
+        // Pack complete visual lines by their actual styled heights. A large-font
+        // paragraph consumes more page space instead of being clipped by a fixed
+        // base-font line count.
         _pageVisualStart.Clear();
         int v = 0;
         int pageIndex = 0;
         while (v < _visualLines.Count)
         {
             int pageLineStart = v;
-            int linesOnPage = Math.Min(maxLinesPerPage, _visualLines.Count - v);
-            v += linesOnPage;
+            float usedHeight = 0;
+
+            while (v < _visualLines.Count)
+            {
+                float nextHeight = _visualLineHeights[v];
+                if (v > pageLineStart && usedHeight + nextHeight > usable)
+                    break;
+
+                usedHeight += nextHeight;
+                v++;
+            }
+
             _pageVisualStart.Add(pageLineStart);
 
             var first = _visualLines[pageLineStart];
@@ -367,6 +383,12 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
             _pages.Add(new DocumentPage(0, 0, 0));
             _pageVisualStart.Add(0);
         }
+    }
+
+    private void AddVisualLine(int start, int length, Font baseFont)
+    {
+        _visualLines.Add((start, length));
+        _visualLineHeights.Add(_document.MeasureLine(start, length, baseFont).Height);
     }
 
     // ===== input =====
