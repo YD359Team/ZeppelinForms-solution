@@ -93,7 +93,11 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
             InvalidateVisual();
             SelectionChanged?.Invoke(this, EventArgs.Empty);
         };
-        _document.Changed += (_, _) => InvalidateVisual();
+        _document.Changed += (_, _) =>
+        {
+            InvalidateMeasure();
+            InvalidateVisual();
+        };
     }
 
     /// <summary>The formatted document. Prefer <see cref="Text"/> for plain content.</summary>
@@ -401,14 +405,20 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
     {
         Point local = ToLocal(absolute);
         Font font = EffectiveFont;
-        float lineHeight = TextMeasurer.LineHeight(font);
         Rectangle content = ContentBounds;
 
-        float y = local.Y + _scrollY - content.Y;
-        int line = Math.Max(0, (int)(y / lineHeight));
+        float y = Math.Max(0, local.Y + _scrollY - content.Y);
         string[] lines = _document.Text.Lines;
         if (lines.Length == 0) return 0;
-        line = Math.Min(line, lines.Length - 1);
+
+        int line = 0;
+        while (line + 1 < lines.Length)
+        {
+            float height = GetLineHeight(line, font);
+            if (y < height) break;
+            y -= height;
+            line++;
+        }
 
         int lineStart = _document.Text.FromPosition(line, 0);
         string lineText = lines[line];
@@ -416,15 +426,14 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
         if (x <= 0 || lineText.Length == 0)
             return lineStart;
 
-        TextLineLayout layout = TextMeasurer.LayOutLine(lineText, font, Core.Text.FlowDirection.LeftToRight);
+        TextLineLayout layout = _document.LayoutLine(lineStart, lineText.Length, font, Core.Text.FlowDirection.LeftToRight);
         int column = layout.IndexAt(x);
         return Math.Min(lineStart + column, _document.Text.Text.Length);
     }
 
     private float MaxScrollY()
     {
-        float lineHeight = TextMeasurer.LineHeight(EffectiveFont);
-        float content = Math.Max(1, _document.Text.Lines.Length) * lineHeight + Padding.Vertical;
+        float content = TotalLineHeight(EffectiveFont) + Padding.Vertical;
         return Math.Max(0, content - LocalBounds.Height);
     }
 
@@ -460,13 +469,13 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
 
         Font font = EffectiveFont;
         Color color = TextColor;
-        float lineHeight = TextMeasurer.LineHeight(font);
         string[] lines = _document.Text.Lines;
 
         float y = content.Y - _scrollY;
 
         for (int line = 0; line < lines.Length; line++)
         {
+            float lineHeight = GetLineHeight(line, font);
             if (y + lineHeight < content.Y)
             {
                 y += lineHeight;
@@ -494,7 +503,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
         }
 
         if (IsFocused && CaretVisible && SelectionLength == 0)
-            DrawCaret(g, content, font, lineHeight);
+            DrawCaret(g, content, font);
 
         g.Restore();
     }
@@ -504,13 +513,12 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
         if (SelectionLength <= 0 || lineLen <= 0) return;
 
         int take = Math.Min(lineLen, Math.Max(0, _document.Text.Text.Length - lineStart));
-        string lineText = take == 0 ? string.Empty : _document.Text.Text.Substring(lineStart, take);
-        TextLineLayout layout = TextMeasurer.LayOutLine(lineText, font, Core.Text.FlowDirection.LeftToRight);
+        TextLineLayout layout = _document.LayoutLine(lineStart, take, font, Core.Text.FlowDirection.LeftToRight);
 
         int selA = SelectionStart;
         int selB = selA + SelectionLength;
         int from = Math.Max(selA, lineStart) - lineStart;
-        int to = Math.Min(selB, lineStart + lineText.Length) - lineStart;
+        int to = Math.Min(selB, lineStart + take) - lineStart;
         if (from >= to) return;
 
         foreach ((float left, float right) in layout.SelectionBounds(from, to))
