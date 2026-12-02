@@ -205,8 +205,22 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         InvalidateVisual();
     }
 
+    /// <summary>Collapse every foldable region.</summary>
+    public void CollapseAllFolds()
+    {
+        if (!IsFoldingEnabled || _folds.Count == 0) return;
+
+        foreach (FoldRegion fold in _folds)
+            _foldedLines.Add(fold.StartLine);
+
+        InvalidateVisual();
+    }
+
+    /// <summary>Expand every folded region.</summary>
     public void ExpandAllFolds()
     {
+        if (_foldedLines.Count == 0) return;
+
         _foldedLines.Clear();
         InvalidateVisual();
     }
@@ -1267,24 +1281,24 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         if (ShowLineNumbers && local.X < gutter)
         {
             int line = LineAtLocalY(local.Y);
+
+            // The fold control is a separate hit target. Handle it before the
+            // line-number selection so clicking the disclosure triangle never
+            // changes the text selection or caret.
+            if (IsFoldingEnabled && local.X < Math.Min(gutter, Math.Max(18, GutterWidth * 0.4f)) &&
+                _folds.Any(fold => fold.StartLine == line))
+            {
+                ToggleFold(line);
+                e.Handled = true;
+                return;
+            }
+
             int start = _document.FromPosition(line, 0);
             int end = line + 1 < _document.Lines.Length
                 ? _document.FromPosition(line + 1, 0)
                 : _document.Text.Length;
             _document.SetCaret(start);
             _document.SetCaret(end, extendSelection: true);
-
-            if (IsFoldingEnabled && local.X < Math.Max(14, GutterWidth * 0.35f))
-            {
-                foreach (FoldRegion fold in _folds)
-                {
-                    if (fold.StartLine == line)
-                    {
-                        ToggleFold(line);
-                        break;
-                    }
-                }
-            }
 
             e.Handled = true;
             return;
@@ -1459,8 +1473,13 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
                     if (IsFoldingEnabled && _folds.Any(f => f.StartLine == line))
                     {
-                        string mark = _foldedLines.Contains(line) ? "+" : "−";
-                        g.DrawText(mark, new Point(2, y), LineNumberColor, font);
+                        // Draw a disclosure triangle rather than a text glyph:
+                        // its shape and alignment must not depend on the font.
+                        float centerY = y + lineHeight * 0.5f;
+                        Point[] marker = _foldedLines.Contains(line)
+                            ? [new Point(5, centerY - 4), new Point(5, centerY + 4), new Point(11, centerY)]
+                            : [new Point(4, centerY - 2.5f), new Point(12, centerY - 2.5f), new Point(8, centerY + 3.5f)];
+                        g.FillPolygon(marker, LineNumberColor);
                     }
                 }
                 y += lineHeight;
