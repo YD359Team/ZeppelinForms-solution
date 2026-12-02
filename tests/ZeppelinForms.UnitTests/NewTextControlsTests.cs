@@ -810,6 +810,66 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+    public void RichTextDocumentMeasuresAndLaysOutEachFontRun()
+    {
+        var document = new RichTextDocument { Content = "abcd" };
+        Font baseFont = Font.Default.WithSize(12);
+        Size plain = document.MeasureLine(0, 4, baseFont);
+
+        document.ApplyStyle(2, 2, RichTextStyle.Empty with
+        {
+            FontSize = 30,
+            FontFamily = "monospace",
+        });
+
+        Size styled = document.MeasureLine(0, 4, baseFont);
+        TextLineLayout layout = document.LayoutLine(0, 4, baseFont, FlowDirection.LeftToRight);
+
+        Assert.True(styled.Width > plain.Width);
+        Assert.True(styled.Height > plain.Height);
+        Assert.Equal(styled.Width, layout.Width, 2);
+        Assert.Equal(layout.Width, layout.CaretX(4), 2);
+        Assert.Equal("monospace", document.GetStyleAt(2).FontFamily);
+    }
+
+    [Fact]
+    public void RichTextBoxInvalidatesMeasureWhenFontSizeChanges()
+    {
+        var box = new RichTextBox { Font = Font.Default.WithSize(12), Text = "formatted" };
+        Size available = new(400, 1000);
+
+        box.Measure(available);
+        float plainHeight = box.DesiredSize.Height;
+
+        box.Document.ApplyStyle(0, box.Text!.Length, RichTextStyle.Empty with { FontSize = 36 });
+        box.Measure(available);
+
+        Assert.True(box.DesiredSize.Height > plainHeight);
+    }
+
+    [Fact]
+    public void DocumentEditUsesStyledFontMetricsForWrappingAndPagination()
+    {
+        string text = new string('x', 1200);
+        var document = new DocumentEdit
+        {
+            Size = new Size(400, 300),
+            Font = Font.Default.WithSize(12),
+            Text = text,
+        };
+        Size available = new(1600, 3000);
+
+        document.Measure(available);
+        int plainPages = document.Pages.Count;
+
+        document.Document.ApplyStyle(0, text.Length, RichTextStyle.Empty with { FontSize = 36 });
+        document.Measure(available);
+
+        Assert.True(document.Pages.Count > plainPages);
+        Assert.Equal(text.Length, document.Pages.Sum(page => page.TextLength));
+    }
+
+    [Fact]
         public void RichTextBoxInvalidatesMeasureWhenTextLineCountChanges()
         {
             var box = new RichTextBox { Text = "first" };
