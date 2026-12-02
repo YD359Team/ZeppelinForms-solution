@@ -234,6 +234,39 @@ public sealed class NewTextEditorTests
             Assert.Equal("abcdcdef", edit.Text);
         }
 
+        [Fact]
+        public void CodeEditSupportsShiftSelectionAndSelectAllFromTheKeyboard()
+        {
+            var edit = new CodeEdit { Text = "alpha\nbeta", Size = new Size(400, 200) };
+            Form form = Show(edit);
+            HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 60, edit.GetAbsolutePosition().Y + 10);
+            edit.Document.SetCaret(3);
+
+            HeadlessInput.PressKey(form, Key.Left, KeyModifiers.Shift);
+
+            Assert.Equal("p", edit.SelectedText);
+            Assert.Equal(1, edit.SelectionLength);
+
+            HeadlessInput.PressKey(form, Key.A, KeyModifiers.Control);
+
+            Assert.Equal("alpha\nbeta", edit.SelectedText);
+            Assert.Equal(edit.Text.Length, edit.SelectionLength);
+        }
+
+        [Fact]
+        public void CodeEditReadOnlyModeBlocksKeyboardDeletionButKeepsSelection()
+        {
+            var edit = new CodeEdit { Text = "keep me", IsReadOnly = true, Size = new Size(400, 200) };
+            Form form = Show(edit);
+            HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 60, edit.GetAbsolutePosition().Y + 10);
+            HeadlessInput.PressKey(form, Key.A, KeyModifiers.Control);
+
+            HeadlessInput.PressKey(form, Key.Backspace);
+
+            Assert.Equal("keep me", edit.Text);
+            Assert.Equal("keep me", edit.SelectedText);
+        }
+
         private sealed class CaretColorRecorder : HeadlessGraphics
         {
             public List<(Rectangle Bounds, Color Color)> Fills { get; } = [];
@@ -265,6 +298,52 @@ public sealed class NewTextEditorTests
             ElementTreeRenderer.Draw(form.Content!, after);
 
             Assert.DoesNotContain(after.Fills, fill => fill.Bounds.Width == 220);
+        }
+
+        [Fact]
+        public void CodeEditCompletionCanNavigateAndAcceptAnItemWithTheKeyboard()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "he",
+                Size = new Size(400, 200),
+                CompletionProvider = _ => ["hello", "help"],
+            };
+            Form form = Show(edit);
+            HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 60, edit.GetAbsolutePosition().Y + 10);
+            edit.Document.SetCaret(2);
+            HeadlessInput.PressKey(form, Key.Space, KeyModifiers.Control);
+            HeadlessInput.PressKey(form, Key.Down);
+            HeadlessInput.PressKey(form, Key.Enter);
+
+            Assert.Equal("help", edit.Text);
+            Assert.Equal(4, edit.CaretIndex);
+        }
+
+        [Fact]
+        public void CodeEditCompletionCanBeDismissedWithoutChangingTheDocument()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "he",
+                Size = new Size(400, 200),
+                CompletionProvider = _ => ["hello"],
+            };
+            Form form = Show(edit);
+            HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 60, edit.GetAbsolutePosition().Y + 10);
+            edit.Document.SetCaret(2);
+            HeadlessInput.PressKey(form, Key.Space, KeyModifiers.Control);
+
+            var opened = new CaretColorRecorder();
+            ElementTreeRenderer.Draw(form.Content!, opened);
+            Assert.Contains(opened.Fills, fill => fill.Bounds.Width == 220);
+
+            HeadlessInput.PressKey(form, Key.Escape);
+
+            var closed = new CaretColorRecorder();
+            ElementTreeRenderer.Draw(form.Content!, closed);
+            Assert.DoesNotContain(closed.Fills, fill => fill.Bounds.Width == 220);
+            Assert.Equal("he", edit.Text);
         }
 
         [Fact]
