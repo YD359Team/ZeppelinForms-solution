@@ -839,6 +839,13 @@ public sealed class NewTextEditorTests
         (float lastHebrewLeft, _) = bidi.GetCharacterBounds(6);
         Assert.True(bidi.IsCharacterRightToLeft(4));
         Assert.True(firstHebrewLeft > lastHebrewLeft);
+
+        var rtlDocument = new RichTextDocument { Content = "אבג xyz" };
+        rtlDocument.ApplyStyle(0, 3, RichTextStyle.Empty with { FontSize = 24 });
+        TextLineLayout rtl = rtlDocument.LayoutLine(
+            0, rtlDocument.Content.Length, baseFont, FlowDirection.RightToLeft);
+        Assert.True(rtl.IsRightToLeft);
+        Assert.True(rtl.CaretX(0) > rtl.CaretX(rtl.Text.Length));
     }
 
     [Fact]
