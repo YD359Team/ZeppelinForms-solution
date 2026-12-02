@@ -426,7 +426,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
         if (x <= 0 || lineText.Length == 0)
             return lineStart;
 
-        TextLineLayout layout = _document.LayoutLine(lineStart, lineText.Length, font, Core.Text.FlowDirection.LeftToRight);
+        TextLineLayout layout = _document.LayoutLine(lineStart, lineText.Length, font, EffectiveFlowDirection);
         int column = layout.IndexAt(x);
         return Math.Min(lineStart + column, _document.Text.Text.Length);
     }
@@ -513,7 +513,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
         if (SelectionLength <= 0 || lineLen <= 0) return;
 
         int take = Math.Min(lineLen, Math.Max(0, _document.Text.Text.Length - lineStart));
-        TextLineLayout layout = _document.LayoutLine(lineStart, take, font, Core.Text.FlowDirection.LeftToRight);
+        TextLineLayout layout = _document.LayoutLine(lineStart, take, font, EffectiveFlowDirection);
 
         int selA = SelectionStart;
         int selB = selA + SelectionLength;
@@ -539,7 +539,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
         float y = content.Y - _scrollY + LineTop(line, font);
         int lineStart = _document.Text.FromPosition(line, 0);
         int lineLength = line < _document.Text.Lines.Length ? _document.Text.Lines[line].Length : 0;
-        TextLineLayout layout = _document.LayoutLine(lineStart, lineLength, font, Core.Text.FlowDirection.LeftToRight);
+        TextLineLayout layout = _document.LayoutLine(lineStart, lineLength, font, EffectiveFlowDirection);
         float x = content.X + layout.CaretX(col);
 
         if (IsComposing)
