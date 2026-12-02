@@ -944,6 +944,7 @@ public sealed class NewTextEditorTests
             {
                 var doc = new DocumentEdit { Text = "abcdef", Size = new Size(400, 300) };
                 Form form = Show(doc);
+                HeadlessInput.Click(form, doc.GetAbsolutePosition().X + 40, doc.GetAbsolutePosition().Y + 40);
                 doc.Document.Text.SetCaret(2);
                 doc.Document.Text.SetCaret(4, extendSelection: true);
 
