@@ -598,7 +598,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         string text = _document.Content;
         float x = logicalX - PageSettings.Margins.Left;
 
-        if (lineLen <= 0 || x <= 0)
+        if (lineLen <= 0)
             return lineStart;
 
         TextLineLayout layout = _document.LayoutLine(lineStart, lineLen, font, EffectiveFlowDirection);
