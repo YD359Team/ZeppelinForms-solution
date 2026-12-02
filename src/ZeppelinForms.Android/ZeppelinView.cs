@@ -94,6 +94,25 @@ public sealed class ZeppelinView : SKCanvasView
         }
     }
 
+    /// <summary>The forms as virtual views: what TalkBack reads instead of one opaque
+    /// image. Asked for only while an accessibility service is on.</summary>
+    public override global::Android.Views.Accessibility.AccessibilityNodeProvider? AccessibilityNodeProvider =>
+        _platform.Accessibility ?? base.AccessibilityNodeProvider;
+
+    /// <summary>With touch exploration on, the finger's moves come as hover events: the
+    /// node under it is the one TalkBack reads. A mouse's hover, and a finger over no
+    /// node, go on to OnGenericMotionEvent as before.</summary>
+    public override bool OnHoverEvent(MotionEvent? e)
+    {
+        if (e is not null &&
+            App.RunGuarded(() => _platform.Accessibility?.HandleHover(e) == true, whenHandled: true))
+        {
+            return true;
+        }
+
+        return base.OnHoverEvent(e);
+    }
+
     public override bool OnGenericMotionEvent(MotionEvent? e) =>
         e is not null && App.RunGuarded(() => HandleGenericMotion(e), whenHandled: true);
 
@@ -230,13 +249,18 @@ public sealed class ZeppelinView : SKCanvasView
         // WM_KEYDOWN. Control characters are cut off: Backspace and Enter already
         // went above as keys, and inserting them as text too means getting them twice.
         // A character beyond the BMP is split into its surrogate pair rather than
-        // cut down to one char
-        int unicode = e.UnicodeChar;
+        // cut down to one char.
+        // With Alt the key's character is read without it: Alt on a hardware keyboard
+        // picks the key's alternate symbol, and an access key wants the letter itself —
+        // "&Файл" answers Alt+Ф. The form takes it as an access key, not as text
+        int unicode = (modifiers & KeyModifiers.Alt) != 0
+            ? e.GetUnicodeChar(e.MetaState & ~MetaKeyStates.AltMask)
+            : e.UnicodeChar;
 
         if (unicode is > 0x1F and not 0x7F and <= 0x10FFFF)
         {
             foreach (char c in char.ConvertFromUtf32(unicode))
-                target.Form.OnTextInput(c);
+                target.Form.OnKeyCharacter(c, modifiers);
         }
 
         return key != Key.None || unicode > 0;

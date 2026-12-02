@@ -31,7 +31,9 @@ public sealed class TextDocument
         get => _text;
         set
         {
+            int oldLength = _text.Length;
             SetText(value ?? string.Empty);
+            EditApplied?.Invoke(0, oldLength, _text.Length);
             CaretIndex = Math.Min(CaretIndex, _text.Length);
             SelectionAnchor = CaretIndex;
 
@@ -52,6 +54,9 @@ public sealed class TextDocument
 
     public event EventHandler? Changed;
     public event EventHandler? CaretMoved;
+
+    /// <summary>The exact splice applied to the text, including undo and redo.</summary>
+    internal event Action<int, int, int>? EditApplied;
 
     public string[] Lines => _text.Split('\n');
 
@@ -188,12 +193,13 @@ public sealed class TextDocument
     /// </remarks>
     public void Insert(string value)
     {
-        if (string.IsNullOrEmpty(value)) return;
+        value ??= string.Empty;
+        if (value.Length == 0 && SelectionLength == 0) return;
 
         int start = SelectionStart;
         int length = SelectionLength;
 
-        if (_text.Length - length + value.Length > MaxLength)
+        if (value.Length > 0 && _text.Length - length + value.Length > MaxLength)
         {
             int room = MaxLength - (Length - TextElements.Count(SelectedText));
 
@@ -286,6 +292,7 @@ public sealed class TextDocument
             _redo.Clear();   // a new edit cuts off the redo branch
         }
 
+        EditApplied?.Invoke(position, length, insertion.Length);
         Changed?.Invoke(this, EventArgs.Empty);
         CaretMoved?.Invoke(this, EventArgs.Empty);
     }
@@ -300,6 +307,7 @@ public sealed class TextDocument
         try
         {
             Splice(edit.Position, edit.InsertedText.Length, edit.RemovedText);
+            EditApplied?.Invoke(edit.Position, edit.InsertedText.Length, edit.RemovedText.Length);
 
             CaretIndex = edit.CaretBefore;
             SelectionAnchor = edit.AnchorBefore;
@@ -326,6 +334,7 @@ public sealed class TextDocument
         try
         {
             Splice(edit.Position, edit.RemovedText.Length, edit.InsertedText);
+            EditApplied?.Invoke(edit.Position, edit.RemovedText.Length, edit.InsertedText.Length);
 
             CaretIndex = edit.CaretAfter;
             SelectionAnchor = CaretIndex;

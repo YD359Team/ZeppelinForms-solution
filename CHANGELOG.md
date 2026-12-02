@@ -1,4 +1,188 @@
-# Changes
+﻿# Changes
+
+## [0.21.0] Tower of Babel
+
+- CodeEdit resumes folding analysis from cached line checkpoints, then reuses the unchanged suffix once lexical state and the complete unmatched-brace stack converge.
+
+### Breaking changes
+
+- X11 on GNOME: the display scale no longer includes GNOME's text scaling factor ("Large
+  Text"). GNOME folds it into Xft.dpi, and every icon, padding and stroke grew with the
+  text. The factor is the text scale now, as on Windows: call `App.UseSystemTextScale()`
+  to follow it. Until then an application on such a desktop is drawn smaller than before
+- Alt with a letter no longer types the letter into the focused field on Linux, in the
+  browser and on Android: it is an access key in the user's layout, as on Windows. Ctrl
+  with a printable key types nothing on X11 and Wayland, as it typed nothing elsewhere
+
+### New controls
+
+- `RichTextBox`: a multiline field that keeps character formatting — bold, italic,
+  underline, colours and font size — as spans beside the plain text. The `Text`
+  property stays the bindable string; `Document` holds the spans. Ctrl+B / I / U
+  toggle the common styles on the selection; `ApplyStyle`, `SetForeground` and
+  `ToggleBold` / `ToggleItalic` / `ToggleUnderline` cover the rest. Composition
+  from an input method is shown in place, as on `TextBox`
+- `CodeEdit`: a monospace editor with a line-number gutter, fold markers for
+  `{` / `}` blocks, occurrence highlights for the selection or
+  `HighlightOccurrences`, and a completion list of keyword lexemes (or a host
+  `CompletionProvider`). Highlighting is a trie of keywords plus literal block
+  rules (`SyntaxRuleSet` / `SyntaxTokenizer`), not a cascade of regular
+  expressions — `SyntaxRuleSet.CSharp()` ships as a starter set. Ctrl+D
+  duplicates the line or selection when `DuplicateLineEnabled` (on by default);
+  a click on a line number selects that line; Ctrl+Space opens completion
+- `DocumentEdit`: paginated rich text in the style of a word processor.
+  `DocumentPageSettings` sets paper size, orientation, margins, header and
+  footer; the text is laid out into `DocumentPage`s. `Print` raises
+  `PrintRequested` with a snapshot the host can send to a system printer — ZF
+  does not open the spooler itself. Ctrl+P prints from the keyboard
+
+### Editing
+
+- `CodeEdit`, `RichTextBox` and `DocumentEdit` expose `Undo` / `Redo` / `CanUndo` /
+  `CanRedo`, the same contract as `TextBox`. Ctrl+Z undoes, Ctrl+Y and Ctrl+Shift+Z
+  redo. The default context menu lists them. On the rich-text controls a history
+  step also keeps the formatting spans aligned with the text
+
+### Tests
+
+- `NewTextControlsTests` and `NewTextEditorTests` cover the 0.21 editors: keyword
+  and block highlighting, rich-text spans through insert, delete and undo, line
+  and selection duplicate, folds, Ctrl+Z / Ctrl+Shift+Z, read-only, bold, and
+  document pagination, wrap and orientation
+- The three editors scroll on the mouse wheel, as `TextBox` does
+- Regression coverage includes repeated-character edits with undo/redo, mixed
+  rich-text formatting, large syntax-token lists, raw-string folding, page-setting
+  invalidation and independent print snapshots
+
+### Editor fixes
+
+- `RichTextBox` pushes direct text edits to bindings; foreground changes and
+  style toggles keep unrelated formatting attributes on mixed selections
+- Rich-text spans follow the exact edit range, including undo and redo, rather
+  than guessing the edit location from a text diff
+- `DocumentEdit` reflows when a page setting changes, including direct changes
+  through `PageSettings`; print requests contain independent settings, pages
+  and rich-text document snapshots
+- `CodeEdit` incrementally retokenizes from the edited line through the next unchanged lexical
+  boundary, draws from token ranges instead of looking up every character on each repaint, uses a
+  readable caret colour on dark themes, closes stale completion on edits and focus loss, and
+  ignores braces inside C# raw string literals and nested interpolated strings, including multiline verbatim strings with comments inside interpolation expressions, when it builds folds
+
+### Accessibility
+
+- Linux has a screen reader bridge: AT-SPI 2, which Orca reads, on X11 and on Wayland. The
+  application joins the desktop's accessibility bus as it starts and is found among the
+  applications; its forms are frames with their elements' roles, names, states, values and
+  places. Buttons, check boxes and the other controls with actions run them; sliders and
+  progress bars give their range; a text field reads by characters, words and lines and
+  echoes what is typed; focus, state, name, value and text changes are sent as events, and
+  so are `Form.Announce` and live elements (AT-SPI's Announcement, Orca 46 and later). A
+  window's activation tells the screen reader where the user is. Until a screen reader reads
+  the tree, nothing is made or sent. `NO_AT_BRIDGE=1` keeps the application off the bus
+- Android has a screen reader bridge: the forms are virtual views of the surface — numbered
+  nodes under it, as Android's custom views give theirs — and TalkBack reads them. Until
+  0.21 the whole application was one unnamed image to it. A finger exploring the screen
+  reads the element under it, swipes go from element to element, a double tap presses,
+  toggles, selects, expands or focuses (a field opens the keyboard), swipes up and down
+  adjust a slider. Fields have their text and their label as the hint, and echo what is
+  typed; lists and grids say the item's place; a dialog says its title as it opens, and
+  the windows under it are out of reach; `Form.Announce` and live elements are read out.
+  Nodes moved by scrolling, layout or animation are told after the frames, at most four
+  times a second. Nothing is made until a service reads the tree
+- `AccessibilityPeer.CaretIndex`, `SelectionStart` and `SelectionLength`, and
+  `AccessibilityProperty.Caret`: where the caret and the selection are in a field, for the
+  bridges that read text by pieces. `TextBoxPeer` gives them, except for a password
+- `TextBox.SelectionChanged`: the caret moved or the selection changed
+- A new caption of a button, a check box, a radio button, a split button or a switch is
+  told to the screen readers as a new name; a split button has its caption as its name —
+  it had none
+- An access key in another script answers its letter in the user's layout everywhere:
+  `&Файл` is Alt+Ф on Linux (X11 and Wayland), in the browser and on Android, as it was
+  on Windows only
+- The system text size reaches `App.TextScale` on Linux and in the browser: GNOME's text
+  scaling factor and KDE's general font size (against its 10 points) through the desktop
+  portal, the browser's font size setting from the CSS `medium` size. Changes follow on
+  the fly
+- High contrast on KDE takes the colors of the user's color scheme from the portal, as
+  Windows and the browser give theirs; other Linux desktops keep the built-in palettes
+
+### Frames
+
+- A window out of sight asks for no frames: minimized (Windows, X11), hidden by `Hide`,
+  on another virtual desktop (Windows, through DWM's cloaking), suspended by the
+  compositor (Wayland: minimized, on another workspace, covered). Its animations wait
+  and go on from where they stood. Until 0.21 a minimized window ticked on at sixty
+  frames a second with every animation in it
+- An endless animation stands while its element is out of view — scrolled past the edge
+  of its panel, outside the window, under a zero opacity — and asks for no frames:
+  `AnimateLoop`, `AnimateFrames`, a spinner, a comet along a border. A Loader in a row
+  scrolled away kept the window busy, and so did a comet once started. Scrolled back,
+  it goes on. A finite animation runs to its end wherever its element is: a page
+  sliding out of view still finishes, and its completion still tidies up
+
+### Bindings
+
+- A view model told of a change on another thread — a worker, a timer, a socket — is
+  written into the element on the form's UI thread, once for all the changes told before
+  its turn, the whole path read again. It used to be written on the thread that raised
+  `PropertyChanged`, in the middle of layout and drawing. An element out of every form
+  is written where it is told, as before
+- A command's `CanExecuteChanged` raised on a worker thread — an `AsyncRelayCommand`
+  ending its work — enables or disables the button on the form's thread
+- Options of a binding, as WPF and Avalonia have them: a converter (`IValueConverter`,
+  with `ConverterParameter`), `StringFormat`, `FallbackValue` — written where the path gives
+  no value or the value doesn't fit — and `TargetNullValue`. In markup after the path:
+  `{Bind Total, StringFormat='{0:N2} kg', FallbackValue=—}`, single quotes keeping a comma;
+  from C# a `BindingOptions` with the new `Bind` overloads. `Binding.UnsetValue` and
+  `Binding.DoNothing` from a converter; `FuncValueConverter<TIn, TOut>`, `BoolConverters.Not`,
+  `ObjectConverters.IsNull`/`IsNotNull`, `StringConverters.IsNullOrEmpty`/`IsNotNullOrEmpty`
+- Tasks and observables in a path: `{Bind Profile^.Name}` reads a task's result, an
+  observable's latest value, and goes on from there — written on the UI thread, the stream
+  let go when it leaves the path. `BindingStep.Stream`, `StreamOperator.FromTask<T>()` and
+  `FromObservable<T>()` from C#
+- `AsyncCommand`: an asynchronous action that can't run again while it runs — its buttons
+  disabled — unless `AllowConcurrentExecutions`; `IsRunning`, `ExecutionTask`, `Cancel()`
+  and `CancelCommand` with the action's token; its exception to the UI thread as an async
+  handler's. `KeyBinding(AsyncCommand)` and a menu item show its `Gesture`
+
+### Charts
+
+- `RadarChart.KeepLabelsClear`, on by default: every axis label stands wholly outside the
+  disc and inside the control — the disc is made as large as the labels allow. Long
+  labels on the side rays used to run over the grid and the series. When the labels are
+  too long for a disc of at least three tenths of the area, the disc keeps that share and
+  the labels are shortened with an ellipsis. Off, the labels are placed as before
+
+### Caching
+
+- `DiskCache` (`ZeppelinForms.Core.Caching`): files kept on disk between runs by key,
+  within a size. Past the limit the entries used longest ago go first, down to nine
+  tenths of it; a read or a write is a use. Writes are atomic, errors of the file system
+  are a miss. For anything downloaded or worked out once and asked for again
+- The map's tile cache is a `DiskCache`: `MapControl.DiskCache`, shared by every map,
+  100 MB in ZeppelinForms/MapTiles of the temporary folder. Set another folder or size,
+  or null to keep no tiles on disk. Until 0.21 a map emptied the whole folder as it was
+  made once the folder was past its size — the tiles of the places looked at every day
+  went with the rest
+
+### Fixes
+
+- Windows: the owner of a dialog — a message box — flashed black, or another
+  application's window came up over it, as the dialog closed. The dialog destroyed its
+  window while the owner was still disabled, and Windows gave the activation elsewhere.
+  The owner is enabled first now, as `EndDialog` does
+- WebAssembly: publishing with trimming failed (IL2091). A binding's typed end held a
+  `StyledProperty<TValue>` of a `TValue` without the annotation the property's type asks
+  for, and the Skia font cache made a `Lazy<TValue>` in a lambda of the compiler's. The
+  generic `UIElement.Bind` overloads ask for the annotation of `StyledProperty<T>` too,
+  as `SetValue` does; a concrete type — any binding of a known property — meets it. A
+  test checks the signatures of the core and of Skia, as a build doesn't run the trimmer
+- Markdown: the box of a task list item was cut on its left. It is centered in the
+  marker column, and its border is drawn inside the box
+- Example: the mobile page's message form fills the screen — the fields stretched, the
+  message taking the rest of the height, a Send button — and the settings' switches
+  stand in one column at the right edge, their captions clickable
+
 
 ## [0.20.0]	Lighthouse of Alexandria
 

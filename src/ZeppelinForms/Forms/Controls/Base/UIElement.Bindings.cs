@@ -1,4 +1,4 @@
-﻿﻿using System.ComponentModel;
+﻿﻿﻿using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using ZeppelinForms.Data;
@@ -92,7 +92,7 @@ public abstract partial class UIElement
     /// whole, but only the source itself is followed: for every object on the way, write
     /// it in markup, <c>{Bind Customer.Name}</c>, or make a <see cref="BindingPath"/>.</remarks>
     /// <example><c>status.Bind(Label.TextProperty, order, o =&gt; o.Status);</c></example>
-    public Binding Bind<TSource, TValue>(StyledProperty<TValue> property, TSource source, Func<TSource, TValue> get)
+    public Binding Bind<TSource, [DynamicallyAccessedMembers(StyledProperty.ValueTypeMembers)] TValue>(StyledProperty<TValue> property, TSource source, Func<TSource, TValue> get)
     {
         ArgumentNullException.ThrowIfNull(source);
 
@@ -102,7 +102,7 @@ public abstract partial class UIElement
     /// <summary>Bind a property to a value of the source both ways: the element's changes
     /// go to the source through <paramref name="set"/>.</summary>
     /// <example><c>name.Bind(TextBox.TextProperty, order, o =&gt; o.Name, (o, v) =&gt; o.Name = v);</c></example>
-    public Binding Bind<TSource, TValue>(
+    public Binding Bind<TSource, [DynamicallyAccessedMembers(StyledProperty.ValueTypeMembers)] TValue>(
         StyledProperty<TValue> property, TSource source, Func<TSource, TValue> get, Action<TSource, TValue> set)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -119,13 +119,13 @@ public abstract partial class UIElement
     /// not a <typeparamref name="TSource"/> is no value — the property's default.
     /// </remarks>
     /// <example><c>status.Bind(Label.TextProperty, (OrderViewModel vm) =&gt; vm.Status);</c></example>
-    public Binding Bind<TSource, TValue>(StyledProperty<TValue> property, Func<TSource, TValue> get) =>
+    public Binding Bind<TSource, [DynamicallyAccessedMembers(StyledProperty.ValueTypeMembers)] TValue>(StyledProperty<TValue> property, Func<TSource, TValue> get) =>
         BindTo(property, source: null, usesDataContext: true, PathOf(get, set: null), BindingMode.OneWay);
 
     /// <summary>Bind a property to a value of the element's <see cref="DataContext"/> both
     /// ways: the element's changes go to the view model through <paramref name="set"/>.</summary>
     /// <example><c>name.Bind(TextBox.TextProperty, (OrderViewModel vm) =&gt; vm.Name, (vm, v) =&gt; vm.Name = v);</c></example>
-    public Binding Bind<TSource, TValue>(StyledProperty<TValue> property, Func<TSource, TValue> get, Action<TSource, TValue> set)
+    public Binding Bind<TSource, [DynamicallyAccessedMembers(StyledProperty.ValueTypeMembers)] TValue>(StyledProperty<TValue> property, Func<TSource, TValue> get, Action<TSource, TValue> set)
     {
         ArgumentNullException.ThrowIfNull(set);
 
@@ -152,6 +152,31 @@ public abstract partial class UIElement
         ArgumentNullException.ThrowIfNull(path);
 
         return BindTo(property, source, usesDataContext: false, path, mode);
+    }
+
+    /// <summary>Bind a property to a value of the data context, with a converter, a format
+    /// or the values written where there is none. What markup's
+    /// <c>{Bind Total, StringFormat='{0:C}', FallbackValue=—}</c> compiles to.</summary>
+    /// <example><c>hint.Bind(UIElement.IsVisibleProperty, path, BindingMode.OneWay, new BindingOptions { Converter = BoolConverters.Not });</c></example>
+    public Binding Bind(StyledProperty property, BindingPath path, BindingMode mode, BindingOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(options);
+
+        return BindTo(property, source: null, usesDataContext: true, path, mode, options);
+    }
+
+    /// <summary>Bind a property to the end of a path from a source, with a converter, a
+    /// format or the values written where there is none.</summary>
+    public Binding Bind(StyledProperty property, object source, BindingPath path, BindingMode mode, BindingOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(options);
+
+        return BindTo(property, source, usesDataContext: false, path, mode, options);
     }
 
     /// <summary>Keep a property that isn't styled — a button's <c>Command</c> — set to the
@@ -190,7 +215,9 @@ public abstract partial class UIElement
             binding.Detach();
     }
 
-    private Binding BindTo(StyledProperty property, object? source, bool usesDataContext, BindingPath path, BindingMode mode)
+    private Binding BindTo(
+        StyledProperty property, object? source, bool usesDataContext, BindingPath path, BindingMode mode,
+        BindingOptions? options = null)
     {
         // a path that can't be written binds both ways all the same, as a read-only
         // property always did: the element's changes simply stay in the element.
@@ -199,7 +226,7 @@ public abstract partial class UIElement
         // binding the same property again replaces the previous binding
         Unbind(property);
 
-        var binding = new Binding(this, property, apply: null, source, usesDataContext, path, mode);
+        var binding = new Binding(this, property, apply: null, source, usesDataContext, path, mode, options);
 
         _bindings ??= [];
         _bindings[property.Index] = binding;
@@ -332,7 +359,7 @@ public abstract partial class UIElement
     /// <summary>An explicit assignment to a bound property, as its type: TwoWay hands
     /// the value to the source — without a box where the path's end is of the type —,
     /// OneWay is broken.</summary>
-    private void PushOrBreakBinding<T>(StyledProperty<T> property, T value)
+    private void PushOrBreakBinding<[DynamicallyAccessedMembers(StyledProperty.ValueTypeMembers)] T>(StyledProperty<T> property, T value)
     {
         if (_bindings is null || !_bindings.TryGetValue(property.Index, out Binding? binding))
             return;

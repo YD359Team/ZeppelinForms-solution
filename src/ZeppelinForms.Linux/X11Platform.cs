@@ -99,6 +99,9 @@ public sealed partial class X11Platform : IPlatform, INestedLoopSupport
         graphics.Register();
 
         InitAppearance();
+
+        // screen readers: the application on the AT-SPI bus, where there is one
+        InitAccessibility();
     }
 
     private X11Clipboard? _clipboard;
@@ -330,6 +333,9 @@ public sealed partial class X11Platform : IPlatform, INestedLoopSupport
         // the session bus: the portal's signals, handled on this thread
         App.RunGuarded(PollAppearance);
 
+        // the accessibility bus: a screen reader's questions, answered on this thread
+        App.RunGuarded(PollAccessibility);
+
         // the panels' calls to the tray icons: a click, the menu
         _tray.Poll();
 
@@ -374,6 +380,7 @@ public sealed partial class X11Platform : IPlatform, INestedLoopSupport
         // a theme change on the desktop wakes the loop like any input
         int nfds = WatchAppearance(ref readSet, fd + 1);
         nfds = WatchTray(ref readSet, nfds);
+        nfds = WatchAccessibility(ref readSet, nfds);
 
         X11.select(nfds, ref readSet, 0, 0, ref timeout);
     }
@@ -519,6 +526,20 @@ public sealed partial class X11Platform : IPlatform, INestedLoopSupport
                     break;
                 }
 
+            case X11.UnmapNotify:
+            case X11.MapNotify:
+                {
+                    // the window is iconified or hidden, and back. XAnyEvent's window is
+                    // the event window of XUnmapEvent and XMapEvent — ours, as the
+                    // structure events are selected on the window itself. Unmapped, it
+                    // shows nothing: its animations wait without frames
+                    var map = Marshal.PtrToStructure<X11.XAnyEvent>(eventPtr);
+
+                    if (_windows.TryGetValue(map.window, out X11Window? window))
+                        window.Form.SetWindowOutOfSight(type == X11.UnmapNotify);
+                    break;
+                }
+
             case X11.ConfigureNotify:
                 {
                     var configure = Marshal.PtrToStructure<X11.XConfigureEvent>(eventPtr);
@@ -573,10 +594,11 @@ public sealed partial class X11Platform : IPlatform, INestedLoopSupport
                     window.Form.OnKeyDown(X11KeyMap.ToKey(keysym), modifiers, isRepeat);
 
                     // printable characters with a separate call; surrogate pairs go
-                    // char by char, and the text controls assemble them themselves
+                    // char by char, and the text controls assemble them themselves.
+                    // With Alt they are access keys in the user's layout, not text
                     foreach (char c in window.LookupText(eventPtr))
                         if (!char.IsControl(c))
-                            window.Form.OnTextInput(c);
+                            window.Form.OnKeyCharacter(c, modifiers);
 
                     break;
                 }

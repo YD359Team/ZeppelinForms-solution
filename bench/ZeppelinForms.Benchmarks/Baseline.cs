@@ -118,6 +118,9 @@ public static class Baseline
         // and in absolute terms.
         const double timeFloorMs = 0.05;
         const double byteFloor = 1024;
+        // A full GC's managed-heap delta can move by several KB from runtime
+        // bookkeeping alone; retained memory needs a higher absolute floor.
+        const double retainedByteFloor = 16 * 1024;
 
         var regressions = new List<Regression>();
 
@@ -142,25 +145,28 @@ public static class Baseline
             if (metrics.HasFlag(GatedMetrics.Retained))
                 Check(result.Name, "retained-bytes",
                     old.RetainedBytes, result.RetainedBytes,
-                    allocationTolerance, byteFloor);
+                    allocationTolerance, retainedByteFloor);
         }
 
         return regressions;
 
         void Check(string scenario, string metric, double before, double after, double tolerance, double floor)
         {
+            // A non-positive baseline is not a meaningful denominator. For a
+            // retained-memory measurement it commonly means the collection freed
+            // more than the scenario retained; only a positive current footprint
+            // above the absolute floor is evidence of growth from that point.
+            if (before <= 0)
+            {
+                if (after > floor)
+                    regressions.Add(new Regression(scenario, metric, before, after, double.PositiveInfinity));
+                return;
+            }
+
             double delta = after - before;
 
             // noise within the floor is not examined, regardless of percentages
             if (delta <= floor) return;
-
-            // a zero baseline can't be divided by, but growth from zero
-            // to a noticeable value must still be shown
-            if (before <= 0)
-            {
-                regressions.Add(new Regression(scenario, metric, before, after, double.PositiveInfinity));
-                return;
-            }
 
             double ratio = delta / before;
 

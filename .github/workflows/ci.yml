@@ -328,6 +328,7 @@ jobs:
         run: |
           dotnet new install "feed/ZeppelinForms.Templates.0.0.0-ci.${{ github.run_number }}.nupkg"
           dotnet new zf-app -n Smoke.App -o smoke --skipRestore
+          cp "$GITHUB_WORKSPACE/global.json" smoke/global.json
           cd smoke
           dotnet new nugetconfig
           dotnet nuget add source "$RUNNER_TEMP/feed" --name local --configfile nuget.config

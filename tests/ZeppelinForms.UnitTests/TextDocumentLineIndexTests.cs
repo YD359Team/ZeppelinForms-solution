@@ -86,6 +86,20 @@ public sealed class TextDocumentLineIndexTests
     }
 
     [Fact]
+    public void InsertingEmptyTextDeletesTheSelection()
+    {
+        var doc = new TextDocument { IsMultiline = true, Text = "alpha beta" };
+        doc.SetCaret(6);
+        doc.SetCaret(10, extendSelection: true);
+
+        doc.Insert(string.Empty);
+
+        Assert.Equal("alpha ", doc.Text);
+        Assert.Equal(6, doc.CaretIndex);
+        Assert.Equal(0, doc.SelectionLength);
+    }
+
+    [Fact]
     public void UndoAndRedoGiveTheLinesBack()
     {
         var doc = new TextDocument { IsMultiline = true, Text = "a\nb\nc", MergeWindow = TimeSpan.Zero };
