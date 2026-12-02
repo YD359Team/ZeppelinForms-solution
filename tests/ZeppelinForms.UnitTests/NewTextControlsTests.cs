@@ -912,6 +912,78 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+        public void DocumentEditInvalidatesMeasureWhenTextChangesPageCount()
+        {
+            var doc = new DocumentEdit { Font = Font.Default.WithSize(12), Text = "short" };
+            Size available = new(1600, 3000);
+
+            doc.Measure(available);
+            float onePageHeight = doc.DesiredSize.Height;
+
+            doc.Document.Content = string.Join("\\n", Enumerable.Repeat("line of text", 200));
+            doc.Measure(available);
+
+            Assert.True(doc.DesiredSize.Height > onePageHeight);
+        }
+
+        private sealed class RecordingClipboard : IClipboard
+        {
+            public string? Text { get; private set; }
+            public string? GetText() => Text;
+            public void SetText(string text) => Text = text;
+        }
+
+        [Fact]
+        public void DocumentEditCutsTheSelectionWithCtrlX()
+        {
+            IClipboard previous = Clipboard.Current;
+            var clipboard = new RecordingClipboard();
+            Clipboard.Current = clipboard;
+
+            try
+            {
+                var doc = new DocumentEdit { Text = "abcdef", Size = new Size(400, 300) };
+                Form form = Show(doc);
+                doc.Document.Text.SetCaret(2);
+                doc.Document.Text.SetCaret(4, extendSelection: true);
+
+                HeadlessInput.PressKey(form, Key.X, KeyModifiers.Control);
+
+                Assert.Equal("abef", doc.Text);
+                Assert.Equal("cd", clipboard.Text);
+            }
+            finally
+            {
+                Clipboard.Current = previous;
+            }
+        }
+
+        [Fact]
+        public void DocumentEditDoesNotCutWhenReadOnly()
+        {
+            IClipboard previous = Clipboard.Current;
+            var clipboard = new RecordingClipboard();
+            Clipboard.Current = clipboard;
+
+            try
+            {
+                var doc = new DocumentEdit { Text = "abcdef", IsReadOnly = true, Size = new Size(400, 300) };
+                Form form = Show(doc);
+                doc.Document.Text.SetCaret(2);
+                doc.Document.Text.SetCaret(4, extendSelection: true);
+
+                HeadlessInput.PressKey(form, Key.X, KeyModifiers.Control);
+
+                Assert.Equal("abcdef", doc.Text);
+                Assert.Null(clipboard.Text);
+            }
+            finally
+            {
+                Clipboard.Current = previous;
+            }
+        }
+
+        [Fact]
         public void DocumentEditUndoRestoresTheText()
         {
             var doc = new DocumentEdit { Text = "page", Size = new Size(400, 300) };
