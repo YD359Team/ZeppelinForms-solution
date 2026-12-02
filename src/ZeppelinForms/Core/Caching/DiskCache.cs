@@ -43,7 +43,6 @@ public sealed class DiskCache
     /// <summary>The folder's size as last counted and kept since; −1 — not counted yet.</summary>
     private long _size = -1;
 
-    private int _trimming;
 
     /// <param name="directory">The folder of the entries. Made by the first write.</param>
     /// <param name="maxBytes">How large the folder may grow.</param>
@@ -87,7 +86,9 @@ public sealed class DiskCache
         try
         {
             byte[] data = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
-            MarkUsed(path);
+
+            lock (_lock)
+                MarkUsed(path);
 
             return data;
         }
@@ -98,7 +99,12 @@ public sealed class DiskCache
     }
 
     /// <summary>Whether there is an entry under the key, without reading or marking it.</summary>
-    public bool Contains(string key) => File.Exists(PathOf(key));
+    public bool Contains(string key)
+    {
+        string path = PathOf(key);
+        lock (_lock)
+            return File.Exists(path);
+    }
 
     /// <summary>Keep bytes under a key, in place of what was there; the folder is trimmed
     /// after it when it grew past the limit. False — the file system refused: the entry
@@ -112,25 +118,22 @@ public sealed class DiskCache
         try
         {
             global::System.IO.Directory.CreateDirectory(Directory);
-
             await File.WriteAllBytesAsync(temporary, data, cancellationToken).ConfigureAwait(false);
-
-            long replaced = Math.Max(0, LengthOf(path));
-
-            // counted before the entry takes its name, or the count would hold it already
-            // and the line below would add it a second time. Temporaries aren't counted
-            lock (_lock)
-                EnsureSize();
-
-            File.Move(temporary, path, overwrite: true);
-            MarkUsed(path);
 
             bool full;
 
+            // The temporary is private to this write. Serialize only its commit:
+            // otherwise concurrent writes of one key can all subtract the same old
+            // length and add their own payload to _size, although only one file remains.
             lock (_lock)
             {
-                // a Clear between the two locks dropped the count: count again, the entry with it
-                _size = _size < 0 ? EnsureSize() : _size + data.Length - replaced;
+                EnsureSize();
+                long replaced = Math.Max(0, LengthOf(path));
+
+                File.Move(temporary, path, overwrite: true);
+                MarkUsed(path);
+
+                _size += data.Length - replaced;
                 full = _size > MaxBytes;
             }
 
@@ -149,27 +152,32 @@ public sealed class DiskCache
     public bool Remove(string key)
     {
         string path = PathOf(key);
-        long length = LengthOf(path);
-
-        if (length < 0 || !TryDelete(path)) return false;
 
         lock (_lock)
         {
-            if (_size >= 0) _size = Math.Max(0, _size - length);
-        }
+            long length = LengthOf(path);
 
-        return true;
+            if (length < 0 || !TryDelete(path)) return false;
+
+            if (_size >= 0) _size = Math.Max(0, _size - length);
+
+            return true;
+        }
     }
 
     /// <summary>Drop every entry.</summary>
     public void Clear()
     {
-        // the temporaries too: those a run that ended mid-write left behind
-        foreach (FileInfo file in Files(withTemporaries: true))
-            TryDelete(file.FullName);
-
+        // The temporaries too: those a run that ended mid-write left behind.
+        // A write commits under the same lock, so it either finishes before this
+        // clear or sees its temporary removed and fails without leaving an entry.
         lock (_lock)
+        {
+            foreach (FileInfo file in Files(withTemporaries: true))
+                TryDelete(file.FullName);
+
             _size = -1;
+        }
     }
 
     /// <summary>Drop the entries used longest ago until the folder is within nine tenths
@@ -177,33 +185,37 @@ public sealed class DiskCache
     /// call it at a start to bring a folder another run left too large back in.</summary>
     public void Trim()
     {
-        // one trim at a time: two writers past the limit at once would both delete
-        if (Interlocked.Exchange(ref _trimming, 1) == 1) return;
-
-        try
+        // Serialize trimming with commits, removals and clears. A single lock also
+        // makes the file list and the byte count one consistent snapshot.
+        lock (_lock)
         {
             FileInfo[] files = Files();
-            long total = files.Sum(file => file.Length);
+            var entries = new List<(string Path, long Length, DateTime LastUsed)>(files.Length);
+            long total = 0;
+
+            foreach (FileInfo file in files)
+            {
+                long length = LengthOf(file.FullName);
+                if (length < 0) continue;
+
+                entries.Add((file.FullName, length, LastWriteTimeOf(file.FullName)));
+                total += length;
+            }
 
             if (total > MaxBytes)
             {
                 long target = (long)(MaxBytes * TrimTarget);
 
-                foreach (FileInfo file in files.OrderBy(file => file.LastWriteTimeUtc))
+                foreach (var entry in entries.OrderBy(entry => entry.LastUsed))
                 {
                     if (total <= target) break;
 
-                    if (TryDelete(file.FullName))
-                        total -= file.Length;
+                    if (TryDelete(entry.Path))
+                        total = Math.Max(0, total - entry.Length);
                 }
             }
 
-            lock (_lock)
-                _size = total;
-        }
-        finally
-        {
-            Volatile.Write(ref _trimming, 0);
+            _size = total;
         }
     }
 
@@ -268,6 +280,18 @@ public sealed class DiskCache
         catch (Exception exception) when (IsFileSystemError(exception))
         {
             // unmarked, the entry only goes a little earlier than it would have
+        }
+    }
+
+    private static DateTime LastWriteTimeOf(string path)
+    {
+        try
+        {
+            return File.GetLastWriteTimeUtc(path);
+        }
+        catch (Exception exception) when (IsFileSystemError(exception))
+        {
+            return DateTime.MinValue;
         }
     }
 
