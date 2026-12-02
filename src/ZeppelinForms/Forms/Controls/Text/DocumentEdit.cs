@@ -230,6 +230,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
     {
         PageSettings.Margins = margins;
         _layoutDirty = true;
+        InvalidateMeasure();
         InvalidateVisual();
     }
 
