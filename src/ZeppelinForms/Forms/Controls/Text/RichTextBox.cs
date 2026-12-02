@@ -532,12 +532,15 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
         return TextMeasurer.Current.MeasureText(slice, font).Width;
     }
 
-    private void DrawCaret(Graphics g, Rectangle content, Font font, float lineHeight)
+    private void DrawCaret(Graphics g, Rectangle content, Font font)
     {
         var (line, col) = _document.Text.ToPosition(CaretIndex);
-        float y = content.Y - _scrollY + line * lineHeight;
+        float lineHeight = GetLineHeight(line, font);
+        float y = content.Y - _scrollY + LineTop(line, font);
         int lineStart = _document.Text.FromPosition(line, 0);
-        float x = content.X + MeasureRange(lineStart, col, font);
+        int lineLength = line < _document.Lines.Length ? _document.Lines[line].Length : 0;
+        TextLineLayout layout = _document.LayoutLine(lineStart, lineLength, font, Core.Text.FlowDirection.LeftToRight);
+        float x = content.X + layout.CaretX(col);
 
         if (IsComposing)
         {
@@ -557,9 +560,10 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
 
     private void EnsureCaretVisible()
     {
-        float lineHeight = TextMeasurer.LineHeight(EffectiveFont);
+        Font font = EffectiveFont;
         var (line, _) = _document.Text.ToPosition(CaretIndex);
-        float caretY = line * lineHeight;
+        float caretY = LineTop(line, font);
+        float lineHeight = GetLineHeight(line, font);
         float view = Math.Max(0, ContentBounds.Height);
 
         if (caretY < _scrollY)
@@ -575,13 +579,41 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
             Math.Max(0, LocalBounds.Width - Padding.Horizontal),
             Math.Max(0, LocalBounds.Height - Padding.Vertical));
 
+    private float GetLineHeight(int line, Font font)
+    {
+        string[] lines = _document.Lines;
+        if (line < 0 || line >= lines.Length)
+            return TextMeasurer.LineHeight(font);
+
+        int start = _document.Text.FromPosition(line, 0);
+        return _document.MeasureLine(start, lines[line].Length, font).Height;
+    }
+
+    private float LineTop(int line, Font font)
+    {
+        float y = 0;
+        for (int i = 0; i < line; i++)
+            y += GetLineHeight(i, font);
+        return y;
+    }
+
+    private float TotalLineHeight(Font font)
+    {
+        string[] lines = _document.Lines;
+        float height = 0;
+        for (int i = 0; i < lines.Length; i++)
+            height += GetLineHeight(i, font);
+        return height;
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
-        float lineHeight = TextMeasurer.LineHeight(EffectiveFont);
-        int lines = Math.Max(1, _document.Text.Lines.Length);
+        float height = TotalLineHeight(EffectiveFont);
+        if (_document.Text.Lines.Length == 0)
+            height = TextMeasurer.LineHeight(EffectiveFont);
         return new Size(
             Math.Min(availableSize.Width, 200),
-            Math.Min(availableSize.Height, lines * lineHeight + Padding.Vertical));
+            Math.Min(availableSize.Height, height + Padding.Vertical));
     }
     /// <inheritdoc />
     protected override List<MenuItem>? GetDefaultContextMenu()
