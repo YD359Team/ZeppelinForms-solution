@@ -81,6 +81,9 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
             if (!_writingText)
                 NotifyBoundValueChanged(TextProperty, _document.Text.Text);
 
+            // MeasureOverride sizes the control by its line count. Edits can add
+            // or remove lines, so the parent must measure it again.
+            InvalidateMeasure();
             InvalidateVisual();
             TextChanged?.Invoke(this, EventArgs.Empty);
         };
