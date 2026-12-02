@@ -1,2 +1,3 @@
 #nullable enable
 ZeppelinForms.Forms.Controls.Text.CodeEdit.CollapseAllFolds() -> void
+override ZeppelinForms.Forms.Controls.Text.CodeEdit.OnMouseExit(ZeppelinForms.Input.Mouse.MouseMoveEventArgs! e) -> void
