@@ -372,7 +372,7 @@ public sealed class NewTextEditorTests
         [Fact]
         public void CodeEditToggleFoldIgnoresInvalidLinesAndDisabledFolding()
         {
-            var edit = new CodeEdit { Text = "{\\n  body\\n}\\n", Size = new Size(400, 200) };
+            var edit = new CodeEdit { Text = "{\n  body\n}\n", Size = new Size(400, 200) };
             Show(edit);
 
             Assert.Contains(edit.FoldRegions, fold => fold.StartLine == 0);
