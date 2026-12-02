@@ -791,6 +791,22 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+        public void RichTextBoxInvalidatesMeasureWhenTextLineCountChanges()
+        {
+            var box = new RichTextBox { Text = "first" };
+            Size available = new(400, 1000);
+
+            box.Measure(available);
+            float oneLineHeight = box.DesiredSize.Height;
+
+            box.Document.Text.SetCaret(box.Text!.Length);
+            box.Document.Text.Insert("\nsecond");
+            box.Measure(available);
+
+            Assert.True(box.DesiredSize.Height > oneLineHeight);
+        }
+
+        [Fact]
         public void RichTextBoxTogglesBoldOnTheSelection()
         {
             var box = new RichTextBox { Text = "hello", Size = new Size(400, 200) };
