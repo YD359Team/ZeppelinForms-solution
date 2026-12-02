@@ -1317,11 +1317,33 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         e.Handled = true;
     }
 
+    private bool IsFoldMarkerAt(Point absolute)
+    {
+        if (!IsFoldingEnabled) return false;
+
+        Point local = ToLocal(absolute);
+        float gutter = ShowLineNumbers || IsFoldingEnabled ? GutterWidth : 0;
+        float hitWidth = Math.Min(gutter, Math.Max(18, GutterWidth * 0.4f));
+
+        if (local.X < 0 || local.X >= hitWidth || local.Y < 0 || local.Y >= LocalBounds.Height)
+            return false;
+
+        int line = LineAtLocalY(local.Y);
+        return _folds.Any(fold => fold.StartLine == line);
+    }
+
     protected override void OnMouseMove(MouseMoveEventArgs e)
     {
+        Cursor = IsFoldMarkerAt(e.Location) ? CursorKind.Hand : CursorKind.IBeam;
+
         if (!_dragging) return;
         _document.SetCaret(IndexFromPoint(e.Location), extendSelection: true);
         e.Handled = true;
+    }
+
+    protected override void OnMouseExit(MouseMoveEventArgs e)
+    {
+        Cursor = CursorKind.IBeam;
     }
 
     protected override void OnMouseUp(MouseButtonEventArgs e)
