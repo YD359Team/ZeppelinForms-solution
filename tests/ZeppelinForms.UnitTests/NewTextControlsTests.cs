@@ -342,7 +342,7 @@ public sealed class NewTextEditorTests
         [Fact]
         public void CodeEditShowsHandCursorOverFoldMarker()
         {
-            var edit = new CodeEdit { Text = "{\\n  body\\n}\\n", Size = new Size(400, 200) };
+            var edit = new CodeEdit { Text = "{\n  body\n}\n", Size = new Size(400, 200) };
             Form form = Show(edit);
             Point origin = edit.GetAbsolutePosition();
 
@@ -356,7 +356,7 @@ public sealed class NewTextEditorTests
         {
             var edit = new CodeEdit
             {
-                Text = "{\\n  body\\n}\\n",
+                Text = "{\n  body\n}\n",
                 ShowLineNumbers = false,
                 IsFoldingEnabled = true,
                 Size = new Size(400, 200),
@@ -950,7 +950,7 @@ public sealed class NewTextEditorTests
             doc.Measure(available);
             float onePageHeight = doc.DesiredSize.Height;
 
-            doc.Document.Content = string.Join("\\n", Enumerable.Repeat("line of text", 200));
+            doc.Document.Content = string.Join("\n", Enumerable.Repeat("line of text", 200));
             doc.Measure(available);
 
             Assert.True(doc.DesiredSize.Height > onePageHeight);
