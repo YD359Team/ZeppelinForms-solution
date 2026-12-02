@@ -340,6 +340,18 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+        public void CodeEditShowsHandCursorOverFoldMarker()
+        {
+            var edit = new CodeEdit { Text = "{\\n  body\\n}\\n", Size = new Size(400, 200) };
+            Form form = Show(edit);
+            Point origin = edit.GetAbsolutePosition();
+
+            HeadlessInput.MoveMouse(form, origin.X + 8, origin.Y + 8);
+
+            Assert.Equal(CursorKind.Hand, edit.Cursor);
+        }
+
+        [Fact]
         public void CodeEditFoldingRemainsAvailableWhenLineNumbersAreHidden()
         {
             var edit = new CodeEdit
