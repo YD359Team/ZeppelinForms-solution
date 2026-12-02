@@ -200,8 +200,12 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
     public void ToggleFold(int lineStart)
     {
+        if (!IsFoldingEnabled || !_folds.Any(fold => fold.StartLine == lineStart))
+            return;
+
         if (!_foldedLines.Remove(lineStart))
             _foldedLines.Add(lineStart);
+
         InvalidateVisual();
     }
 
