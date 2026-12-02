@@ -423,7 +423,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
         int lineStart = _document.Text.FromPosition(line, 0);
         string lineText = lines[line];
         float x = local.X - content.X;
-        if (x <= 0 || lineText.Length == 0)
+        if (lineText.Length == 0)
             return lineStart;
 
         TextLineLayout layout = _document.LayoutLine(lineStart, lineText.Length, font, EffectiveFlowDirection);
