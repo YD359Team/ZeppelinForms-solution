@@ -303,8 +303,6 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         _footerBand = PageSettings.ShowPageNumbers || !string.IsNullOrEmpty(PageSettings.FooterText)
             ? lineHeight * 1.5f : 0;
         float usable = Math.Max(lineHeight, contentHeight - _headerBand - _footerBand);
-        int maxLinesPerPage = Math.Max(1, (int)(usable / lineHeight));
-
         string text = _document.Content;
         // Build wrapped visual lines across the whole document
         int i = 0;
@@ -577,8 +575,6 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         float logicalX = (local.X - pageLeft) / scale;
         float logicalY = (local.Y - pageTop) / scale;
         float lineY = logicalY - PageSettings.Margins.Top - _headerBand;
-        int lineOnPage = Math.Max(0, (int)(lineY / lineHeight));
-
         int pageVisStart = pageIndex < _pageVisualStart.Count ? _pageVisualStart[pageIndex] : 0;
         int pageVisEnd = pageIndex + 1 < _pageVisualStart.Count
             ? _pageVisualStart[pageIndex + 1]
@@ -586,7 +582,15 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         if (pageVisEnd <= pageVisStart)
             return pageIndex < _pages.Count ? _pages[pageIndex].TextStart : 0;
 
-        int visualIndex = Math.Clamp(pageVisStart + lineOnPage, pageVisStart, pageVisEnd - 1);
+        int visualIndex = pageVisStart;
+        float lineOffset = 0;
+        float targetY = Math.Max(0, lineY);
+        while (visualIndex + 1 < pageVisEnd &&
+               targetY >= lineOffset + _visualLineHeights[visualIndex])
+        {
+            lineOffset += _visualLineHeights[visualIndex];
+            visualIndex++;
+        }
 
         var (lineStart, lineLen) = _visualLines[visualIndex];
         string text = _document.Content;
@@ -597,7 +601,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
 
         int take = Math.Min(lineLen, Math.Max(0, text.Length - lineStart));
         string lineText = take == 0 ? string.Empty : text.Substring(lineStart, take);
-        TextLineLayout layout = TextMeasurer.LayOutLine(lineText, font, Core.Text.FlowDirection.LeftToRight);
+        TextLineLayout layout = _document.LayoutLine(lineStart, lineLen, font, Core.Text.FlowDirection.LeftToRight);
         int column = layout.IndexAt(x);
         return Math.Min(lineStart + column, text.Length);
     }
@@ -686,17 +690,18 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
             for (int vi = visualStart; vi < visualEnd && y < contentBottom; vi++)
             {
                 var (lineStart, lineLen) = _visualLines[vi];
-                DrawSelectionOnLine(g, lineStart, lineLen, contentX, y, lineHeight, font);
+                float styledLineHeight = _visualLineHeights[vi];
+                DrawSelectionOnLine(g, lineStart, lineLen, contentX, y, styledLineHeight, font);
                 if (lineLen > 0)
                 {
                     List<TextRun> runs = _document.BuildRuns(lineStart, lineLen, font, TextColor);
                     if (runs.Count > 0)
-                        g.DrawRuns(runs, new Rectangle(contentX, y, PageSettings.ContentWidth, lineHeight),
+                        g.DrawRuns(runs, new Rectangle(contentX, y, PageSettings.ContentWidth, styledLineHeight),
                             font, TextColor, HorizontalContentAlignment.Left, VerticalContentAlignment.Top);
                     else
                         g.DrawText(text.Substring(lineStart, lineLen), new Point(contentX, y), TextColor, font);
                 }
-                y += lineHeight;
+                y += styledLineHeight;
             }
 
             g.Restore();
@@ -743,7 +748,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
 
         int take = Math.Min(lineLen, Math.Max(0, _document.Content.Length - lineStart));
         string lineText = take == 0 ? string.Empty : _document.Content.Substring(lineStart, take);
-        TextLineLayout layout = TextMeasurer.LayOutLine(lineText, font, Core.Text.FlowDirection.LeftToRight);
+        TextLineLayout layout = _document.LayoutLine(lineStart, lineLen, font, Core.Text.FlowDirection.LeftToRight);
 
         int selA = SelectionStart;
         int selB = selA + SelectionLength;
@@ -768,19 +773,22 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         float x = contentX;
         bool found = false;
 
+        float caretLineHeight = lineHeight;
         for (int vi = visualStart; vi < visualEnd; vi++)
         {
             var (lineStart, lineLen) = _visualLines[vi];
             int lineEnd = lineStart + lineLen;
+            caretLineHeight = _visualLineHeights[vi];
             // caret on this visual line (or at its end before a wrap)
             if (caret >= lineStart && caret <= lineEnd)
             {
                 int col = caret - lineStart;
-                x = contentX + (col <= 0 ? 0 : TextMeasurer.Current.MeasureTextWidth(text.Substring(lineStart, col), col, font));
+                TextLineLayout layout = _document.LayoutLine(lineStart, lineLen, font, Core.Text.FlowDirection.LeftToRight);
+                x = contentX + layout.CaretX(col);
                 found = true;
                 break;
             }
-            y += lineHeight;
+            y += caretLineHeight;
         }
         if (!found) return;
 
@@ -788,15 +796,15 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         {
             float compW = TextMeasurer.Current.MeasureText(_composition, font).Width;
             g.DrawText(_composition, new Point(x, y), TextColor, font);
-            g.DrawRectangle(new Rectangle(x, y + lineHeight - 2, Math.Max(2, compW), 1), TextColor, 1);
+            g.DrawRectangle(new Rectangle(x, y + caretLineHeight - 2, Math.Max(2, compW), 1), TextColor, 1);
             x += TextMeasurer.Current.MeasureText(
                 _composition[..Math.Min(_compositionCursor, _composition.Length)], font).Width;
         }
 
-        g.FillRectangle(new Rectangle(x, y, 1, lineHeight), TextColor);
+        g.FillRectangle(new Rectangle(x, y, 1, caretLineHeight), TextColor);
 
         if (IsFocused)
-            ReportTextInputArea(new Rectangle(x, y, 1, lineHeight));
+            ReportTextInputArea(new Rectangle(x, y, 1, caretLineHeight));
     }
 
     private static float Measure(string text, int start, int length, Font font)
