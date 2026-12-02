@@ -51,6 +51,10 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
             if (!_writingText)
                 NotifyBoundValueChanged(TextProperty, _document.Content);
             TextChanged?.Invoke(this, EventArgs.Empty);
+
+            // Pagination determines DesiredSize. A text edit can add or remove
+            // pages, so a redraw alone leaves the parent with a stale measurement.
+            InvalidateMeasure();
             InvalidateVisual();
         };
         _document.Text.CaretMoved += (_, _) =>
@@ -440,6 +444,9 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
                 _document.Text.SelectAll(); e.Handled = true; break;
             case Key.C when ctrl:
                 if (SelectionLength > 0) Clipboard.Current.SetText(_document.Text.SelectedText);
+                e.Handled = true; break;
+            case Key.X when ctrl && !IsReadOnly:
+                CutSelection();
                 e.Handled = true; break;
             case Key.V when ctrl && !IsReadOnly:
                 if (Clipboard.Current.GetText() is { Length: > 0 } paste)
