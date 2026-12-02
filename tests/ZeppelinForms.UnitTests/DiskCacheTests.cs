@@ -104,6 +104,43 @@ public sealed class DiskCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task ConcurrentWritesToOneKeyKeepTheSizeAccurate()
+    {
+        DiskCache cache = new(_directory, 10_000_000);
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        Task<bool>[] writes = Enumerable.Range(1, 32)
+            .Select(i => cache.WriteAsync("shared", Bytes(i * 1024, (byte)i), token))
+            .ToArray();
+
+        Assert.All(await Task.WhenAll(writes), Assert.True);
+
+        long actual = new FileInfo(Path.Combine(_directory, "shared")).Length;
+        Assert.Equal(actual, cache.Size);
+    }
+
+    [Fact]
+    public async Task ConcurrentWritesAndRemovalsKeepTheSizeAccurate()
+    {
+        DiskCache cache = new(_directory, 10_000_000);
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        Task[] operations = Enumerable.Range(0, 64)
+            .Select(async i =>
+            {
+                string key = $"entry_{i % 4}";
+                Assert.True(await cache.WriteAsync(key, Bytes(1024 + i * 31, (byte)i), token));
+                if ((i & 1) == 0) cache.Remove(key);
+            })
+            .ToArray();
+
+        await Task.WhenAll(operations);
+
+        long actual = Directory.GetFiles(_directory).Sum(path => new FileInfo(path).Length);
+        Assert.Equal(actual, cache.Size);
+    }
+
+    [Fact]
     public async Task RemoveAndClearDropEntries()
     {
         DiskCache cache = Create(1000);
