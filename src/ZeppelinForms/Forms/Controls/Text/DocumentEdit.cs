@@ -601,7 +601,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         if (lineLen <= 0 || x <= 0)
             return lineStart;
 
-        TextLineLayout layout = _document.LayoutLine(lineStart, lineLen, font, Core.Text.FlowDirection.LeftToRight);
+        TextLineLayout layout = _document.LayoutLine(lineStart, lineLen, font, EffectiveFlowDirection);
         int column = layout.IndexAt(x);
         return Math.Min(lineStart + column, text.Length);
     }
@@ -746,7 +746,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
     {
         if (SelectionLength <= 0 || lineLen <= 0) return;
 
-        TextLineLayout layout = _document.LayoutLine(lineStart, lineLen, font, Core.Text.FlowDirection.LeftToRight);
+        TextLineLayout layout = _document.LayoutLine(lineStart, lineLen, font, EffectiveFlowDirection);
 
         int selA = SelectionStart;
         int selB = selA + SelectionLength;
@@ -780,7 +780,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
             if (caret >= lineStart && caret <= lineEnd)
             {
                 int col = caret - lineStart;
-                TextLineLayout layout = _document.LayoutLine(lineStart, lineLen, font, Core.Text.FlowDirection.LeftToRight);
+                TextLineLayout layout = _document.LayoutLine(lineStart, lineLen, font, EffectiveFlowDirection);
                 x = contentX + layout.CaretX(col);
                 found = true;
                 break;
