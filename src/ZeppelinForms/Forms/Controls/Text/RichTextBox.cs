@@ -538,7 +538,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
         float lineHeight = GetLineHeight(line, font);
         float y = content.Y - _scrollY + LineTop(line, font);
         int lineStart = _document.Text.FromPosition(line, 0);
-        int lineLength = line < _document.Lines.Length ? _document.Lines[line].Length : 0;
+        int lineLength = line < _document.Text.Lines.Length ? _document.Text.Lines[line].Length : 0;
         TextLineLayout layout = _document.LayoutLine(lineStart, lineLength, font, Core.Text.FlowDirection.LeftToRight);
         float x = content.X + layout.CaretX(col);
 
@@ -581,7 +581,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
 
     private float GetLineHeight(int line, Font font)
     {
-        string[] lines = _document.Lines;
+        string[] lines = _document.Text.Lines;
         if (line < 0 || line >= lines.Length)
             return TextMeasurer.LineHeight(font);
 
@@ -599,7 +599,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
 
     private float TotalLineHeight(Font font)
     {
-        string[] lines = _document.Lines;
+        string[] lines = _document.Text.Lines;
         float height = 0;
         for (int i = 0; i < lines.Length; i++)
             height += GetLineHeight(i, font);
