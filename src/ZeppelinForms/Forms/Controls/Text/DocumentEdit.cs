@@ -67,6 +67,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         _document.Changed += (_, _) =>
         {
             _layoutDirty = true;
+            InvalidateMeasure();
             InvalidateVisual();
         };
     }
@@ -557,7 +558,6 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         EnsureLayout();
         Point local = ToLocal(absolute);
         Font font = EffectiveFont;
-        float lineHeight = TextMeasurer.LineHeight(font);
         PageSize pageSize = PageSettings.EffectiveSize;
         float scale = PageScaleFor(LocalBounds.Width);
         float displayH = pageSize.Height * scale;
@@ -599,8 +599,6 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         if (lineLen <= 0 || x <= 0)
             return lineStart;
 
-        int take = Math.Min(lineLen, Math.Max(0, text.Length - lineStart));
-        string lineText = take == 0 ? string.Empty : text.Substring(lineStart, take);
         TextLineLayout layout = _document.LayoutLine(lineStart, lineLen, font, Core.Text.FlowDirection.LeftToRight);
         int column = layout.IndexAt(x);
         return Math.Min(lineStart + column, text.Length);
@@ -746,14 +744,12 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
     {
         if (SelectionLength <= 0 || lineLen <= 0) return;
 
-        int take = Math.Min(lineLen, Math.Max(0, _document.Content.Length - lineStart));
-        string lineText = take == 0 ? string.Empty : _document.Content.Substring(lineStart, take);
         TextLineLayout layout = _document.LayoutLine(lineStart, lineLen, font, Core.Text.FlowDirection.LeftToRight);
 
         int selA = SelectionStart;
         int selB = selA + SelectionLength;
         int from = Math.Max(selA, lineStart) - lineStart;
-        int to = Math.Min(selB, lineStart + lineText.Length) - lineStart;
+        int to = Math.Min(selB, lineStart + lineLen) - lineStart;
         if (from >= to) return;
 
         foreach ((float left, float right) in layout.SelectionBounds(from, to))
@@ -768,7 +764,6 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         int caret = CaretIndex;
         if (caret < page.TextStart || caret > page.TextEnd) return;
 
-        string text = _document.Content;
         float y = contentY;
         float x = contentX;
         bool found = false;
