@@ -1,1 +1,2 @@
 #nullable enable
+ZeppelinForms.Forms.Controls.Text.CodeEdit.CollapseAllFolds() -> void
