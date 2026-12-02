@@ -829,6 +829,9 @@ public sealed class NewTextEditorTests
         Assert.True(styled.Height > plain.Height);
         Assert.Equal(styled.Width, layout.Width, 2);
         Assert.Equal(layout.Width, layout.CaretX(4), 2);
+        var selected = layout.SelectionBounds(2, 4);
+        Assert.Single(selected);
+        Assert.True(selected[0].Right - selected[0].Left > plain.Width / 2f);
         Assert.Equal("monospace", document.GetStyleAt(2).FontFamily);
 
         var bidiDocument = new RichTextDocument { Content = "abc אבג" };
