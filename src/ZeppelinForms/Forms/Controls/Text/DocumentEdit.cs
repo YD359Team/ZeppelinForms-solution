@@ -38,6 +38,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
     private float _scrollY;
     private bool _dragging;
     private bool _layoutDirty = true;
+    private Font? _layoutFont;
 
     public DocumentEdit()
     {
@@ -289,13 +290,13 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
 
     private void EnsureLayout()
     {
-        if (!_layoutDirty) return;
+        Font font = EffectiveFont;
+        if (!_layoutDirty && Equals(_layoutFont, font)) return;
         _layoutDirty = false;
+        _layoutFont = font;
         _pages.Clear();
         _visualLines.Clear();
         _visualLineHeights.Clear();
-
-        Font font = EffectiveFont;
         float lineHeight = TextMeasurer.LineHeight(font);
         float contentWidth = Math.Max(1, PageSettings.ContentWidth);
         float contentHeight = PageSettings.ContentHeight;
