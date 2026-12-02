@@ -830,6 +830,15 @@ public sealed class NewTextEditorTests
         Assert.Equal(styled.Width, layout.Width, 2);
         Assert.Equal(layout.Width, layout.CaretX(4), 2);
         Assert.Equal("monospace", document.GetStyleAt(2).FontFamily);
+
+        var bidiDocument = new RichTextDocument { Content = "abc אבג" };
+        bidiDocument.ApplyStyle(4, 3, RichTextStyle.Empty with { FontSize = 24 });
+        TextLineLayout bidi = bidiDocument.LayoutLine(
+            0, bidiDocument.Content.Length, baseFont, FlowDirection.LeftToRight);
+        (float firstHebrewLeft, _) = bidi.GetCharacterBounds(4);
+        (float lastHebrewLeft, _) = bidi.GetCharacterBounds(6);
+        Assert.True(bidi.IsCharacterRightToLeft(4));
+        Assert.True(firstHebrewLeft > lastHebrewLeft);
     }
 
     [Fact]
@@ -845,6 +854,21 @@ public sealed class NewTextEditorTests
         box.Measure(available);
 
         Assert.True(box.DesiredSize.Height > plainHeight);
+    }
+
+    [Fact]
+    public void DocumentEditRebuildsLayoutWhenTheBaseFontChanges()
+    {
+        var document = new DocumentEdit
+        {
+            Font = Font.Default.WithSize(12),
+            Text = string.Join("\n", Enumerable.Repeat("line", 100)),
+        };
+
+        int smallFontPages = document.Pages.Count;
+        document.Font = Font.Default.WithSize(36);
+
+        Assert.True(document.Pages.Count > smallFontPages);
     }
 
     [Fact]
