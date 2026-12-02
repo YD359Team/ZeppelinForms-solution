@@ -340,6 +340,24 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+        public void CodeEditFoldingRemainsAvailableWhenLineNumbersAreHidden()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "{\\n  body\\n}\\n",
+                ShowLineNumbers = false,
+                IsFoldingEnabled = true,
+                Size = new Size(400, 200),
+            };
+            Form form = Show(edit);
+            Point origin = edit.GetAbsolutePosition();
+
+            HeadlessInput.Click(form, origin.X + 8, origin.Y + 8);
+
+            Assert.Contains(0, edit.FoldedLineStarts);
+        }
+
+        [Fact]
         public void CodeEditCollapseAllAndExpandAllOperateOnEveryRegion()
         {
             var edit = new CodeEdit
