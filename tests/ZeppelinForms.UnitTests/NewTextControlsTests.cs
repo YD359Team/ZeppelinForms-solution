@@ -458,6 +458,7 @@ public sealed class NewTextEditorTests
 
             int closingQuote = edit.Text!.IndexOf("second\"", StringComparison.Ordinal) + "second".Length;
             edit.Document.SetCaret(closingQuote);
+            edit.Document.SetCaret(closingQuote + 1, extendSelection: true);
             edit.Document.Insert("");
 
             (int StartLine, int EndLine)[] incremental = edit.FoldRegions.ToArray();
