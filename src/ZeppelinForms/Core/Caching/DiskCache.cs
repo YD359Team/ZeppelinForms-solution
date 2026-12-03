@@ -141,6 +141,11 @@ public sealed class DiskCache
 
             return true;
         }
+        catch (OperationCanceledException)
+        {
+            TryDelete(temporary);
+            throw;
+        }
         catch (Exception exception) when (IsFileSystemError(exception))
         {
             TryDelete(temporary);
