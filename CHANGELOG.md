@@ -1,4 +1,27 @@
-﻿# Changes
+# Changes
+
+## [0.21.1] Quality and regression fixes
+
+### Editor fixes
+
+- `CodeEdit`: draw font-independent fold disclosure triangles; handle fold-marker clicks before gutter line selection; keep the folding gutter when line numbers are hidden; show a hand cursor over fold markers; add `CollapseAllFolds()` and a **Fold all** Showcase action.
+- `CodeEdit.ToggleFold` ignores calls when folding is disabled or the requested line is not the start of a fold region.
+- `CodeEdit`: close completion when the caret moves, and re-check read-only/completion state when accepting a suggestion, so a stale popup cannot replace text at an obsolete range.
+- `CodeEdit`, `RichTextBox` and `DocumentEdit` stop selection dragging on pointer cancellation; a cancelled pointer gesture can no longer continue changing the selection.
+- `RichTextBox` and `DocumentEdit` use per-run font metrics for styled text layout, including wrapping, line heights, pagination, selection, caret and hit testing.
+- `RichTextBox` invalidates measure when text changes; `DocumentEdit` invalidates measure when text or pagination changes. `DocumentEdit` also handles Ctrl+X.
+- `DiskCache` serializes file commits, deletes, trimming and byte accounting; cancelled writes remove their temporary files without replacing the previous entry.
+
+### Regression coverage
+
+- Add coverage for fold marker rendering and interaction, folding without line numbers, fold-all, invalid fold requests, keyboard selection, read-only editing, completion lifecycle, gutter selection, clipboard operations, pointer cancellation and mouse-wheel scrolling.
+- Add regression tests for styled rich-text metrics, text-driven measure invalidation, DocumentEdit cut, concurrent DiskCache writes/removals and cancellation cleanup.
+
+### Validation
+
+- Full CI on `2e4ded3`: Windows 1,728 tests (1,717 passed, 11 skipped, 0 failed); external controls 15/15; Linux 1,743 tests (1,741 passed, 2 skipped, 0 failed).
+- Templates, VSIX, Visual Studio extension, Rider plugin and VS Code tooling passed.
+- Benchmark workflow passed. Large-document typing currently exposes a high-allocation path; tracked separately in #54.
 
 ## [0.21.0] Tower of Babel
 
