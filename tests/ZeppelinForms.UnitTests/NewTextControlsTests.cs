@@ -344,15 +344,15 @@ public sealed class NewTextEditorTests
 
             var before = new TextPointRecorder();
             ElementTreeRenderer.Draw(form.Content!, before);
-            Assert.Contains("01", before.Texts);
+            Assert.Contains(" 1", before.Texts);
 
             form.OnMouseWheel(new Point(origin.X + 100, origin.Y + 50), -120);
 
             var after = new TextPointRecorder();
             ElementTreeRenderer.Draw(form.Content!, after);
 
-            Assert.DoesNotContain("01", after.Texts);
-            Assert.Contains("04", after.Texts);
+            Assert.DoesNotContain(" 1", after.Texts);
+            Assert.Contains(" 4", after.Texts);
         }
 
         [Fact]
