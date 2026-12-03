@@ -30,6 +30,8 @@ public static class Scenarios
         TypingLongDocument(),
         TypingMediumDocument(),
         TypingShortDocument(),
+        TextLineIndexScan(),
+        TextLinesSplit(),
         RenderGradients(),
     ];
 
@@ -426,6 +428,71 @@ public static class Scenarios
     };
 
     /// <summary>
+    /// Walk the line index without materializing the document's Lines array.
+    /// This is the shape used by editor hit-testing and measure paths.
+    /// </summary>
+    private static Benchmark TextLineIndexScan() => new()
+    {
+        Name = "text.line-index-scan-50k",
+        Description = "Read line count and lengths for a 50,000-line document without splitting it",
+        Iterations = 100,
+        WarmupIterations = 5,
+        Setup = () =>
+        {
+            var builder = new System.Text.StringBuilder();
+            for (int i = 0; i < 50_000; i++)
+                builder.Append("Line ").Append(i).Append(": some text of an ordinary length\n");
+
+            return new LineIndexState(new TextDocument { IsMultiline = true, Text = builder.ToString() });
+        },
+        Body = state =>
+        {
+            var scan = (LineIndexState)state;
+            int checksum = 0;
+            int count = scan.Document.LineCount;
+            for (int i = 0; i < count; i++)
+                checksum += scan.Document.GetLineLength(i);
+            scan.Checksum = checksum;
+        },
+        Report = state =>
+        {
+            var scan = (LineIndexState)state;
+            return $"lines {scan.Document.LineCount}, checksum {scan.Checksum}";
+        },
+    };
+
+    /// <summary>The compatibility API still splits the entire document.</summary>
+    private static Benchmark TextLinesSplit() => new()
+    {
+        Name = "text.lines-split-50k",
+        Description = "Materialize TextDocument.Lines for a 50,000-line document (compatibility API)",
+        Iterations = 20,
+        WarmupIterations = 2,
+        Setup = () =>
+        {
+            var builder = new System.Text.StringBuilder();
+            for (int i = 0; i < 50_000; i++)
+                builder.Append("Line ").Append(i).Append(": some text of an ordinary length\n");
+
+            return new LineIndexState(new TextDocument { IsMultiline = true, Text = builder.ToString() });
+        },
+        Body = state =>
+        {
+            var scan = (LineIndexState)state;
+            string[] lines = scan.Document.Lines;
+            int checksum = 0;
+            for (int i = 0; i < lines.Length; i++)
+                checksum += lines[i].Length;
+            scan.Checksum = checksum;
+        },
+        Report = state =>
+        {
+            var scan = (LineIndexState)state;
+            return $"lines {scan.Document.LineCount}, checksum {scan.Checksum}";
+        },
+    };
+
+    /// <summary>
     /// A frame of panels with gradient backgrounds, gradient borders and a page
     /// indicator, drawn through HeadlessGraphics: the framework's own allocations per
     /// frame, without what a backend allocates. Guards 0.18.1: each gradient used to
@@ -475,6 +542,12 @@ public static class Scenarios
     };
 
     private sealed record GradientState(Form Form, HeadlessGraphics Graphics);
+
+    private sealed class LineIndexState(TextDocument document)
+    {
+        public TextDocument Document { get; } = document;
+        public int Checksum { get; set; }
+    }
 
     private sealed class ChurnState(SkiaTextMeasurer measurer, int next)
     {
