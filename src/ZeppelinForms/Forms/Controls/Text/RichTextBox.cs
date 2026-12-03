@@ -415,11 +415,11 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
         Rectangle content = ContentBounds;
 
         float y = Math.Max(0, local.Y + _scrollY - content.Y);
-        string[] lines = _document.Text.Lines;
-        if (lines.Length == 0) return 0;
+        int lineCount = _document.Text.LineCount;
+        if (lineCount == 0) return 0;
 
         int line = 0;
-        while (line + 1 < lines.Length)
+        while (line + 1 < lineCount)
         {
             float height = GetLineHeight(line, font);
             if (y < height) break;
@@ -428,12 +428,12 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
         }
 
         int lineStart = _document.Text.FromPosition(line, 0);
-        string lineText = lines[line];
+        int lineLength = _document.Text.GetLineLength(line);
         float x = local.X - content.X;
-        if (lineText.Length == 0)
+        if (lineLength == 0)
             return lineStart;
 
-        TextLineLayout layout = _document.LayoutLine(lineStart, lineText.Length, font, EffectiveFlowDirection);
+        TextLineLayout layout = _document.LayoutLine(lineStart, lineLength, font, EffectiveFlowDirection);
         int column = layout.IndexAt(x);
         return Math.Min(lineStart + column, _document.Text.Text.Length);
     }
@@ -476,11 +476,11 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
 
         Font font = EffectiveFont;
         Color color = TextColor;
-        string[] lines = _document.Text.Lines;
+        int lineCount = _document.Text.LineCount;
 
         float y = content.Y - _scrollY;
 
-        for (int line = 0; line < lines.Length; line++)
+        for (int line = 0; line < lineCount; line++)
         {
             float lineHeight = GetLineHeight(line, font);
             if (y + lineHeight < content.Y)
@@ -491,7 +491,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
             if (y > content.Bottom) break;
 
             int lineStart = _document.Text.FromPosition(line, 0);
-            int lineLen = lines[line].Length;
+            int lineLen = _document.Text.GetLineLength(line);
 
             DrawSelection(g, lineStart, lineLen, content.X, y, lineHeight, font);
 
@@ -503,7 +503,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
             }
             else if (lineLen > 0)
             {
-                g.DrawText(lines[line], new Point(content.X, y), color, font);
+                g.DrawText(_document.Text.GetLineText(line), new Point(content.X, y), color, font);
             }
 
             y += lineHeight;
@@ -545,7 +545,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
         float lineHeight = GetLineHeight(line, font);
         float y = content.Y - _scrollY + LineTop(line, font);
         int lineStart = _document.Text.FromPosition(line, 0);
-        int lineLength = line < _document.Text.Lines.Length ? _document.Text.Lines[line].Length : 0;
+        int lineLength = line < _document.Text.LineCount ? _document.Text.GetLineLength(line) : 0;
         TextLineLayout layout = _document.LayoutLine(lineStart, lineLength, font, EffectiveFlowDirection);
         float x = content.X + layout.CaretX(col);
 
@@ -588,12 +588,11 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
 
     private float GetLineHeight(int line, Font font)
     {
-        string[] lines = _document.Text.Lines;
-        if (line < 0 || line >= lines.Length)
+        if (line < 0 || line >= _document.Text.LineCount)
             return TextMeasurer.LineHeight(font);
 
         int start = _document.Text.FromPosition(line, 0);
-        return _document.MeasureLine(start, lines[line].Length, font).Height;
+        return _document.MeasureLine(start, _document.Text.GetLineLength(line), font).Height;
     }
 
     private float LineTop(int line, Font font)
@@ -606,9 +605,9 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
 
     private float TotalLineHeight(Font font)
     {
-        string[] lines = _document.Text.Lines;
+        int lineCount = _document.Text.LineCount;
         float height = 0;
-        for (int i = 0; i < lines.Length; i++)
+        for (int i = 0; i < lineCount; i++)
             height += GetLineHeight(i, font);
         return height;
     }
@@ -616,7 +615,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
     protected override Size MeasureOverride(Size availableSize)
     {
         float height = TotalLineHeight(EffectiveFont);
-        if (_document.Text.Lines.Length == 0)
+        if (_document.Text.LineCount == 0)
             height = TextMeasurer.LineHeight(EffectiveFont);
         return new Size(
             Math.Min(availableSize.Width, 200),
