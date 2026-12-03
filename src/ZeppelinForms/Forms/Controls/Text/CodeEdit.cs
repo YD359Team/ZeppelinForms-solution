@@ -1008,7 +1008,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
         var (line, _) = _document.ToPosition(CaretIndex);
         int start = _document.FromPosition(line, 0);
-        int end = line + 1 < _document.Lines.Length
+        int end = line + 1 < _document.LineCount
             ? _document.FromPosition(line + 1, 0)
             : _document.Text.Length;
         string slice = _document.Text[start..end];
@@ -1390,13 +1390,16 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     private int VisualToDocumentLine(int visualIndex)
     {
         int visual = 0;
-        for (int line = 0; line < _document.Lines.Length; line++)
+        int lineCount = _document.LineCount;
+
+        for (int line = 0; line < lineCount; line++)
         {
             if (IsLineHidden(line)) continue;
             if (visual == visualIndex) return line;
             visual++;
         }
-        return Math.Max(0, _document.Lines.Length - 1);
+
+        return Math.Max(0, lineCount - 1);
     }
 
     /// <summary>Document index under a form-space point — same contract as TextBox.IndexFromPoint.</summary>
@@ -1408,7 +1411,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
         int line = LineAtLocalY(local.Y);
         int lineStart = _document.FromPosition(line, 0);
-        string lineText = line < _document.Lines.Length ? _document.Lines[line] : string.Empty;
+        string lineText = line < _document.LineCount ? _document.GetLineText(line) : string.Empty;
 
         float x = local.X - gutter - Padding.Left;
         if (x <= 0 || lineText.Length == 0)
@@ -1423,8 +1426,8 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     {
         float lineHeight = TextMeasurer.LineHeight(EffectiveFont);
         int visible = 0;
-        string[] lines = _document.Lines;
-        for (int i = 0; i < lines.Length; i++)
+        int lineCount = _document.LineCount;
+        for (int i = 0; i < lineCount; i++)
             if (!IsLineHidden(i)) visible++;
         float content = visible * lineHeight + Padding.Vertical;
         return Math.Max(0, content - LocalBounds.Height);
@@ -1471,7 +1474,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         float gutter = ShowLineNumbers || IsFoldingEnabled ? GutterWidth : 0;
         Font font = EffectiveFont;
         float lineHeight = TextMeasurer.LineHeight(font);
-        string[] lines = _document.Lines;
+        int lineCount = _document.LineCount;
         Color textColor = ResolveEditorTextColor();
 
         if (gutter > 0)
@@ -1481,21 +1484,22 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         g.ClipRect(new Rectangle(gutter, 0, bounds.Width - gutter, bounds.Height));
 
         float y = Padding.Top - _scrollY;
-        int digits = Math.Max(2, (int)Math.Log10(Math.Max(1, lines.Length)) + 1);
+        int digits = Math.Max(2, (int)Math.Log10(Math.Max(1, lineCount)) + 1);
 
-        for (int line = 0; line < lines.Length; line++)
+        for (int line = 0; line < lineCount; line++)
         {
             if (IsLineHidden(line)) continue;
 
             if (y + lineHeight >= 0 && y <= bounds.Height)
             {
                 int lineStart = _document.FromPosition(line, 0);
-                int lineLen = lines[line].Length;
+                string lineText = _document.GetLineText(line);
+                int lineLen = lineText.Length;
 
-                DrawLineHighlights(g, lineStart, lineLen, gutter + Padding.Left, y, lineHeight, font);
+                DrawLineHighlights(g, lineStart, lineLen, lineText, gutter + Padding.Left, y, lineHeight, font);
 
                 // syntax-coloured runs
-                DrawSyntaxLine(g, lineStart, lineLen, lines[line], gutter + Padding.Left, y, lineHeight, font, textColor);
+                DrawSyntaxLine(g, lineStart, lineLen, lineText, gutter + Padding.Left, y, lineHeight, font, textColor);
 
                 if (ShowLineNumbers)
                 {
@@ -1546,11 +1550,9 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             DrawCompletion(g, gutter, font, lineHeight);
     }
 
-    private void DrawLineHighlights(Graphics g, int lineStart, int lineLen, float x0, float y, float lineHeight, Font font)
+    private void DrawLineHighlights(Graphics g, int lineStart, int lineLen, string lineText, float x0, float y, float lineHeight, Font font)
     {
         if (lineLen < 0) return;
-        int take = Math.Min(lineLen, Math.Max(0, _document.Text.Length - lineStart));
-        string lineText = take == 0 ? string.Empty : _document.Text.Substring(lineStart, take);
         TextLineLayout layout = TextMeasurer.LayOutLine(lineText, font, Core.Text.FlowDirection.LeftToRight);
 
         int selA = SelectionStart;
@@ -1662,7 +1664,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             if (!IsLineHidden(i)) visualLine++;
 
         float y = Padding.Top - _scrollY + visualLine * lineHeight;
-        string lineText = line < _document.Lines.Length ? _document.Lines[line] : string.Empty;
+        string lineText = line < _document.LineCount ? _document.GetLineText(line) : string.Empty;
         TextLineLayout layout = TextMeasurer.LayOutLine(lineText, font, Core.Text.FlowDirection.LeftToRight);
         float x = gutter + Padding.Left + layout.CaretX(Math.Clamp(col, 0, lineText.Length));
 
