@@ -19,7 +19,7 @@
 - Add coverage for fold marker rendering and interaction, folding without line numbers, fold-all, invalid fold requests, keyboard selection, read-only editing, completion lifecycle, gutter selection, clipboard operations, pointer cancellation and mouse-wheel scrolling.
 - Add regression tests for styled rich-text metrics, text-driven measure invalidation, DocumentEdit cut, concurrent DiskCache writes/removals and cancellation cleanup.
 - Verify indexed line access against `string.Split` semantics for empty lines, trailing newlines, edits, undo and redo.
-- Benchmark plain rich-text line-height measurement against the former per-line `BuildRuns` path.
+- Benchmark plain rich-text line-height measurement against the former per-line `BuildRuns` path: 9 B / 7.531 ms versus 28.42 MB / 153.298 ms per 50k-line iteration.
 
 ### Validation
 
