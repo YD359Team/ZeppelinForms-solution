@@ -66,6 +66,11 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         };
         _document.CaretMoved += (_, _) =>
         {
+            // A completion list belongs to the prefix at the old caret position.
+            // Close it for every caret move, including programmatic and word moves.
+            if (_completionOpen)
+                CloseCompletion();
+
             EnsureCaretVisible();
             UpdateOccurrencesFromSelection();
             SelectionChanged?.Invoke(this, EventArgs.Empty);
