@@ -347,6 +347,52 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+        public void CodeEditCompletionCannotEditAfterReadOnlyIsEnabled()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "he",
+                Size = new Size(400, 200),
+                CompletionProvider = _ => ["hello"],
+            };
+            Form form = Show(edit);
+            HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 60, edit.GetAbsolutePosition().Y + 10);
+            edit.Document.SetCaret(2);
+            HeadlessInput.PressKey(form, Key.Space, KeyModifiers.Control);
+
+            edit.IsReadOnly = true;
+            HeadlessInput.PressKey(form, Key.Enter);
+
+            Assert.Equal("he", edit.Text);
+            var recorder = new CaretColorRecorder();
+            ElementTreeRenderer.Draw(form.Content!, recorder);
+            Assert.DoesNotContain(recorder.Fills, fill => fill.Bounds.Width == 220);
+        }
+
+        [Fact]
+        public void CodeEditCompletionCannotEditAfterCompletionIsDisabled()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "he",
+                Size = new Size(400, 200),
+                CompletionProvider = _ => ["hello"],
+            };
+            Form form = Show(edit);
+            HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 60, edit.GetAbsolutePosition().Y + 10);
+            edit.Document.SetCaret(2);
+            HeadlessInput.PressKey(form, Key.Space, KeyModifiers.Control);
+
+            edit.IsCompletionEnabled = false;
+            HeadlessInput.PressKey(form, Key.Tab);
+
+            Assert.Equal("he", edit.Text);
+            var recorder = new CaretColorRecorder();
+            ElementTreeRenderer.Draw(form.Content!, recorder);
+            Assert.DoesNotContain(recorder.Fills, fill => fill.Bounds.Width == 220);
+        }
+
+        [Fact]
         public void CodeEditUsesAReadableCaretColorOnADarkTheme()
         {
             var edit = new CodeEdit { Text = "x", Size = new Size(400, 200) };
