@@ -23,7 +23,7 @@
 
 - Full CI on `2e4ded3`: Windows 1,728 tests (1,717 passed, 11 skipped, 0 failed); external controls 15/15; Linux 1,743 tests (1,741 passed, 2 skipped, 0 failed).
 - Templates, VSIX, Visual Studio extension, Rider plugin and VS Code tooling passed.
-- Benchmark workflow passed. Allocation scaling is now measured on 100-, 5,000- and 50,000-line documents; the large-document edit cost is tracked separately in #54.
+- Benchmark workflow passed. Allocation scaling is measured on 100-, 5,000- and 50,000-line documents (#54). A 50,000-line scan through the line index measured 8 B/iteration and 0.078 ms; the compatibility `Lines` split measured 5.71 MB/iteration and 3.732 ms.
 
 ## [0.21.0] Tower of Babel
 
