@@ -28,6 +28,8 @@ public static class Scenarios
         TextChurn(),
         AnimationFrame(),
         TypingLongDocument(),
+        TypingMediumDocument(),
+        TypingShortDocument(),
         RenderGradients(),
     ];
 
@@ -372,20 +374,39 @@ public static class Scenarios
     /// a piece table that copies nothing is planned for 0.19. The allocations per
     /// iteration are therefore the two texts of the two edits, and nothing else: a
     /// line index made again on a key would show up here.</remarks>
-    private static Benchmark TypingLongDocument() => new()
+    private static Benchmark TypingLongDocument() =>
+        TypingDocument("text.typing-long-document", 5_000, 300, 10);
+
+    /// <summary>
+    /// The same edit at ten times the document size. The allocation cost of an
+    /// immutable-string splice should scale with the full document, not the edit.
+    /// </summary>
+    private static Benchmark TypingMediumDocument() =>
+        TypingDocument("text.typing-document-50k", 50_000, 60, 3);
+
+    /// <summary>A small document control case: ordinary short-field typing.</summary>
+    private static Benchmark TypingShortDocument() =>
+        TypingDocument("text.typing-document-100", 100, 300, 10);
+
+    private static Benchmark TypingDocument(
+        string name,
+        int lineCount,
+        int iterations,
+        int warmupIterations) => new()
     {
-        Name = "text.typing-long-document",
-        Description = "Insert + Backspace in the middle of a 5000-line TextDocument, the caret's line after each",
-        Iterations = 300,
+        Name = name,
+        Description = $"Insert + Backspace in the middle of a {lineCount}-line TextDocument, the caret's line after each",
+        Iterations = iterations,
+        WarmupIterations = warmupIterations,
         Setup = () =>
         {
             var text = new System.Text.StringBuilder();
 
-            for (int i = 0; i < 5000; i++)
+            for (int i = 0; i < lineCount; i++)
                 text.Append("Line ").Append(i).Append(": some text of an ordinary length\n");
 
             var document = new TextDocument { IsMultiline = true, Text = text.ToString() };
-            document.SetCaret(document.FromPosition(2500, 10));
+            document.SetCaret(document.FromPosition(lineCount / 2, 10));
 
             return document;
         },
