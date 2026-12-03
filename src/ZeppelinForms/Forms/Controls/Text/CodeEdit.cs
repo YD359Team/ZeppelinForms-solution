@@ -1516,7 +1516,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         if (gutter > 0)
         {
             y = Padding.Top - _scrollY;
-            for (int line = 0; line < lines.Length; line++)
+            for (int line = 0; line < lineCount; line++)
             {
                 if (IsLineHidden(line)) continue;
                 if (y + lineHeight >= 0 && y <= bounds.Height)
