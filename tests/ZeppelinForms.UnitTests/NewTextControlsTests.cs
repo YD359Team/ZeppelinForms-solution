@@ -225,6 +225,14 @@ public sealed class NewTextEditorTests
             Assert.Equal(selectionAfterDrag, getSelectionLength());
         }
 
+        private sealed class TextPointRecorder : HeadlessGraphics
+        {
+            public List<string> Texts { get; } = [];
+
+            public override void DrawText(string text, Point position, Color color, Font font) =>
+                Texts.Add(text);
+        }
+
         private sealed class MemoryClipboard : ZeppelinForms.IClipboard
         {
             public string? Text { get; private set; }
@@ -321,6 +329,30 @@ public sealed class NewTextEditorTests
             AssertPointerCancellationStopsDrag(
                 edit, new Point(100, 100), new Point(180, 150), new Point(240, 170),
                 () => edit.CaretIndex, () => edit.SelectionLength);
+        }
+
+        [Fact]
+        public void CodeEditMouseWheelScrollsTheVisibleLineNumbers()
+        {
+            var edit = new CodeEdit
+            {
+                Text = string.Join("\n", Enumerable.Range(0, 20).Select(i => $"line{i}")),
+                Size = new Size(400, 100),
+            };
+            Form form = Show(edit);
+            Point origin = edit.GetAbsolutePosition();
+
+            var before = new TextPointRecorder();
+            ElementTreeRenderer.Draw(form.Content!, before);
+            Assert.Contains("01", before.Texts);
+
+            form.OnMouseWheel(new Point(origin.X + 100, origin.Y + 50), -120);
+
+            var after = new TextPointRecorder();
+            ElementTreeRenderer.Draw(form.Content!, after);
+
+            Assert.DoesNotContain("01", after.Texts);
+            Assert.Contains("04", after.Texts);
         }
 
         [Fact]
