@@ -36,7 +36,15 @@ public sealed class TextDocumentLineIndexTests
     private static void AssertLikeTheText(TextDocument doc)
     {
         string text = doc.Text;
-        int lines = text.Split('\n').Length;
+        string[] splitLines = text.Split('\n');
+        int lines = splitLines.Length;
+
+        Assert.Equal(lines, doc.LineCount);
+        for (int line = 0; line < lines; line++)
+        {
+            Assert.Equal(splitLines[line].Length, doc.GetLineLength(line));
+            Assert.Equal(splitLines[line], doc.GetLineText(line));
+        }
 
         for (int index = 0; index <= text.Length; index++)
             Assert.Equal(Scanned(text, index), doc.ToPosition(index));
