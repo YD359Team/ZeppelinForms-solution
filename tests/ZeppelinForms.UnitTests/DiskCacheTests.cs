@@ -104,6 +104,26 @@ public sealed class DiskCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task CancelledWriteRemovesItsTemporaryFileAndKeepsThePreviousEntry()
+    {
+        DiskCache cache = Create(1000);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        byte[] original = Bytes(10, 7);
+
+        Assert.True(await cache.WriteAsync("entry", original, token));
+
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => cache.WriteAsync("entry", Bytes(100, 9), cancellation.Token));
+
+        Assert.Equal(original, await cache.ReadAsync("entry", token));
+        Assert.Single(Directory.GetFiles(_directory));
+        Assert.Equal(original.Length, cache.Size);
+    }
+
+    [Fact]
     public async Task ConcurrentWritesToOneKeyKeepTheSizeAccurate()
     {
         DiskCache cache = new(_directory, 10_000_000);
