@@ -1318,7 +1318,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             }
 
             int start = _document.FromPosition(line, 0);
-            int end = line + 1 < _document.Lines.Length
+            int end = line + 1 < _document.LineCount
                 ? _document.FromPosition(line + 1, 0)
                 : _document.Text.Length;
             _document.SetCaret(start);
