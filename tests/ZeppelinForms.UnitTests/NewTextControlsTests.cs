@@ -510,7 +510,7 @@ public sealed class NewTextEditorTests
             };
             Form form = Show(edit);
             Point origin = edit.GetAbsolutePosition();
-            float lineHeight = TextMeasurer.LineHeight(edit.Font);
+            float lineHeight = TextMeasurer.LineHeight(edit.Font ?? Font.Monospace);
 
             HeadlessInput.Click(form, origin.X + 30, origin.Y + lineHeight + 2);
 
