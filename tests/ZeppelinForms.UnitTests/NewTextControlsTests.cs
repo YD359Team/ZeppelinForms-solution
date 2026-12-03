@@ -1127,6 +1127,7 @@ public sealed class NewTextEditorTests
         var document = new RichTextDocument { Content = "abcd" };
         Font baseFont = Font.Default.WithSize(12);
         Size plain = document.MeasureLine(0, 4, baseFont);
+        Assert.Equal(plain.Height, document.MeasureLineHeight(0, 4, baseFont), 2);
 
         document.ApplyStyle(2, 2, RichTextStyle.Empty with
         {
@@ -1135,6 +1136,7 @@ public sealed class NewTextEditorTests
         });
 
         Size styled = document.MeasureLine(0, 4, baseFont);
+        Assert.Equal(styled.Height, document.MeasureLineHeight(0, 4, baseFont), 2);
         TextLineLayout layout = document.LayoutLine(0, 4, baseFont, FlowDirection.LeftToRight);
 
         Assert.True(styled.Width > plain.Width);
