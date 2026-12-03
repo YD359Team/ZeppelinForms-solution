@@ -201,6 +201,30 @@ public sealed class NewTextControlsTests
 [Collection("Platform")]
 public sealed class NewTextEditorTests
 {
+        private static void AssertPointerCancellationStopsDrag(
+            UIElement editor, Point downOffset, Point dragOffset, Point afterCancelOffset,
+            Func<int> getCaret, Func<int> getSelectionLength)
+        {
+            Form form = Show(editor);
+            Point origin = editor.GetAbsolutePosition();
+            Point down = new(origin.X + downOffset.X, origin.Y + downOffset.Y);
+            Point duringDrag = new(origin.X + dragOffset.X, origin.Y + dragOffset.Y);
+            Point afterCancel = new(origin.X + afterCancelOffset.X, origin.Y + afterCancelOffset.Y);
+
+            form.OnPointerDown(down);
+            form.OnPointerMove(duringDrag);
+
+            int caretAfterDrag = getCaret();
+            int selectionAfterDrag = getSelectionLength();
+            Assert.True(selectionAfterDrag > 0);
+
+            form.OnPointerCancel(Form.MousePointerId);
+            HeadlessInput.MoveMouse(form, afterCancel.X, afterCancel.Y);
+
+            Assert.Equal(caretAfterDrag, getCaret());
+            Assert.Equal(selectionAfterDrag, getSelectionLength());
+        }
+
         private sealed class MemoryClipboard : ZeppelinForms.IClipboard
         {
             public string? Text { get; private set; }
@@ -255,6 +279,48 @@ public sealed class NewTextEditorTests
             {
                 ZeppelinForms.Clipboard.Current = previous;
             }
+        }
+
+        [Fact]
+        public void CodeEditStopsSelectionDragAfterPointerCancellation()
+        {
+            var edit = new CodeEdit
+            {
+                Text = string.Join("\n", Enumerable.Repeat("abcdefghij", 10)),
+                Size = new Size(400, 200),
+            };
+
+            AssertPointerCancellationStopsDrag(
+                edit, new Point(60, 10), new Point(120, 40), new Point(180, 70),
+                () => edit.CaretIndex, () => edit.SelectionLength);
+        }
+
+        [Fact]
+        public void RichTextBoxStopsSelectionDragAfterPointerCancellation()
+        {
+            var edit = new RichTextBox
+            {
+                Text = string.Join("\n", Enumerable.Repeat("abcdefghij", 10)),
+                Size = new Size(400, 200),
+            };
+
+            AssertPointerCancellationStopsDrag(
+                edit, new Point(10, 10), new Point(100, 40), new Point(180, 70),
+                () => edit.CaretIndex, () => edit.SelectionLength);
+        }
+
+        [Fact]
+        public void DocumentEditStopsSelectionDragAfterPointerCancellation()
+        {
+            var edit = new DocumentEdit
+            {
+                Text = string.Join("\n", Enumerable.Repeat("abcdefghij", 30)),
+                Size = new Size(400, 200),
+            };
+
+            AssertPointerCancellationStopsDrag(
+                edit, new Point(100, 100), new Point(180, 150), new Point(240, 170),
+                () => edit.CaretIndex, () => edit.SelectionLength);
         }
 
         [Fact]
