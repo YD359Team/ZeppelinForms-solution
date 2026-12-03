@@ -199,6 +199,35 @@ public sealed class RichTextDocument
         return TextLineLayout.Combine(slice, direction == FlowDirection.RightToLeft, pieces);
     }
 
+    /// <summary>
+    /// Measures only the line height. A line with no styled span uses the base
+    /// font's metrics directly; building TextRuns for plain text would allocate
+    /// a list and a substring for every line during RichTextBox measurement.
+    /// </summary>
+    internal float MeasureLineHeight(int start, int length, Font baseFont)
+    {
+        if (length <= 0)
+            return TextMeasurer.LineHeight(baseFont);
+
+        string text = Text.Text;
+        start = Math.Clamp(start, 0, text.Length);
+        length = Math.Clamp(length, 0, text.Length - start);
+        if (length == 0)
+            return TextMeasurer.LineHeight(baseFont);
+
+        int end = start + length;
+        foreach (RichTextSpan span in _spans)
+        {
+            if (span.Start >= end)
+                break;
+
+            if (span.End > start)
+                return MeasureLine(start, length, baseFont).Height;
+        }
+
+        return TextMeasurer.LineHeight(baseFont);
+    }
+
     /// <summary>Measures a document slice with the same per-run fonts used for drawing.</summary>
     internal Size MeasureLine(int start, int length, Font baseFont)
     {
