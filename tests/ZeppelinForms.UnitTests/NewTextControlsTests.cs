@@ -201,12 +201,60 @@ public sealed class NewTextControlsTests
 [Collection("Platform")]
 public sealed class NewTextEditorTests
 {
+        private sealed class MemoryClipboard : ZeppelinForms.IClipboard
+        {
+            public string? Text { get; private set; }
+            public string? GetText() => Text;
+            public void SetText(string text) => Text = text;
+        }
+
         private static Form Show(UIElement content)
         {
             var form = new Form { Size = new Size(640, 480), Content = content };
             new HeadlessPlatform().CreateWindow(form);
             form.UpdateLayout();
             return form;
+        }
+
+        [Fact]
+        public void CodeEditClipboardCommandsCopyCutAndPasteAndRespectReadOnly()
+        {
+            ZeppelinForms.IClipboard previous = ZeppelinForms.Clipboard.Current;
+            var clipboard = new MemoryClipboard();
+            ZeppelinForms.Clipboard.Current = clipboard;
+
+            try
+            {
+                var edit = new CodeEdit { Text = "abcdef", Size = new Size(400, 200) };
+                Form form = Show(edit);
+                HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 60, edit.GetAbsolutePosition().Y + 10);
+                edit.Document.SetCaret(2);
+                edit.Document.SetCaret(4, extendSelection: true);
+
+                HeadlessInput.PressKey(form, Key.C, KeyModifiers.Control);
+                Assert.Equal("cd", clipboard.Text);
+
+                HeadlessInput.PressKey(form, Key.X, KeyModifiers.Control);
+                Assert.Equal("abef", edit.Text);
+                Assert.Equal("cd", clipboard.Text);
+
+                clipboard.SetText("XY");
+                HeadlessInput.PressKey(form, Key.V, KeyModifiers.Control);
+                Assert.Equal("abXYef", edit.Text);
+
+                edit.IsReadOnly = true;
+                edit.Document.SetCaret(2);
+                edit.Document.SetCaret(4, extendSelection: true);
+                HeadlessInput.PressKey(form, Key.X, KeyModifiers.Control);
+                HeadlessInput.PressKey(form, Key.V, KeyModifiers.Control);
+
+                Assert.Equal("abXYef", edit.Text);
+                Assert.Equal("XY", clipboard.Text);
+            }
+            finally
+            {
+                ZeppelinForms.Clipboard.Current = previous;
+            }
         }
 
         [Fact]
