@@ -10,6 +10,7 @@ using ZeppelinForms.Forms.Styling;
 using ZeppelinForms.Input;
 using ZeppelinForms.Input.Keyboard;
 using ZeppelinForms.Input.Mouse;
+using ZeppelinForms.Input.Pointer;
 
 using ZeppelinForms.Core.Globalization;
 
@@ -1370,6 +1371,12 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             _dragging = false;
             ReleaseMouseCapture();
         }
+    }
+
+    protected override void OnPointerCanceled(PointerCancelEventArgs e)
+    {
+        base.OnPointerCanceled(e);
+        _dragging = false;
     }
 
     private int LineAtLocalY(float localY)
