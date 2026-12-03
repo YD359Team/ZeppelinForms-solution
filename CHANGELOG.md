@@ -16,6 +16,7 @@
 
 - Add coverage for fold marker rendering and interaction, folding without line numbers, fold-all, invalid fold requests, keyboard selection, read-only editing, completion lifecycle, gutter selection, clipboard operations, pointer cancellation and mouse-wheel scrolling.
 - Add regression tests for styled rich-text metrics, text-driven measure invalidation, DocumentEdit cut, concurrent DiskCache writes/removals and cancellation cleanup.
+- Verify indexed line access against \`string.Split\` semantics for empty lines, trailing newlines, edits, undo and redo.
 
 ### Validation
 
