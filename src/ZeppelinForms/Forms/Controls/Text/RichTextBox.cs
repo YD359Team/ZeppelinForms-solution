@@ -592,11 +592,14 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
             return TextMeasurer.LineHeight(font);
 
         int start = _document.Text.FromPosition(line, 0);
-        return _document.MeasureLine(start, _document.Text.GetLineLength(line), font).Height;
+        return _document.MeasureLineHeight(start, _document.Text.GetLineLength(line), font);
     }
 
     private float LineTop(int line, Font font)
     {
+        if (_document.Spans.Count == 0)
+            return line * TextMeasurer.LineHeight(font);
+
         float y = 0;
         for (int i = 0; i < line; i++)
             y += GetLineHeight(i, font);
@@ -606,6 +609,9 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
     private float TotalLineHeight(Font font)
     {
         int lineCount = _document.Text.LineCount;
+        if (_document.Spans.Count == 0)
+            return lineCount * TextMeasurer.LineHeight(font);
+
         float height = 0;
         for (int i = 0; i < lineCount; i++)
             height += GetLineHeight(i, font);
