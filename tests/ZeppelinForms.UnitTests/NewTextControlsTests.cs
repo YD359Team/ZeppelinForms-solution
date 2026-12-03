@@ -347,6 +347,29 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+        public void CodeEditCompletionClosesWhenCaretMovesByAWord()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "foo he",
+                Size = new Size(400, 200),
+                CompletionProvider = _ => ["hello"],
+            };
+            Form form = Show(edit);
+            HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 60, edit.GetAbsolutePosition().Y + 10);
+            edit.Document.SetCaret(edit.Text.Length);
+            HeadlessInput.PressKey(form, Key.Space, KeyModifiers.Control);
+
+            HeadlessInput.PressKey(form, Key.Left, KeyModifiers.Control);
+
+            var recorder = new CaretColorRecorder();
+            ElementTreeRenderer.Draw(form.Content!, recorder);
+
+            Assert.DoesNotContain(recorder.Fills, fill => fill.Bounds.Width == 220);
+            Assert.Equal("foo he", edit.Text);
+        }
+
+        [Fact]
         public void CodeEditCompletionCannotEditAfterReadOnlyIsEnabled()
         {
             var edit = new CodeEdit
