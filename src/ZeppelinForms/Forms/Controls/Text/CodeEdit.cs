@@ -1124,6 +1124,14 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         if (!_completionOpen || _completionIndex < 0 || _completionIndex >= _completionItems.Count)
             return;
 
+        // Completion can remain open while host state changes. Re-check the
+        // editing policy at acceptance time, not only when the list is opened.
+        if (IsReadOnly || !IsCompletionEnabled || !IsEnabled)
+        {
+            CloseCompletion();
+            return;
+        }
+
         string item = _completionItems[_completionIndex];
         int start = CaretIndex - _completionPrefix.Length;
         _document.SetCaret(start);
