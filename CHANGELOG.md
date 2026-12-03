@@ -10,6 +10,7 @@
 - `CodeEdit`, `RichTextBox` and `DocumentEdit` stop selection dragging on pointer cancellation; a cancelled pointer gesture can no longer continue changing the selection.
 - `RichTextBox` and `DocumentEdit` use per-run font metrics for styled text layout, including wrapping, line heights, pagination, selection, caret and hit testing.
 - `RichTextBox` invalidates measure when text changes; `DocumentEdit` invalidates measure when text or pagination changes. `DocumentEdit` also handles Ctrl+X.
+- Plain `RichTextBox` lines use base-font line metrics directly; measuring and positioning an unformatted document no longer builds temporary `TextRun` lists for every line.
 - `DiskCache` serializes file commits, deletes, trimming and byte accounting; cancelled writes remove their temporary files without replacing the previous entry.
 - `CodeEdit` and `RichTextBox` use the existing line index for line counts and lengths instead of repeatedly splitting the whole document. Drawing materializes only requested line text; the public `TextDocument.Lines` API remains unchanged.
 
@@ -18,6 +19,7 @@
 - Add coverage for fold marker rendering and interaction, folding without line numbers, fold-all, invalid fold requests, keyboard selection, read-only editing, completion lifecycle, gutter selection, clipboard operations, pointer cancellation and mouse-wheel scrolling.
 - Add regression tests for styled rich-text metrics, text-driven measure invalidation, DocumentEdit cut, concurrent DiskCache writes/removals and cancellation cleanup.
 - Verify indexed line access against `string.Split` semantics for empty lines, trailing newlines, edits, undo and redo.
+- Benchmark plain rich-text line-height measurement against the former per-line `BuildRuns` path.
 
 ### Validation
 
