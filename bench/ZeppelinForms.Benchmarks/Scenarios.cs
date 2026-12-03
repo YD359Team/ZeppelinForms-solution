@@ -32,6 +32,8 @@ public static class Scenarios
         TypingShortDocument(),
         TextLineIndexScan(),
         TextLinesSplit(),
+        RichTextPlainLineHeightFast(),
+        RichTextPlainLineHeightRuns(),
         RenderGradients(),
     ];
 
@@ -492,6 +494,68 @@ public static class Scenarios
         },
     };
 
+    /// <summary>Plain rich-text line heights without building TextRuns.</summary>
+    private static Benchmark RichTextPlainLineHeightFast() => new()
+    {
+        Name = "rich-text.measure-plain-fast-50k",
+        Description = "Measure 50,000 plain rich-text line heights through the no-span fast path",
+        Iterations = 20,
+        WarmupIterations = 2,
+        Setup = () => CreateRichTextMeasureState(50_000),
+        Body = state =>
+        {
+            var measure = (RichTextMeasureState)state;
+            float total = 0;
+            int count = measure.Document.Text.LineCount;
+            for (int line = 0; line < count; line++)
+            {
+                int start = measure.Document.Text.FromPosition(line, 0);
+                int length = measure.Document.Text.GetLineLength(line);
+                total += measure.Document.MeasureLineHeight(start, length, measure.Font);
+            }
+            measure.TotalHeight = total;
+        },
+        Report = state => $"height {((RichTextMeasureState)state).TotalHeight:F1}",
+    };
+
+    /// <summary>
+    /// The previous plain-text path: BuildRuns allocates a List<TextRun> and a
+    /// substring for each line before MeasureRuns can return its height.
+    /// </summary>
+    private static Benchmark RichTextPlainLineHeightRuns() => new()
+    {
+        Name = "rich-text.measure-plain-runs-50k",
+        Description = "Measure 50,000 plain rich-text line heights through BuildRuns/MeasureRuns",
+        Iterations = 5,
+        WarmupIterations = 1,
+        Setup = () => CreateRichTextMeasureState(50_000),
+        Body = state =>
+        {
+            var measure = (RichTextMeasureState)state;
+            float total = 0;
+            int count = measure.Document.Text.LineCount;
+            for (int line = 0; line < count; line++)
+            {
+                int start = measure.Document.Text.FromPosition(line, 0);
+                int length = measure.Document.Text.GetLineLength(line);
+                total += measure.Document.MeasureLine(start, length, measure.Font).Height;
+            }
+            measure.TotalHeight = total;
+        },
+        Report = state => $"height {((RichTextMeasureState)state).TotalHeight:F1}",
+    };
+
+    private static RichTextMeasureState CreateRichTextMeasureState(int lineCount)
+    {
+        var builder = new System.Text.StringBuilder();
+        for (int i = 0; i < lineCount; i++)
+            builder.Append("Line ").Append(i).Append(": some text of an ordinary length\n");
+
+        return new RichTextMeasureState(
+            new RichTextDocument { Content = builder.ToString() },
+            Font.Default);
+    }
+
     /// <summary>
     /// A frame of panels with gradient backgrounds, gradient borders and a page
     /// indicator, drawn through HeadlessGraphics: the framework's own allocations per
@@ -542,6 +606,13 @@ public static class Scenarios
     };
 
     private sealed record GradientState(Form Form, HeadlessGraphics Graphics);
+
+    private sealed class RichTextMeasureState(RichTextDocument document, Font font)
+    {
+        public RichTextDocument Document { get; } = document;
+        public Font Font { get; } = font;
+        public float TotalHeight { get; set; }
+    }
 
     private sealed class LineIndexState(TextDocument document)
     {
