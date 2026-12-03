@@ -60,6 +60,27 @@ public sealed class TextDocument
 
     public string[] Lines => _text.Split('\n');
 
+    /// <summary>Number of logical lines, including an empty final line after a trailing newline.</summary>
+    internal int LineCount => LineStarts.Length;
+
+    /// <summary>Length of a line without its terminating newline.</summary>
+    internal int GetLineLength(int line)
+    {
+        if ((uint)line >= (uint)LineCount)
+            throw new ArgumentOutOfRangeException(nameof(line));
+
+        return LineLength(line);
+    }
+
+    /// <summary>Materialize only the requested line, without splitting the whole document.</summary>
+    internal string GetLineText(int line)
+    {
+        if ((uint)line >= (uint)LineCount)
+            throw new ArgumentOutOfRangeException(nameof(line));
+
+        return _text.Substring(LineStarts[line], LineLength(line));
+    }
+
     /// <summary>A text put in whole: the line index is made again when it is next
     /// asked for.</summary>
     private void SetText(string text)
