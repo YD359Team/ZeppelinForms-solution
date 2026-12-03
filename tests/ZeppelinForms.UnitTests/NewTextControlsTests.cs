@@ -431,6 +431,24 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+        public void CodeEditSelectsTheClickedLineFromTheLineNumberGutter()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "first\nsecond\nthird",
+                ShowLineNumbers = true,
+                Size = new Size(400, 200),
+            };
+            Form form = Show(edit);
+            Point origin = edit.GetAbsolutePosition();
+            float lineHeight = TextMeasurer.LineHeight(edit.Font);
+
+            HeadlessInput.Click(form, origin.X + 30, origin.Y + lineHeight + 2);
+
+            Assert.Equal("second\n", edit.SelectedText);
+        }
+
+        [Fact]
         public void CodeEditFoldingRemainsAvailableWhenLineNumbersAreHidden()
         {
             var edit = new CodeEdit
