@@ -22,8 +22,8 @@
 - Add regression tests for styled rich-text metrics, text-driven measure invalidation, DocumentEdit cut, concurrent DiskCache writes/removals and cancellation cleanup.
 - Verify indexed line access against `string.Split` semantics for empty lines, trailing newlines, edits, undo and redo.
 - Benchmark plain rich-text line-height measurement against the former per-line `BuildRuns` path: 9 B / 5.710 ms versus 28.42 MB / 117.106 ms per 50k-line iteration.
-- Benchmark 50k-line typing: 8.35 MB per Insert+Backspace iteration, 2.816 ms median / 3.680 ms p95, 115 Gen2 collections over 60 iterations. The full-document splice remains the dominant allocation source.
-- Benchmark a 50k-character undo-history typing burst: 3.54 MB / burst, 1.634 ms median / 3.035 ms p95, 2 Gen0 and no Gen1/Gen2 collections over 10 measured bursts.
+- Benchmark 50k-line typing: 8.35 MB per Insert+Backspace iteration, 2.310 ms median / 5.407 ms p95, 31 Gen2 collections over 60 iterations in the latest run (an earlier run measured 115). The full-document splice remains the dominant allocation source.
+- Benchmark a 50k-character undo-history typing burst: 3.54 MB / burst, 2.120 ms median / 4.219 ms p95 in the latest run, 2 Gen0 and no Gen1/Gen2 collections over 10 measured bursts.
 - Memory audit follow-up: text-layout caches are entry-count bounded but not byte-budgeted for very long lines; #58 tracks large-line and multi-thread retention measurements. This is a risk to investigate, not a confirmed leak.
 - Long-line cache benchmark: 20 distinct 50k-character lines retained 8.37 MB after full GC (2.86 MB allocated per batch, 58.934 ms median / 71.787 ms p95, Working Set +9.93 MB); 1/1/1 Gen0/Gen1/Gen2 collections. The retained memory is in cached per-character layout arrays.
 
