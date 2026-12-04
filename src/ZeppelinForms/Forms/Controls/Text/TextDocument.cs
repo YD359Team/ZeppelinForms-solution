@@ -26,6 +26,9 @@ public sealed class TextDocument
     /// of a scan of the text and a split of it into a new array.</summary>
     private int[]? _lineStarts;
 
+    /// <summary>Fenwick tree of lazy suffix shifts applied to the cached line starts.</summary>
+    private int[]? _lineStartDeltas;
+
     public string Text
     {
         get => _text;
@@ -78,7 +81,7 @@ public sealed class TextDocument
         if ((uint)line >= (uint)LineCount)
             throw new ArgumentOutOfRangeException(nameof(line));
 
-        return _text.Substring(LineStarts[line], LineLength(line));
+        return _text.Substring(LineStartAt(line), LineLength(line));
     }
 
     /// <summary>A text put in whole: the line index is made again when it is next
@@ -87,6 +90,7 @@ public sealed class TextDocument
     {
         _text = text;
         _lineStarts = null;
+        _lineStartDeltas = null;
     }
 
     /// <summary>
@@ -111,21 +115,17 @@ public sealed class TextDocument
         if (!sameLines)
         {
             _lineStarts = null;
+            _lineStartDeltas = null;
             return;
         }
 
         int shift = insertion.Length - length;
         if (shift == 0) return;
 
-        int[] starts = _lineStarts!;
-
-        // a line starting at the position keeps its start: the edit is inside it.
-        // No start lies inside the removed characters — they hold no line break
-        int first = Array.BinarySearch(starts, position);
-        first = first < 0 ? ~first : first + 1;
-
-        for (int line = first; line < starts.Length; line++)
-            starts[line] += shift;
+        // The edit cannot change line structure. Every line start after the
+        // edited line receives the same offset; record that suffix shift in
+        // O(log N) instead of rewriting every later entry.
+        ShiftLineStartsFrom(UpperBoundLineStart(position), shift);
     }
 
     private int[] LineStarts
@@ -141,16 +141,61 @@ public sealed class TextDocument
             for (int i = _text.IndexOf('\n'); i >= 0; i = _text.IndexOf('\n', i + 1))
                 starts[line++] = i + 1;
 
+            _lineStartDeltas = null;
             return _lineStarts = starts;
         }
+    }
+
+    /// <summary>Actual line start after applying all lazy suffix shifts.</summary>
+    private int LineStartAt(int line)
+    {
+        int[] starts = LineStarts;
+        int delta = 0;
+
+        if (_lineStartDeltas is { } tree)
+        {
+            for (int i = line + 1; i > 0; i -= i & -i)
+                delta += tree[i];
+        }
+
+        return starts[line] + delta;
+    }
+
+    /// <summary>First line whose current start is strictly after the given position.</summary>
+    private int UpperBoundLineStart(int position)
+    {
+        int low = 0;
+        int high = LineStarts.Length;
+
+        while (low < high)
+        {
+            int middle = low + ((high - low) >> 1);
+            if (LineStartAt(middle) <= position)
+                low = middle + 1;
+            else
+                high = middle;
+        }
+
+        return low;
+    }
+
+    /// <summary>Add a shift to all line starts from <paramref name="firstLine"/> onward.</summary>
+    private void ShiftLineStartsFrom(int firstLine, int shift)
+    {
+        int count = LineStarts.Length;
+        if (firstLine >= count) return;
+
+        int[] tree = _lineStartDeltas ??= new int[count + 1];
+        for (int i = firstLine + 1; i < tree.Length; i += i & -i)
+            tree[i] += shift;
     }
 
     /// <summary>The characters of a line, its line break left out.</summary>
     private int LineLength(int line)
     {
-        int[] starts = LineStarts;
-
-        return (line + 1 < starts.Length ? starts[line + 1] - 1 : _text.Length) - starts[line];
+        int start = LineStartAt(line);
+        int end = line + 1 < LineStarts.Length ? LineStartAt(line + 1) - 1 : _text.Length;
+        return end - start;
     }
 
     // ===== movement =====
@@ -260,11 +305,20 @@ public sealed class TextDocument
         int[] starts = LineStarts;
         index = Math.Clamp(index, 0, _text.Length);
 
-        // the last line starting at or before the index
-        int line = Array.BinarySearch(starts, index);
-        if (line < 0) line = ~line - 1;
+        // The last line whose (possibly lazily shifted) start is at or before the index.
+        int low = 0;
+        int high = starts.Length;
+        while (low < high)
+        {
+            int middle = low + ((high - low) >> 1);
+            if (LineStartAt(middle) <= index)
+                low = middle + 1;
+            else
+                high = middle;
+        }
 
-        return (line, index - starts[line]);
+        int line = Math.Max(0, low - 1);
+        return (line, index - LineStartAt(line));
     }
 
     public int FromPosition(int line, int column)
@@ -272,7 +326,7 @@ public sealed class TextDocument
         int[] starts = LineStarts;
         line = Math.Clamp(line, 0, starts.Length - 1);
 
-        return starts[line] + Math.Clamp(column, 0, LineLength(line));
+        return LineStartAt(line) + Math.Clamp(column, 0, LineLength(line));
     }
 
     private int LineStart(int index)
