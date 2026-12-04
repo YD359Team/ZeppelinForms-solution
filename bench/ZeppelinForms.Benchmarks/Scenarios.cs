@@ -30,6 +30,7 @@ public static class Scenarios
         TypingLongDocument(),
         TypingMediumDocument(),
         TypingShortDocument(),
+        TextEditHistoryMerge(),
         TextLineIndexScan(),
         TextLinesSplit(),
         RichTextPlainLineHeightFast(),
@@ -427,6 +428,30 @@ public static class Scenarios
             // the history of the scenario's own keys is not what is measured
             document.ClearHistory();
         },
+    };
+
+    /// <summary>
+    /// Isolates undo-history merging from document-string edits: one 50k-character
+    /// typing burst should append to the history buffer rather than repeatedly
+    /// copy the already accumulated insertion.
+    /// </summary>
+    private static Benchmark TextEditHistoryMerge() => new()
+    {
+        Name = "text.undo-history-merge-50k",
+        Description = "Merge 50,000 sequential typed characters into one undo operation",
+        Iterations = 10,
+        WarmupIterations = 2,
+        Setup = () => new TextEdit(0, string.Empty, "x", 0, 0, 1),
+        Body = state =>
+        {
+            var edit = (TextEdit)state;
+            for (int i = 1; i < 50_000; i++)
+            {
+                var next = new TextEdit(i, string.Empty, "x", i, i, i + 1);
+                edit.TryMerge(next, TimeSpan.FromDays(1));
+            }
+        },
+        Report = state => $"merged characters: {((TextEdit)state).InsertedLength:N0}",
     };
 
     /// <summary>
