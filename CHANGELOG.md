@@ -12,6 +12,7 @@
 - `RichTextBox` invalidates measure when text changes; `DocumentEdit` invalidates measure when text or pagination changes. `DocumentEdit` also handles Ctrl+X.
 - Plain `RichTextBox` lines use base-font line metrics directly; measuring and positioning an unformatted document no longer builds temporary `TextRun` lists for every line.
 - Sequential typing history now appends merged text to a `StringBuilder` and materializes the public `InsertedText` snapshot only on demand, avoiding quadratic string-copy allocations across a long typing burst.
+- Cached line-index suffix shifts now use a Fenwick tree: single-line edits update later line offsets in O(log N) instead of walking every following line. Structural edits rebuild the index; regression coverage stresses 10,000-line documents.
 - `DiskCache` serializes file commits, deletes, trimming and byte accounting; cancelled writes remove their temporary files without replacing the previous entry.
 - `CodeEdit` and `RichTextBox` use the existing line index for line counts and lengths instead of repeatedly splitting the whole document. Drawing materializes only requested line text; the public `TextDocument.Lines` API remains unchanged.
 
