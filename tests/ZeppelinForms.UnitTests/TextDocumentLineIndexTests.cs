@@ -135,6 +135,29 @@ public sealed class TextDocumentLineIndexTests
     }
 
     [Fact]
+    public void SequentialTypingMergesIntoOneUndoOperation()
+    {
+        var doc = new TextDocument
+        {
+            IsMultiline = true,
+            MergeWindow = TimeSpan.FromMinutes(1)
+        };
+
+        doc.Insert("a");
+        doc.Insert("b");
+        doc.Insert("c");
+
+        Assert.Equal("abc", doc.Text);
+        Assert.True(doc.Undo());
+        Assert.Equal(string.Empty, doc.Text);
+        Assert.False(doc.CanUndo);
+
+        Assert.True(doc.Redo());
+        Assert.Equal("abc", doc.Text);
+        Assert.False(doc.CanRedo);
+    }
+
+    [Fact]
     public void LineMovementAndSelectionFollowTheIndex()
     {
         var doc = new TextDocument { IsMultiline = true, Text = "long first line\nshort\n\nlast one" };
