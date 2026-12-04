@@ -22,10 +22,12 @@
 - Add regression tests for styled rich-text metrics, text-driven measure invalidation, DocumentEdit cut, concurrent DiskCache writes/removals and cancellation cleanup.
 - Verify indexed line access against `string.Split` semantics for empty lines, trailing newlines, edits, undo and redo.
 - Benchmark plain rich-text line-height measurement against the former per-line `BuildRuns` path: 9 B / 5.710 ms versus 28.42 MB / 117.106 ms per 50k-line iteration.
+- Benchmark 50k-line typing: 8.35 MB per Insert+Backspace iteration, 2.816 ms median / 3.680 ms p95, 115 Gen2 collections over 60 iterations. The full-document splice remains the dominant allocation source.
+- Benchmark a 50k-character undo-history typing burst: 3.54 MB / burst, 1.634 ms median / 3.035 ms p95, 2 Gen0 and no Gen1/Gen2 collections over 10 measured bursts.
 
 ### Validation
 
-- Full CI on `41fe9ac`: Windows 1,728 tests (1,717 passed, 11 skipped, 0 failed); external controls 15/15; Linux 1,743 tests (1,741 passed, 2 skipped, 0 failed).
+- Full CI on `02fbc7a`: Windows 1,730 tests (1,719 passed, 11 skipped, 0 failed); external controls 15/15; Linux 1,745 tests (1,743 passed, 2 skipped, 0 failed).
 - Templates, VSIX, Visual Studio extension, Rider plugin and VS Code tooling passed.
 - Benchmark workflow passed. Allocation scaling is measured on 100-, 5,000- and 50,000-line documents (#54): 16.2 KB, 836.1 KB and 8.35 MB per Insert+Backspace iteration respectively; the 50k case triggered 116 Gen2 collections over 60 iterations.
 - A 50,000-line scan through the line index measured 8 B/iteration and 0.045 ms; the compatibility `Lines` split measured 5.71 MB/iteration and 2.843 ms.
