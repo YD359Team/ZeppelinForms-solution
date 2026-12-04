@@ -164,19 +164,47 @@ public sealed class TextDocument
     /// <summary>First line whose current start is strictly after the given position.</summary>
     private int UpperBoundLineStart(int position)
     {
-        int low = 0;
-        int high = LineStarts.Length;
+        int[] starts = LineStarts;
+        int count = starts.Length;
 
-        while (low < high)
+        if (_lineStartDeltas is not { } tree)
         {
-            int middle = low + ((high - low) >> 1);
-            if (LineStartAt(middle) <= position)
-                low = middle + 1;
-            else
-                high = middle;
+            int low = 0;
+            int high = count;
+            while (low < high)
+            {
+                int middle = low + ((high - low) >> 1);
+                if (starts[middle] <= position)
+                    low = middle + 1;
+                else
+                    high = middle;
+            }
+            return low;
         }
 
-        return low;
+        // Fenwick binary lifting finds the upper bound in O(log N), combining
+        // the base line start and its accumulated suffix delta in one traversal.
+        int index = 0;
+        int delta = 0;
+        int bit = 1;
+        while (bit <= count / 2)
+            bit <<= 1;
+
+        for (; bit > 0; bit >>= 1)
+        {
+            int next = index + bit;
+            if (next > count)
+                continue;
+
+            int candidateDelta = delta + tree[next];
+            if (starts[next - 1] + candidateDelta <= position)
+            {
+                index = next;
+                delta = candidateDelta;
+            }
+        }
+
+        return index;
     }
 
     /// <summary>Add a shift to all line starts from <paramref name="firstLine"/> onward.</summary>
@@ -306,18 +334,7 @@ public sealed class TextDocument
         index = Math.Clamp(index, 0, _text.Length);
 
         // The last line whose (possibly lazily shifted) start is at or before the index.
-        int low = 0;
-        int high = starts.Length;
-        while (low < high)
-        {
-            int middle = low + ((high - low) >> 1);
-            if (LineStartAt(middle) <= index)
-                low = middle + 1;
-            else
-                high = middle;
-        }
-
-        int line = Math.Max(0, low - 1);
+        int line = Math.Max(0, UpperBoundLineStart(index) - 1);
         return (line, index - LineStartAt(line));
     }
 
