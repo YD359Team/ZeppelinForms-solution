@@ -175,7 +175,8 @@ public sealed class TextDocumentLineIndexTests
         doc.SetCaret(doc.FromPosition(100, 2));
         doc.Insert("\n");
         Assert.Equal(lineCount + 2, doc.LineCount);
-        Assert.Equal((101, 0), doc.ToPosition(doc.FromPosition(101, 0)));
+        Assert.Equal("li", doc.GetLineText(100));
+        Assert.Equal("ne-100 content", doc.GetLineText(101));
     }
 
     [Fact]
