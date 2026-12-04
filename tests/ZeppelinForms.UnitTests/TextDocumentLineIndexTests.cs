@@ -135,6 +135,50 @@ public sealed class TextDocumentLineIndexTests
     }
 
     [Fact]
+    public void LazyLineStartShiftsStayCorrectAcrossManyLines()
+    {
+        var builder = new System.Text.StringBuilder();
+        const int lineCount = 10_000;
+        for (int line = 0; line < lineCount; line++)
+            builder.Append("line-").Append(line).Append(" content\n");
+
+        var doc = new TextDocument
+        {
+            IsMultiline = true,
+            Text = builder.ToString()
+        };
+
+        Assert.Equal(lineCount + 1, doc.LineCount);
+
+        for (int step = 0; step < 300; step++)
+        {
+            int line = (step * 7919) % lineCount;
+            int start = doc.FromPosition(line, 2);
+            doc.SetCaret(start);
+            doc.Insert("x");
+
+            Assert.Equal((line, 3), doc.ToPosition(doc.CaretIndex));
+            doc.Backspace();
+            Assert.Equal((line, 2), doc.ToPosition(doc.CaretIndex));
+        }
+
+        Assert.Equal(lineCount + 1, doc.LineCount);
+        foreach (int line in new[] { 0, 1, 99, 100, 999, 5_000, 9_999, 10_000 })
+        {
+            int start = doc.FromPosition(line, 0);
+            Assert.Equal((line, 0), doc.ToPosition(start));
+            if (line < lineCount)
+                Assert.Equal($"line-{line} content", doc.GetLineText(line));
+        }
+
+        // A structural edit invalidates the base index and the accumulated Fenwick shifts.
+        doc.SetCaret(doc.FromPosition(100, 2));
+        doc.Insert("\n");
+        Assert.Equal(lineCount + 2, doc.LineCount);
+        Assert.Equal((101, 0), doc.ToPosition(doc.FromPosition(101, 0)));
+    }
+
+    [Fact]
     public void SequentialTypingMergesIntoOneUndoOperation()
     {
         var doc = new TextDocument
