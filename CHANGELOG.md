@@ -11,6 +11,7 @@
 - `RichTextBox` and `DocumentEdit` use per-run font metrics for styled text layout, including wrapping, line heights, pagination, selection, caret and hit testing.
 - `RichTextBox` invalidates measure when text changes; `DocumentEdit` invalidates measure when text or pagination changes. `DocumentEdit` also handles Ctrl+X.
 - Plain `RichTextBox` lines use base-font line metrics directly; measuring and positioning an unformatted document no longer builds temporary `TextRun` lists for every line.
+- Sequential typing history now appends merged text to a `StringBuilder` and materializes the public `InsertedText` snapshot only on demand, avoiding quadratic string-copy allocations across a long typing burst.
 - `DiskCache` serializes file commits, deletes, trimming and byte accounting; cancelled writes remove their temporary files without replacing the previous entry.
 - `CodeEdit` and `RichTextBox` use the existing line index for line counts and lengths instead of repeatedly splitting the whole document. Drawing materializes only requested line text; the public `TextDocument.Lines` API remains unchanged.
 
