@@ -327,8 +327,8 @@ public sealed class TextDocument
         _applyingHistory = true;
         try
         {
-            Splice(edit.Position, edit.InsertedText.Length, edit.RemovedText);
-            EditApplied?.Invoke(edit.Position, edit.InsertedText.Length, edit.RemovedText.Length);
+            Splice(edit.Position, edit.InsertedLength, edit.RemovedText);
+            EditApplied?.Invoke(edit.Position, edit.InsertedLength, edit.RemovedText.Length);
 
             CaretIndex = edit.CaretBefore;
             SelectionAnchor = edit.AnchorBefore;
@@ -355,7 +355,7 @@ public sealed class TextDocument
         try
         {
             Splice(edit.Position, edit.RemovedText.Length, edit.InsertedText);
-            EditApplied?.Invoke(edit.Position, edit.RemovedText.Length, edit.InsertedText.Length);
+            EditApplied?.Invoke(edit.Position, edit.RemovedText.Length, edit.InsertedLength);
 
             CaretIndex = edit.CaretAfter;
             SelectionAnchor = CaretIndex;
