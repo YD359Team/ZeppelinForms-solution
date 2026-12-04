@@ -24,6 +24,7 @@
 - Benchmark plain rich-text line-height measurement against the former per-line `BuildRuns` path: 9 B / 5.710 ms versus 28.42 MB / 117.106 ms per 50k-line iteration.
 - Benchmark 50k-line typing: 8.35 MB per Insert+Backspace iteration, 2.816 ms median / 3.680 ms p95, 115 Gen2 collections over 60 iterations. The full-document splice remains the dominant allocation source.
 - Benchmark a 50k-character undo-history typing burst: 3.54 MB / burst, 1.634 ms median / 3.035 ms p95, 2 Gen0 and no Gen1/Gen2 collections over 10 measured bursts.
+- Memory audit follow-up: text-layout caches are entry-count bounded but not byte-budgeted for very long lines; #58 tracks large-line and multi-thread retention measurements. This is a risk to investigate, not a confirmed leak.
 
 ### Validation
 
