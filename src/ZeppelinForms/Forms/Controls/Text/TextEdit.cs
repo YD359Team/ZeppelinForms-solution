@@ -55,7 +55,7 @@ public sealed class TextEdit
         string nextText = next._mergedInsertedText is null
             ? next._initialInsertedText
             : next.InsertedText;
-        if (nextText is "\\n" or " ") return false;
+        if (nextText is "\n" or " ") return false;
 
         _mergedInsertedText ??= new StringBuilder(_initialInsertedText);
         _mergedInsertedText.Append(nextText);
