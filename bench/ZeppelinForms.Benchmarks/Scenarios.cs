@@ -26,8 +26,16 @@ public static class Scenarios
         ImageRetention(),
         FontFallbackRetention(),
         TextChurn(),
+        LongLineCacheRetention(),
         AnimationFrame(),
         TypingLongDocument(),
+        TypingMediumDocument(),
+        TypingShortDocument(),
+        TextEditHistoryMerge(),
+        TextLineIndexScan(),
+        TextLinesSplit(),
+        RichTextPlainLineHeightFast(),
+        RichTextPlainLineHeightRuns(),
         RenderGradients(),
     ];
 
@@ -319,6 +327,37 @@ public static class Scenarios
     };
 
     /// <summary>
+    /// Populates the per-thread Skia line cache with distinct LOH-sized lines and
+    /// forces the per-character layout arrays to be retained by each CachedLine.
+    /// </summary>
+    private static Benchmark LongLineCacheRetention() => new()
+    {
+        Name = "memory.long-line-layout-retention",
+        Description = "Retain 20 distinct 50k-character lines and their per-character layout arrays",
+        Iterations = 4,
+        WarmupIterations = 1,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            return new LongLineCacheState(new SkiaTextMeasurer());
+        },
+        Body = state =>
+        {
+            var cache = (LongLineCacheState)state;
+            int batch = cache.NextBatch++;
+
+            for (int i = 0; i < 4; i++)
+            {
+                var builder = new System.Text.StringBuilder(50_000);
+                builder.Append("batch-").Append(batch).Append("-line-").Append(i);
+                builder.Append('x', 50_000 - builder.Length);
+                cache.Measurer.LayOutLine(builder.ToString(), Font.Default, FlowDirection.LeftToRight);
+            }
+        },
+        Report = _ => $"cached lines {SkiaDiagnostics.LineEntries}",
+    };
+
+    /// <summary>
     /// One frame of the frame clock with 500 animations running — a list or a grid
     /// whose rows all fade in at once. Guards 0.18.1: the frame used to copy the list
     /// of animations into a new array and look each of them up in the list before
@@ -372,20 +411,39 @@ public static class Scenarios
     /// a piece table that copies nothing is planned for 0.19. The allocations per
     /// iteration are therefore the two texts of the two edits, and nothing else: a
     /// line index made again on a key would show up here.</remarks>
-    private static Benchmark TypingLongDocument() => new()
+    private static Benchmark TypingLongDocument() =>
+        TypingDocument("text.typing-long-document", 5_000, 300, 10);
+
+    /// <summary>
+    /// The same edit at ten times the document size. The allocation cost of an
+    /// immutable-string splice should scale with the full document, not the edit.
+    /// </summary>
+    private static Benchmark TypingMediumDocument() =>
+        TypingDocument("text.typing-document-50k", 50_000, 60, 3);
+
+    /// <summary>A small document control case: ordinary short-field typing.</summary>
+    private static Benchmark TypingShortDocument() =>
+        TypingDocument("text.typing-document-100", 100, 300, 10);
+
+    private static Benchmark TypingDocument(
+        string name,
+        int lineCount,
+        int iterations,
+        int warmupIterations) => new()
     {
-        Name = "text.typing-long-document",
-        Description = "Insert + Backspace in the middle of a 5000-line TextDocument, the caret's line after each",
-        Iterations = 300,
+        Name = name,
+        Description = $"Insert + Backspace in the middle of a {lineCount}-line TextDocument, the caret's line after each",
+        Iterations = iterations,
+        WarmupIterations = warmupIterations,
         Setup = () =>
         {
             var text = new System.Text.StringBuilder();
 
-            for (int i = 0; i < 5000; i++)
+            for (int i = 0; i < lineCount; i++)
                 text.Append("Line ").Append(i).Append(": some text of an ordinary length\n");
 
             var document = new TextDocument { IsMultiline = true, Text = text.ToString() };
-            document.SetCaret(document.FromPosition(2500, 10));
+            document.SetCaret(document.FromPosition(lineCount / 2, 10));
 
             return document;
         },
@@ -403,6 +461,159 @@ public static class Scenarios
             document.ClearHistory();
         },
     };
+
+    /// <summary>
+    /// Isolates undo-history merging from document-string edits: one 50k-character
+    /// typing burst should append to the history buffer rather than repeatedly
+    /// copy the already accumulated insertion.
+    /// </summary>
+    private static Benchmark TextEditHistoryMerge() => new()
+    {
+        Name = "text.undo-history-merge-50k",
+        Description = "Merge 50,000 sequential typed characters into one undo operation",
+        Iterations = 10,
+        WarmupIterations = 2,
+        Setup = () => new TextEditMergeState(),
+        Body = state =>
+        {
+            var measure = (TextEditMergeState)state;
+            var edit = new TextEdit(0, string.Empty, "x", 0, 0, 1);
+            for (int i = 1; i < 50_000; i++)
+            {
+                var next = new TextEdit(i, string.Empty, "x", i, i, i + 1);
+                edit.TryMerge(next, TimeSpan.FromDays(1));
+            }
+            measure.LastEdit = edit;
+        },
+        Report = state => $"merged characters: {((TextEditMergeState)state).LastEdit?.InsertedLength ?? 0:N0}",
+    };
+
+    /// <summary>
+    /// Walk the line index without materializing the document's Lines array.
+    /// This is the shape used by editor hit-testing and measure paths.
+    /// </summary>
+    private static Benchmark TextLineIndexScan() => new()
+    {
+        Name = "text.line-index-scan-50k",
+        Description = "Read line count and lengths for a 50,000-line document without splitting it",
+        Iterations = 100,
+        WarmupIterations = 5,
+        Setup = () =>
+        {
+            var builder = new System.Text.StringBuilder();
+            for (int i = 0; i < 50_000; i++)
+                builder.Append("Line ").Append(i).Append(": some text of an ordinary length\n");
+
+            return new LineIndexState(new TextDocument { IsMultiline = true, Text = builder.ToString() });
+        },
+        Body = state =>
+        {
+            var scan = (LineIndexState)state;
+            int checksum = 0;
+            int count = scan.Document.LineCount;
+            for (int i = 0; i < count; i++)
+                checksum += scan.Document.GetLineLength(i);
+            scan.Checksum = checksum;
+        },
+        Report = state =>
+        {
+            var scan = (LineIndexState)state;
+            return $"lines {scan.Document.LineCount}, checksum {scan.Checksum}";
+        },
+    };
+
+    /// <summary>The compatibility API still splits the entire document.</summary>
+    private static Benchmark TextLinesSplit() => new()
+    {
+        Name = "text.lines-split-50k",
+        Description = "Materialize TextDocument.Lines for a 50,000-line document (compatibility API)",
+        Iterations = 20,
+        WarmupIterations = 2,
+        Setup = () =>
+        {
+            var builder = new System.Text.StringBuilder();
+            for (int i = 0; i < 50_000; i++)
+                builder.Append("Line ").Append(i).Append(": some text of an ordinary length\n");
+
+            return new LineIndexState(new TextDocument { IsMultiline = true, Text = builder.ToString() });
+        },
+        Body = state =>
+        {
+            var scan = (LineIndexState)state;
+            string[] lines = scan.Document.Lines;
+            int checksum = 0;
+            for (int i = 0; i < lines.Length; i++)
+                checksum += lines[i].Length;
+            scan.Checksum = checksum;
+        },
+        Report = state =>
+        {
+            var scan = (LineIndexState)state;
+            return $"lines {scan.Document.LineCount}, checksum {scan.Checksum}";
+        },
+    };
+
+    /// <summary>Plain rich-text line heights without building TextRuns.</summary>
+    private static Benchmark RichTextPlainLineHeightFast() => new()
+    {
+        Name = "rich-text.measure-plain-fast-50k",
+        Description = "Measure 50,000 plain rich-text line heights through the no-span fast path",
+        Iterations = 20,
+        WarmupIterations = 2,
+        Setup = () => CreateRichTextMeasureState(50_000),
+        Body = state =>
+        {
+            var measure = (RichTextMeasureState)state;
+            float total = 0;
+            int count = measure.Document.Text.LineCount;
+            for (int line = 0; line < count; line++)
+            {
+                int start = measure.Document.Text.FromPosition(line, 0);
+                int length = measure.Document.Text.GetLineLength(line);
+                total += measure.Document.MeasureLineHeight(start, length, measure.Font);
+            }
+            measure.TotalHeight = total;
+        },
+        Report = state => $"height {((RichTextMeasureState)state).TotalHeight:F1}",
+    };
+
+    /// <summary>
+    /// The previous plain-text path: BuildRuns allocates a List<TextRun> and a
+    /// substring for each line before MeasureRuns can return its height.
+    /// </summary>
+    private static Benchmark RichTextPlainLineHeightRuns() => new()
+    {
+        Name = "rich-text.measure-plain-runs-50k",
+        Description = "Measure 50,000 plain rich-text line heights through BuildRuns/MeasureRuns",
+        Iterations = 5,
+        WarmupIterations = 1,
+        Setup = () => CreateRichTextMeasureState(50_000),
+        Body = state =>
+        {
+            var measure = (RichTextMeasureState)state;
+            float total = 0;
+            int count = measure.Document.Text.LineCount;
+            for (int line = 0; line < count; line++)
+            {
+                int start = measure.Document.Text.FromPosition(line, 0);
+                int length = measure.Document.Text.GetLineLength(line);
+                total += measure.Document.MeasureLine(start, length, measure.Font).Height;
+            }
+            measure.TotalHeight = total;
+        },
+        Report = state => $"height {((RichTextMeasureState)state).TotalHeight:F1}",
+    };
+
+    private static RichTextMeasureState CreateRichTextMeasureState(int lineCount)
+    {
+        var builder = new System.Text.StringBuilder();
+        for (int i = 0; i < lineCount; i++)
+            builder.Append("Line ").Append(i).Append(": some text of an ordinary length\n");
+
+        return new RichTextMeasureState(
+            new RichTextDocument { Content = builder.ToString() },
+            Font.Default);
+    }
 
     /// <summary>
     /// A frame of panels with gradient backgrounds, gradient borders and a page
@@ -454,6 +665,30 @@ public static class Scenarios
     };
 
     private sealed record GradientState(Form Form, HeadlessGraphics Graphics);
+
+    private sealed class LongLineCacheState(SkiaTextMeasurer measurer)
+    {
+        public SkiaTextMeasurer Measurer { get; } = measurer;
+        public int NextBatch { get; set; }
+    }
+
+    private sealed class TextEditMergeState
+    {
+        public TextEdit? LastEdit { get; set; }
+    }
+
+    private sealed class RichTextMeasureState(RichTextDocument document, Font font)
+    {
+        public RichTextDocument Document { get; } = document;
+        public Font Font { get; } = font;
+        public float TotalHeight { get; set; }
+    }
+
+    private sealed class LineIndexState(TextDocument document)
+    {
+        public TextDocument Document { get; } = document;
+        public int Checksum { get; set; }
+    }
 
     private sealed class ChurnState(SkiaTextMeasurer measurer, int next)
     {
