@@ -26,6 +26,7 @@ public static class Scenarios
         ImageRetention(),
         FontFallbackRetention(),
         TextChurn(),
+        LongLineCacheRetention(),
         AnimationFrame(),
         TypingLongDocument(),
         TypingMediumDocument(),
@@ -323,6 +324,37 @@ public static class Scenarios
             $"lines {SkiaDiagnostics.LineEntries}, " +
             $"fonts {SkiaDiagnostics.FontEntries}, " +
             $"sized {SkiaDiagnostics.SizedFontEntries}",
+    };
+
+    /// <summary>
+    /// Populates the per-thread Skia line cache with distinct LOH-sized lines and
+    /// forces the per-character layout arrays to be retained by each CachedLine.
+    /// </summary>
+    private static Benchmark LongLineCacheRetention() => new()
+    {
+        Name = "memory.long-line-layout-retention",
+        Description = "Retain 20 distinct 50k-character lines and their per-character layout arrays",
+        Iterations = 4,
+        WarmupIterations = 1,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            return new LongLineCacheState(new SkiaTextMeasurer());
+        },
+        Body = state =>
+        {
+            var cache = (LongLineCacheState)state;
+            int batch = cache.NextBatch++;
+
+            for (int i = 0; i < 4; i++)
+            {
+                var builder = new System.Text.StringBuilder(50_000);
+                builder.Append("batch-").Append(batch).Append("-line-").Append(i);
+                builder.Append('x', 50_000 - builder.Length);
+                cache.Measurer.LayOutLine(builder.ToString(), Font.Default, FlowDirection.LeftToRight);
+            }
+        },
+        Report = _ => $"cached lines {SkiaDiagnostics.LineEntries}",
     };
 
     /// <summary>
@@ -633,6 +665,12 @@ public static class Scenarios
     };
 
     private sealed record GradientState(Form Form, HeadlessGraphics Graphics);
+
+    private sealed class LongLineCacheState(SkiaTextMeasurer measurer)
+    {
+        public SkiaTextMeasurer Measurer { get; } = measurer;
+        public int NextBatch { get; set; }
+    }
 
     private sealed class TextEditMergeState
     {
