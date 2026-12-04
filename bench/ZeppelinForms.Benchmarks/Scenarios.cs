@@ -441,17 +441,19 @@ public static class Scenarios
         Description = "Merge 50,000 sequential typed characters into one undo operation",
         Iterations = 10,
         WarmupIterations = 2,
-        Setup = () => new TextEdit(0, string.Empty, "x", 0, 0, 1),
+        Setup = () => new TextEditMergeState(),
         Body = state =>
         {
-            var edit = (TextEdit)state;
+            var measure = (TextEditMergeState)state;
+            var edit = new TextEdit(0, string.Empty, "x", 0, 0, 1);
             for (int i = 1; i < 50_000; i++)
             {
                 var next = new TextEdit(i, string.Empty, "x", i, i, i + 1);
                 edit.TryMerge(next, TimeSpan.FromDays(1));
             }
+            measure.LastEdit = edit;
         },
-        Report = state => $"merged characters: {((TextEdit)state).InsertedLength:N0}",
+        Report = state => $"merged characters: {((TextEditMergeState)state).LastEdit?.InsertedLength ?? 0:N0}",
     };
 
     /// <summary>
@@ -631,6 +633,11 @@ public static class Scenarios
     };
 
     private sealed record GradientState(Form Form, HeadlessGraphics Graphics);
+
+    private sealed class TextEditMergeState
+    {
+        public TextEdit? LastEdit { get; set; }
+    }
 
     private sealed class RichTextMeasureState(RichTextDocument document, Font font)
     {
