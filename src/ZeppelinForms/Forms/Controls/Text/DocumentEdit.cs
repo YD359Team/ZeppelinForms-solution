@@ -467,19 +467,13 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
             case Key.A when ctrl:
                 _document.Text.SelectAll(); e.Handled = true; break;
             case Key.C when ctrl:
-                if (SelectionLength > 0) Clipboard.Current.SetText(_document.Text.SelectedText);
+                CopySelection();
                 e.Handled = true; break;
             case Key.X when ctrl && !IsReadOnly:
                 CutSelection();
                 e.Handled = true; break;
             case Key.V when ctrl && !IsReadOnly:
-                if (Clipboard.Current.GetText() is { Length: > 0 } paste)
-                {
-                    int pos = SelectionStart;
-                    int removed = SelectionLength;
-                    _document.Text.Insert(paste);
-                    _layoutDirty = true;
-                }
+                PasteText();
                 e.Handled = true; break;
             case Key.B when ctrl && !IsReadOnly:
                 ApplyStyle(_document.GetStyleAt(SelectionStart).WithBold());
@@ -888,8 +882,8 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
     private void CutSelection()
     {
         if (IsReadOnly || SelectionLength == 0) return;
-        Clipboard.Current.SetText(_document.Text.SelectedText);
-        _document.Text.DeleteSelection();
+        if (Clipboard.TrySetText(_document.Text.SelectedText))
+            _document.Text.DeleteSelection();
     }
 
     private void PasteText()

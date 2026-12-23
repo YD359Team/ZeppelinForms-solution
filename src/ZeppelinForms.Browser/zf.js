@@ -939,10 +939,14 @@ export function setTitleBarAppearance(dark, background) {
     }
 }
 
-export function writeClipboard(text) {
+export async function writeClipboard(text) {
     // a failure is ignored: writing without a user gesture is forbidden,
     // and crashing because permission was denied is wrong
-    navigator.clipboard.writeText(text).catch(() => { });
+    try {
+        await navigator.clipboard?.writeText?.(text);
+    } catch {
+        // The in-app clipboard still works when the system clipboard is unavailable.
+    }
 }
 
 export function pickFiles(accept, multiple) {

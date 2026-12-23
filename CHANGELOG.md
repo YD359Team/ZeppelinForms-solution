@@ -1,5 +1,19 @@
 # Changes
 
+## [0.22.0] Unreleased
+
+### Text editing
+
+- If the clipboard reports that it could not take the text, Cut leaves the
+  selection in place in `TextBox`, `RichTextBox`, `CodeEdit` and `DocumentEdit`
+- In the browser, copying still works inside the application when the page
+  has no access to the system clipboard
+
+### Editor extensions
+
+- Closing a markup or style sheet file clears its diagnostics. A background
+  check that finishes later can no longer put old errors back in the list
+
 ## [0.21.1] Quality and regression fixes
 
 ### CodeEdit

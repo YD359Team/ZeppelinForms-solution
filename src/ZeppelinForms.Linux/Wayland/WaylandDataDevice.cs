@@ -25,7 +25,7 @@ namespace ZeppelinForms.Linux.Wayland;
 /// by what is offered.
 /// </para>
 /// </remarks>
-internal sealed class WaylandDataDevice : IClipboard, IDisposable
+internal sealed class WaylandDataDevice : IClipboard, IClipboardWriter, IDisposable
 {
     private const string UriList = "text/uri-list";
 
@@ -148,14 +148,17 @@ internal sealed class WaylandDataDevice : IClipboard, IDisposable
         return Receive(offer, type, ReadTimeoutMs) is { } bytes ? Decode(bytes, type) : null;
     }
 
-    public void SetText(string text)
+    public void SetText(string text) => TrySetText(text);
+
+    public bool TrySetText(string text)
     {
+        if (_seat.LastInputSerial == 0) return false;
         WlDataSource source = _manager.CreateDataSource();
 
         foreach (string type in TextTypes)
             source.Offer(type);
 
-        source.Send += (_, fd) => UnixPipe.WriteAll(fd, Encoding.UTF8.GetBytes(_ownedText ?? string.Empty), 1000);
+        source.Send += (_, fd) => UnixPipe.WriteAll(fd, Encoding.UTF8.GetBytes(text), 1000);
 
         // another client took the clipboard: this source is done
         source.Cancelled += () =>
@@ -179,6 +182,7 @@ internal sealed class WaylandDataDevice : IClipboard, IDisposable
         _device.SetSelection(source, _seat.LastInputSerial);
 
         previous?.Destroy();
+        return true;
     }
 
     /// <summary>UTF-8 for the types that name it, and for the old ones whose bytes every

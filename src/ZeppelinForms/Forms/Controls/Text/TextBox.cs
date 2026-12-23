@@ -402,8 +402,8 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
     {
         if (IsReadOnly || _document.SelectionLength == 0 || PasswordChar is not null) return;
 
-        Clipboard.Current.SetText(_document.SelectedText);
-        _document.DeleteSelection();
+        if (Clipboard.TrySetText(_document.SelectedText))
+            _document.DeleteSelection();
     }
 
     public void Undo()

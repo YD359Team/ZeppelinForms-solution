@@ -1343,18 +1343,13 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             case Key.A when ctrl:
                 _document.SelectAll(); e.Handled = true; break;
             case Key.C when ctrl:
-                if (SelectionLength > 0) Clipboard.Current.SetText(SelectedText);
+                CopySelection();
                 e.Handled = true; break;
             case Key.X when ctrl && !IsReadOnly:
-                if (SelectionLength > 0)
-                {
-                    Clipboard.Current.SetText(SelectedText);
-                    _document.DeleteSelection();
-                }
+                CutSelection();
                 e.Handled = true; break;
             case Key.V when ctrl && !IsReadOnly:
-                if (Clipboard.Current.GetText() is { Length: > 0 } paste)
-                    _document.Insert(paste);
+                Paste();
                 e.Handled = true; break;
             case Key.Z when ctrl && shift && !IsReadOnly:
                 Redo(); e.Handled = true; break;
@@ -1884,8 +1879,8 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     private void CutSelection()
     {
         if (IsReadOnly || SelectionLength == 0) return;
-        Clipboard.Current.SetText(SelectedText);
-        _document.DeleteSelection();
+        if (Clipboard.TrySetText(SelectedText))
+            _document.DeleteSelection();
     }
 
     private void Paste()

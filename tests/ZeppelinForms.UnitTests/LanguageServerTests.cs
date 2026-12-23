@@ -14,6 +14,30 @@ public sealed class LanguageServerTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "zf-ls-" + Guid.NewGuid().ToString("N"));
 
+    [Fact]
+    public void AClosedOrReplacedDocumentCannotPublishOldProblems()
+    {
+        var pending = new PendingDiagnostics();
+        const string path = "View.zfml";
+        var first = pending.Begin(path);
+        var second = pending.Begin(path);
+        Assert.True(first.IsCancellationRequested);
+        var results = new List<int>();
+        pending.Publish(path, first, () => results.Add(1));
+        pending.Finish(path, first);
+        pending.Publish(path, second, () => results.Add(2));
+        pending.Cancel(path);
+        var reopened = pending.Begin(path);
+        pending.Publish(path, second, () => results.Add(3));
+        pending.Finish(path, second);
+        pending.Publish(path, reopened, () => results.Add(4));
+        pending.CancelAll();
+        Assert.True(reopened.IsCancellationRequested);
+        pending.Publish(path, reopened, () => results.Add(5));
+        pending.Finish(path, reopened);
+        Assert.Equal(new[] { 2, 4 }, results);
+    }
+
     private const string ViewModel = """
         using System.ComponentModel;
 

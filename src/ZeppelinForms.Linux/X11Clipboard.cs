@@ -13,7 +13,7 @@ namespace ZeppelinForms.Linux;
 /// properties: a large text comes in parts (INCR), each announced by a PropertyNotify,
 /// and a form's window doesn't listen to those. The window is made on the first paste.
 /// </remarks>
-internal sealed class X11Clipboard : IClipboard, IDisposable
+internal sealed class X11Clipboard : IClipboard, IClipboardWriter, IDisposable
 {
     /// <summary>How long the owner may take to answer, and between two parts of a large
     /// text. An owner that doesn't answer must not hang the paste.</summary>
@@ -52,11 +52,15 @@ internal sealed class X11Clipboard : IClipboard, IDisposable
         _incrAtom = X11.XInternAtom(display, "INCR", false);
     }
 
-    public void SetText(string text)
+    public void SetText(string text) => TrySetText(text);
+
+    public bool TrySetText(string text)
     {
-        _ownedText = text;
+        if (_window == 0) return false;
         X11.XSetSelectionOwner(_display, _clipboardAtom, _window, 0);
-        X11.XFlush(_display);
+        if (X11.XGetSelectionOwner(_display, _clipboardAtom) != _window) return false;
+        _ownedText = text;
+        return true;
     }
 
     public string? GetText()

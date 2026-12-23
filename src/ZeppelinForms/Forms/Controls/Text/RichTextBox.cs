@@ -319,22 +319,10 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
 
     private void TrackDelete(Action edit)
     {
-        int pos = _document.Text.SelectionStart;
-        int removed = Math.Max(1, _document.Text.SelectionLength);
-        if (_document.Text.SelectionLength == 0 && _document.Text.CaretIndex == 0 &&
-            // backspace at 0
-            false)
-        {
-            return;
-        }
-
-        int before = _document.Text.Buffer.Length;
-        int caretBefore = _document.Text.CaretIndex;
+        int revision = _document.Text.Revision;
         edit();
-        int after = _document.Text.Buffer.Length;
-        int delta = before - after;
-        if (delta > 0)
-        ResetCaretBlink();
+        if (revision != _document.Text.Revision)
+            ResetCaretBlink();
         InvalidateVisual();
     }
 
@@ -347,9 +335,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
     public void Cut()
     {
         if (IsReadOnly || SelectionLength == 0) return;
-        Copy();
-        int pos = SelectionStart;
-        int len = SelectionLength;
+        if (!Clipboard.TrySetText(SelectedText)) return;
         _document.Text.DeleteSelection();
         InvalidateVisual();
     }
@@ -359,8 +345,6 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
         if (IsReadOnly) return;
         if (Clipboard.Current.GetText() is not { Length: > 0 } text) return;
 
-        int pos = SelectionStart;
-        int removed = SelectionLength;
         _document.Text.Insert(text);
         InvalidateVisual();
     }
