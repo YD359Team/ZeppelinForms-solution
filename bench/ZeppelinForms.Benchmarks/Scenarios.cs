@@ -10,6 +10,7 @@ using ZeppelinForms.Forms.Controls.Base;
 using ZeppelinForms.Forms.Controls.Navigation;
 using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Headless;
+using ZeppelinForms.Input.Keyboard;
 using ZeppelinForms.Skia;
 
 namespace ZeppelinForms.Benchmarks;
@@ -414,16 +415,13 @@ public static class Scenarios
     /// it; now it is a binary search in the line index, which a key without a line
     /// break shifts instead of making again.
     /// </summary>
-    /// <remarks>The text is still copied once per edit — the string is immutable;
-    /// a piece table that copies nothing is planned for 0.19. The allocations per
-    /// iteration are therefore the two texts of the two edits, and nothing else: a
-    /// line index made again on a key would show up here.</remarks>
+    /// <remarks>Warm-up includes the first edit, which opens the gap.
+    /// The measured keys should reuse that space regardless of document size.</remarks>
     private static Benchmark TypingLongDocument() =>
         TypingDocument("text.typing-long-document", 5_000, 300, 10);
 
     /// <summary>
-    /// The same edit at ten times the document size. The allocation cost of an
-    /// immutable-string splice should scale with the full document, not the edit.
+    /// The same edit at ten times the document size catches accidental snapshots.
     /// </summary>
     private static Benchmark TypingMediumDocument() =>
         TypingDocument("text.typing-document-50k", 50_000, 60, 3);
@@ -432,27 +430,32 @@ public static class Scenarios
     private static Benchmark TypingShortDocument() =>
         TypingDocument("text.typing-document-100", 100, 300, 10);
 
+    // Exercise completion and key handling as well as the document subscribers.
+    private sealed class TypingEditor : CodeEdit
+    {
+        public void TypeAndErase()
+        {
+            OnTextInput('x');
+            OnKeyDown(new KeyEventArgs(Key.Backspace));
+            Document.ClearHistory();
+        }
+    }
+
     private static Benchmark TypingCodeEdit(int lines, bool highlight) => new()
     {
         Name = $"text.typing-codeedit-{lines}-{(highlight ? "syntax" : "plain")}",
-        Description = $"Insert + Backspace through CodeEdit.Document on {lines} lines, syntax highlighting {highlight}",
+        Description = $"Insert + Backspace through CodeEdit input handlers on {lines} lines, syntax highlighting {highlight}",
         Iterations = lines >= 50_000 ? 60 : 300,
         WarmupIterations = 5,
         Setup = () =>
         {
-            var editor = new CodeEdit();
+            var editor = new TypingEditor();
             if (!highlight) editor.SyntaxRules = null;
             editor.Text = string.Concat(Enumerable.Repeat("int value = 42; // an ordinary source line\n", lines));
             editor.Document.SetCaret(editor.Document.FromPosition(lines / 2, 6));
             return editor;
         },
-        Body = state =>
-        {
-            var document = ((CodeEdit)state).Document;
-            document.Insert("x");
-            document.Backspace();
-            document.ClearHistory();
-        },
+        Body = state => ((TypingEditor)state).TypeAndErase(),
     };
 
     private static Benchmark TypingDocument(

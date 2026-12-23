@@ -37,7 +37,6 @@ public sealed class SyntaxTokenizer
 
     internal void RetokenizeBuffer(GapTextBuffer text)
     {
-        _tokens = [];
         ApplyBufferEdit(text, 0, 0, text.Length);
     }
 
@@ -56,7 +55,11 @@ public sealed class SyntaxTokenizer
         int offsetDelta = insertedLength - removedLength;
         int newEditEnd = position + insertedLength;
         int suffix = _tokens.Count;
-        _changed.Clear();
+        // A full scan can write straight to its result. Keeping a second list
+        // sized for the entire file would double the steady-state token storage.
+        bool fullScan = position == 0 && insertedLength == text.Length;
+        List<SyntaxToken> changed = fullScan ? [] : _changed;
+        changed.Clear();
         int cursor = restart;
         while (cursor < text.Length)
         {
@@ -72,7 +75,7 @@ public sealed class SyntaxTokenizer
             if (TryReadBlock(text, cursor, out int blockEnd, out SyntaxStyle? blockStyle) &&
                 blockStyle is not null)
             {
-                _changed.Add(new SyntaxToken(cursor, blockEnd - cursor, blockStyle));
+                changed.Add(new SyntaxToken(cursor, blockEnd - cursor, blockStyle));
                 cursor = blockEnd;
                 continue;
             }
@@ -86,7 +89,7 @@ public sealed class SyntaxTokenizer
 
                 ReadOnlySpan<char> word = text.Slice(start, cursor - start);
                 if (_trie.TryMatch(word, out SyntaxStyle? keywordStyle) && keywordStyle is not null)
-                    _changed.Add(new SyntaxToken(start, cursor - start, keywordStyle));
+                    changed.Add(new SyntaxToken(start, cursor - start, keywordStyle));
                 continue;
             }
 
@@ -96,11 +99,17 @@ public sealed class SyntaxTokenizer
                 while (cursor < text.Length &&
                        (char.IsDigit(text[cursor]) || text[cursor] is '.' or 'x' or 'X' or 'b' or 'B' or '_'))
                     cursor++;
-                _changed.Add(new SyntaxToken(start, cursor - start, numberStyle));
+                changed.Add(new SyntaxToken(start, cursor - start, numberStyle));
                 continue;
             }
 
             cursor++;
+        }
+
+        if (fullScan)
+        {
+            _tokens = changed;
+            return;
         }
 
         _tokens.RemoveRange(first, suffix - first);

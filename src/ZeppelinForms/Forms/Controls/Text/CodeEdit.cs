@@ -1398,10 +1398,22 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         return VisualToDocumentLine(visual);
     }
 
+    private int VisibleLinesBefore(int line)
+    {
+        if (_foldedLines.Count == 0 || !IsFoldingEnabled) return line;
+
+        int visible = 0;
+        for (int i = 0; i < line; i++)
+            if (!IsLineHidden(i)) visible++;
+        return visible;
+    }
+
     private int VisualToDocumentLine(int visualIndex)
     {
         int visual = 0;
         int lineCount = _document.LineCount;
+        if (_foldedLines.Count == 0 || !IsFoldingEnabled)
+            return Math.Min(visualIndex, lineCount - 1);
 
         for (int line = 0; line < lineCount; line++)
         {
@@ -1436,10 +1448,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     private float MaxScrollY()
     {
         float lineHeight = TextMeasurer.LineHeight(EffectiveFont);
-        int visible = 0;
-        int lineCount = _document.LineCount;
-        for (int i = 0; i < lineCount; i++)
-            if (!IsLineHidden(i)) visible++;
+        int visible = VisibleLinesBefore(_document.LineCount);
         float content = visible * lineHeight + Padding.Vertical;
         return Math.Max(0, content - LocalBounds.Height);
     }
@@ -1670,9 +1679,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         var (line, col) = _document.ToPosition(CaretIndex);
         if (IsLineHidden(line)) return;
 
-        int visualLine = 0;
-        for (int i = 0; i < line; i++)
-            if (!IsLineHidden(i)) visualLine++;
+        int visualLine = VisibleLinesBefore(line);
 
         float y = Padding.Top - _scrollY + visualLine * lineHeight;
         string lineText = line < _document.LineCount ? _document.GetLineText(line) : string.Empty;
@@ -1698,9 +1705,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     private void DrawCompletion(Graphics g, float gutter, Font font, float lineHeight)
     {
         var (line, col) = _document.ToPosition(CaretIndex);
-        int visualLine = 0;
-        for (int i = 0; i < line; i++)
-            if (!IsLineHidden(i)) visualLine++;
+        int visualLine = VisibleLinesBefore(line);
 
         float y = Padding.Top - _scrollY + (visualLine + 1) * lineHeight;
         int lineStart = _document.FromPosition(line, 0);
@@ -1734,9 +1739,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     {
         float lineHeight = TextMeasurer.LineHeight(EffectiveFont);
         var (line, _) = _document.ToPosition(CaretIndex);
-        int visual = 0;
-        for (int i = 0; i < line; i++)
-            if (!IsLineHidden(i)) visual++;
+        int visual = VisibleLinesBefore(line);
 
         float caretY = visual * lineHeight;
         float view = Math.Max(0, LocalBounds.Height);
