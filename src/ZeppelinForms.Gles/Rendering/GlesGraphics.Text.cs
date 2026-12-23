@@ -109,7 +109,7 @@ internal sealed partial class GlesGraphics
         {
             Font font = run.Font ?? baseFont;
 
-            totalWidth += LineBuilder.Get(run.Text, font, IsRightToLeft).Width;
+            totalWidth += LineBuilder.Get(run.Text, font, run.ResolvedRtl ?? IsRightToLeft).Width;
 
             FontMetrics metrics = TextMeasurer.Current.MeasureFont(font);
             maxAscent = MathF.Max(maxAscent, metrics.Ascent);
@@ -140,7 +140,7 @@ internal sealed partial class GlesGraphics
             Font font = run.Font ?? baseFont;
             Color color = run.Color ?? baseColor;
 
-            TextLine line = LineBuilder.Get(run.Text, font, IsRightToLeft);
+            TextLine line = LineBuilder.Get(run.Text, font, run.ResolvedRtl ?? IsRightToLeft);
 
             if (run.Background is Color background)
                 FillRectangle(new Rectangle(x, top, line.Width, lineHeight), background);

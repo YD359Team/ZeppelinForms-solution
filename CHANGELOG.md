@@ -18,6 +18,9 @@
 
 ### RichTextBox and DocumentEdit
 
+- Changing the style of part of a word keeps mixed Hebrew, Arabic and Latin
+  text in visual order. Drawing, selection and hit testing follow the same line layout
+
 - A larger font in part of a line now counts towards its height and where it wraps.
   The caret, selection and a click in the line follow the same measurements
 - Both controls ask for layout again when the text changes, and `DocumentEdit` when

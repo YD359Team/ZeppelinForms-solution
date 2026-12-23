@@ -332,7 +332,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
                 string hard = text.Substring(i, hardLen);
                 foreach ((int start, int length) in TextWrapper.Wrap(
                     hard, contentWidth,
-                    (offset, count) => _document.MeasureRangeWidth(i + offset, count, font)))
+                    (offset, count) => _document.MeasureRangeWidth(i + offset, count, font, EffectiveFlowDirection)))
                     AddVisualLine(i + start, length, font);
             }
 
@@ -390,7 +390,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
     private void AddVisualLine(int start, int length, Font baseFont)
     {
         _visualLines.Add((start, length));
-        _visualLineHeights.Add(_document.MeasureLine(start, length, baseFont).Height);
+        _visualLineHeights.Add(_document.MeasureLine(start, length, baseFont, EffectiveFlowDirection).Height);
     }
 
     // ===== input =====
@@ -701,7 +701,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
                 DrawSelectionOnLine(g, lineStart, lineLen, contentX, y, styledLineHeight, font);
                 if (lineLen > 0)
                 {
-                    List<TextRun> runs = _document.BuildRuns(lineStart, lineLen, font, TextColor);
+                    List<TextRun> runs = _document.VisualRuns(lineStart, lineLen, font, TextColor, EffectiveFlowDirection);
                     if (runs.Count > 0)
                         g.DrawRuns(runs, new Rectangle(contentX, y, PageSettings.ContentWidth, styledLineHeight),
                             font, TextColor, HorizontalContentAlignment.Left, VerticalContentAlignment.Top);

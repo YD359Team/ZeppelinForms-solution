@@ -692,7 +692,7 @@ public sealed class SkiaGraphics : Graphics
         {
             Font font = run.Font ?? baseFont;
 
-            totalWidth += SkiaFontCache.GetLine(run.Text, font, IsRightToLeft).Width;
+            totalWidth += SkiaFontCache.GetLine(run.Text, font, run.ResolvedRtl ?? IsRightToLeft).Width;
 
             SKFontMetrics metrics = SkiaFontCache.Get(font).Metrics;
             maxAscent = Math.Max(maxAscent, -metrics.Ascent);
@@ -724,7 +724,7 @@ public sealed class SkiaGraphics : Graphics
             Font font = run.Font ?? baseFont;
             Color color = run.Color ?? baseColor;
 
-            CachedLine line = SkiaFontCache.GetLine(run.Text, font, IsRightToLeft);
+            CachedLine line = SkiaFontCache.GetLine(run.Text, font, run.ResolvedRtl ?? IsRightToLeft);
 
             float runStart = x;
             float runWidth = line.Width;
