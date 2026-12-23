@@ -1123,7 +1123,9 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     }
 
     private IEnumerable<string> DefaultKeywordCompletions(string prefix) =>
-        _syntaxRules?.KeywordLexemes
+        // TryOpenCompletion already removes duplicates after filtering. Doing
+        // so before matching builds a set of every keyword on each keystroke.
+        _syntaxRules?.Keywords.Select(rule => rule.Lexeme)
             .Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
         ?? [];
 

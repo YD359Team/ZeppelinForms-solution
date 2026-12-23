@@ -80,6 +80,11 @@ public sealed class TextBufferTests
         document.Insert("*");
         document.SetCaret(0);
         document.Insert("//\n");
+        document.Text = "/* open\n";
+        document.SetCaret(document.Text.Length);
+        document.Insert("return 42;");
+        document.Insert(" */ int value;");
+        document.Undo();
     }
 
     [Fact]

@@ -49,7 +49,9 @@ public sealed class SyntaxTokenizer
         // Everything preceding the edit is unchanged, including the previous LF.
         int restart = text.LastBreakBefore(position) + 1;
         int first = FindTokenAtOrAfter(restart);
-        if (first > 0 && _tokens[first - 1].End > restart)
+        // A token ending exactly at the line start can be an unfinished block
+        // that used to reach EOF. Appending text must resume inside that block.
+        if (first > 0 && _tokens[first - 1].End >= restart)
             restart = _tokens[--first].Start;
 
         int offsetDelta = insertedLength - removedLength;
