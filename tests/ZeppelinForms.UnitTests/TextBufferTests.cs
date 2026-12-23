@@ -165,6 +165,31 @@ public sealed class TextBufferTests
     }
 
     [Fact]
+    public void ReusedNestedBraceStacksMatchFullParsingAfterOffsetChanges()
+    {
+        var editor = new CodeEdit
+        {
+            Text = "class C {\n" + string.Concat(Enumerable.Repeat(
+                "void M() {\nif (true) {\nint value;\n}\n}\n", 100)) + "}",
+        };
+        var document = editor.Document;
+        var fresh = new CodeEdit();
+        for (int i = 0; i < 12; i++)
+        {
+            document.SetCaret(document.FromPosition(i % 2 == 0 ? 8 : 403, 6));
+            document.Insert(i % 3 == 0 ? "x\n" : "x");
+            fresh.Text = document.Text;
+            Assert.Equal(fresh.FoldRegions.ToArray(), editor.FoldRegions.ToArray());
+            document.Undo();
+            fresh.Text = document.Text;
+            Assert.Equal(fresh.FoldRegions.ToArray(), editor.FoldRegions.ToArray());
+            document.Redo();
+            fresh.Text = document.Text;
+            Assert.Equal(fresh.FoldRegions.ToArray(), editor.FoldRegions.ToArray());
+        }
+    }
+
+    [Fact]
     public void DrawingNearEndOfLargeFoldedDocumentVisitsOnlyViewportRows()
     {
         var editor = new DrawingEditor

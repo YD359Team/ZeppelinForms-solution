@@ -37,6 +37,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     private readonly FoldVisibilityIndex _foldVisibility = new();
     private bool _foldIndexDirty = true;
     private readonly List<FoldCheckpoint> _foldCheckpoints = [];
+    private long _foldShiftStamp;
     private HashSet<int>? _pendingFoldAnchors;
     private readonly List<string> _completionItems = [];
     private int _completionIndex = -1;
@@ -684,7 +685,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 fold.EndIndex + offsetDelta));
         }
 
-        var shiftedBraceNodes = new Dictionary<OpenBraceNode, OpenBraceNode>(ReferenceEqualityComparer.Instance);
+        long shiftStamp = ++_foldShiftStamp;
         for (int i = checkpointIndex + 1; i < oldSuffixCheckpoints.Count; i++)
         {
             FoldCheckpoint oldCheckpointAfter = oldSuffixCheckpoints[i];
@@ -697,7 +698,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                     oldSuffixStart,
                     offsetDelta,
                     lineDelta,
-                    shiftedBraceNodes)));
+                    shiftStamp)));
         }
 
         return true;
@@ -732,35 +733,25 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         int oldSuffixStart,
         int offsetDelta,
         int lineDelta,
-        Dictionary<OpenBraceNode, OpenBraceNode> shiftedNodes)
+        long shiftStamp)
     {
-        if (node is null || node.Index < oldSuffixStart || (offsetDelta == 0 && lineDelta == 0))
-            return node;
+        if (offsetDelta == 0 && lineDelta == 0) return node;
 
-        if (shiftedNodes.TryGetValue(node, out OpenBraceNode? cached))
-            return cached;
-
-        var path = new List<OpenBraceNode>();
-        OpenBraceNode? current = node;
-        while (current is not null && current.Index >= oldSuffixStart && !shiftedNodes.ContainsKey(current))
+        // Reuse the old suffix only after the parser state and brace stack have
+        // converged. Nodes created after the splice cannot occur in the retained
+        // prefix. Shift each reused node once, even when thousands of checkpoints
+        // share it. Earlier ancestors keep their original coordinates.
+        for (OpenBraceNode? current = node; current is not null; current = current.Parent)
         {
-            path.Add(current);
-            current = current.Parent;
+            if (current.ShiftStamp == shiftStamp || current.Index < oldSuffixStart)
+                break;
+
+            current.Line += lineDelta;
+            current.Index += offsetDelta;
+            current.ShiftStamp = shiftStamp;
         }
 
-        OpenBraceNode? parent = current is null || current.Index < oldSuffixStart ? current : shiftedNodes[current];
-        for (int i = path.Count - 1; i >= 0; i--)
-        {
-            OpenBraceNode item = path[i];
-            bool startsInSuffix = item.Index >= oldSuffixStart;
-            parent = new OpenBraceNode(
-                item.Line + (startsInSuffix ? lineDelta : 0),
-                item.Index + (startsInSuffix ? offsetDelta : 0),
-                parent);
-            shiftedNodes[item] = parent;
-        }
-
-        return parent;
+        return node;
     }
 
     // An interpolated string is opaque to structural folding. Its interpolation
@@ -1789,7 +1780,13 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         FoldParserState State,
         OpenBraceNode? OpenBraces);
 
-    private sealed record OpenBraceNode(int Line, int Index, OpenBraceNode? Parent);
+    private sealed class OpenBraceNode(int line, int index, OpenBraceNode? parent)
+    {
+        internal int Line { get; set; } = line;
+        internal int Index { get; set; } = index;
+        internal OpenBraceNode? Parent { get; } = parent;
+        internal long ShiftStamp { get; set; }
+    }
     /// <inheritdoc />
     protected override List<MenuItem>? GetDefaultContextMenu()
     {
