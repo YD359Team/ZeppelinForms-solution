@@ -1,0 +1,35 @@
+name: Apple hosts
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [DEV_0.22.0, master]
+    paths:
+      - 'src/ZeppelinForms.Apple/**'
+      - '.github/workflows/apple.yml'
+  pull_request:
+    paths:
+      - 'src/ZeppelinForms.Apple/**'
+      - 'src/ZeppelinForms/**'
+      - 'src/ZeppelinForms.Skia/**'
+      - 'Directory.*.props'
+      - '.github/workflows/apple.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet workload install macos ios --skip-manifest-update
+      - run: dotnet build src/ZeppelinForms.Apple/ZeppelinForms.Apple.csproj -c Release

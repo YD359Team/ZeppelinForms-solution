@@ -4,6 +4,7 @@
 [assembly: InternalsVisibleTo("ZeppelinForms.Linux")]
 [assembly: InternalsVisibleTo("ZeppelinForms.Browser")]
 [assembly: InternalsVisibleTo("ZeppelinForms.Android")]
+[assembly: InternalsVisibleTo("ZeppelinForms.Apple")]
 [assembly: InternalsVisibleTo("ZeppelinForms.Skia")]
 [assembly: InternalsVisibleTo("ZeppelinForms.Gles")]
 [assembly: InternalsVisibleTo("ZeppelinForms.Design")]
