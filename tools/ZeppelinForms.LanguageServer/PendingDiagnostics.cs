@@ -1,11 +1,13 @@
-﻿namespace ZeppelinForms.LanguageServer;
+﻿using ZeppelinForms.LanguageServer.Workspace;
+
+namespace ZeppelinForms.LanguageServer;
 
 // Checking cancellation and sending the notification must be atomic with
 // respect to closing a file. Otherwise a stale result can follow the clear.
 internal sealed class PendingDiagnostics
 {
     private readonly Dictionary<string, CancellationTokenSource> _jobs =
-        new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        new(Documents.PathComparer);
     private readonly Lock _sync = new();
 
     internal CancellationTokenSource Begin(string path)

@@ -38,6 +38,24 @@ public sealed class LanguageServerTests : IDisposable
         Assert.Equal(new[] { 2, 4 }, results);
     }
 
+    [Fact]
+    public void OpenTextAndDiagnosticsAgreeOnFileNameCase()
+    {
+        var documents = new Documents();
+        var pending = new PendingDiagnostics();
+        string upper = Path.Combine(_root, "View.zfml");
+        string lower = Path.Combine(_root, "view.zfml");
+        documents.Set(upper, "first");
+        documents.Set(lower, "second");
+        var first = pending.Begin(upper);
+        var second = pending.Begin(lower);
+        Assert.Equal(OperatingSystem.IsWindows(), first.IsCancellationRequested);
+        documents.Close(lower);
+        Assert.Equal(OperatingSystem.IsWindows() ? null : "first", documents.Get(upper));
+        pending.Finish(upper, first);
+        pending.Finish(lower, second);
+    }
+
     private const string ViewModel = """
         using System.ComponentModel;
 

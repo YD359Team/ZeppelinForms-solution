@@ -18,6 +18,8 @@
 
 - In Visual Studio, point at a truncated preview status to read the full message.
   Closing the tool window releases the picture and stops its timers
+- On Linux, the language server keeps `View.zfml` and `view.zfml` separate
+  while you edit them
 - Closing a markup or style sheet file clears its diagnostics. A background
   check that finishes later can no longer put old errors back in the list
 

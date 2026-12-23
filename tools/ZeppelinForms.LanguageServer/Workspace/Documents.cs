@@ -4,7 +4,15 @@
 /// not the text on the disk until a save.</summary>
 internal sealed class Documents
 {
-    private readonly Dictionary<string, string> _open = new(StringComparer.OrdinalIgnoreCase);
+    // Use the same identity for open text, syntax trees and diagnostics.
+    // A change to View.zfml must not overwrite view.zfml on Linux.
+    internal static StringComparer PathComparer { get; } =
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    internal static StringComparison PathComparison =>
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    private readonly Dictionary<string, string> _open = new(PathComparer);
     private readonly Lock _sync = new();
 
     public void Set(string path, string text)
@@ -35,7 +43,7 @@ internal sealed class Documents
         string prefix = Path.TrimEndingDirectorySeparator(directory) + Path.DirectorySeparatorChar;
 
         lock (_sync)
-            return [.. _open.Where(pair => pair.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).Select(pair => (pair.Key, pair.Value))];
+            return [.. _open.Where(pair => pair.Key.StartsWith(prefix, PathComparison)).Select(pair => (pair.Key, pair.Value))];
     }
 
     /// <summary>file:///home/me/a.zfml → /home/me/a.zfml; file:///c%3A/x → c:\x.</summary>
