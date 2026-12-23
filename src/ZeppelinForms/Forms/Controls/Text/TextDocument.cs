@@ -19,16 +19,21 @@ public sealed class TextDocument
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
 
-    private string _text = string.Empty;
+    private GapTextBuffer _text = new(string.Empty);
+    internal GapTextBuffer Buffer => _text;
+    internal int Revision { get; private set; }
 
     /// <summary>Where each line starts, made on the first question after a change: the
     /// line of an index and the index of a line are a binary search and a lookup instead
     /// of a scan of the text and a split of it into a new array.</summary>
     private int[]? _lineStarts;
 
+    /// <summary>Fenwick tree of lazy suffix shifts applied to the cached line starts.</summary>
+    private int[]? _lineStartDeltas;
+
     public string Text
     {
-        get => _text;
+        get => _text.Snapshot;
         set
         {
             int oldLength = _text.Length;
@@ -58,14 +63,42 @@ public sealed class TextDocument
     /// <summary>The exact splice applied to the text, including undo and redo.</summary>
     internal event Action<int, int, int>? EditApplied;
 
-    public string[] Lines => _text.Split('\n');
+    // A single deleted character is no longer in the buffer by the time a
+    // consumer sees the edit. Retain just that code unit, never the removed text.
+    internal char? RemovedCharacter { get; private set; }
+
+    public string[] Lines => Text.Split('\n');
+
+    /// <summary>Number of logical lines, including an empty final line after a trailing newline.</summary>
+    internal int LineCount => LineStarts.Length;
+
+    /// <summary>Length of a line without its terminating newline.</summary>
+    internal int GetLineLength(int line)
+    {
+        if ((uint)line >= (uint)LineCount)
+            throw new ArgumentOutOfRangeException(nameof(line));
+
+        return LineLength(line);
+    }
+
+    /// <summary>Materialize only the requested line, without splitting the whole document.</summary>
+    internal string GetLineText(int line)
+    {
+        if ((uint)line >= (uint)LineCount)
+            throw new ArgumentOutOfRangeException(nameof(line));
+
+        return _text.Substring(LineStartAt(line), LineLength(line));
+    }
 
     /// <summary>A text put in whole: the line index is made again when it is next
     /// asked for.</summary>
     private void SetText(string text)
     {
-        _text = text;
+        RemovedCharacter = null;
+        _text = new GapTextBuffer(text);
+        Revision++;
         _lineStarts = null;
+        _lineStartDeltas = null;
     }
 
     /// <summary>
@@ -73,8 +106,7 @@ public sealed class TextDocument
     /// <paramref name="insertion"/> — every edit, undo and redo goes through here.
     /// </summary>
     /// <remarks>
-    /// One new string: Remove and then Insert made two and copied the whole text
-    /// twice when both had something to do, as when typing over a selection.
+    /// Nearby edits reuse the gap. Only a reader of Text needs a new string.
     /// An edit without line breaks on either side — a typed key, a deleted
     /// character — keeps the line index and moves the starts after it, instead of
     /// making it again: the lines are the same, only shifted.
@@ -83,28 +115,26 @@ public sealed class TextDocument
     {
         bool sameLines = _lineStarts is not null &&
                          insertion.IndexOf('\n') < 0 &&
-                         _text.AsSpan(position, length).IndexOf('\n') < 0;
+                         _text.Slice(position, length).IndexOf('\n') < 0;
 
-        _text = string.Concat(_text.AsSpan(0, position), insertion, _text.AsSpan(position + length));
+        RemovedCharacter = length == 1 ? _text[position] : null;
+        _text.Replace(position, length, insertion);
+        Revision++;
 
         if (!sameLines)
         {
             _lineStarts = null;
+            _lineStartDeltas = null;
             return;
         }
 
         int shift = insertion.Length - length;
         if (shift == 0) return;
 
-        int[] starts = _lineStarts!;
-
-        // a line starting at the position keeps its start: the edit is inside it.
-        // No start lies inside the removed characters — they hold no line break
-        int first = Array.BinarySearch(starts, position);
-        first = first < 0 ? ~first : first + 1;
-
-        for (int line = first; line < starts.Length; line++)
-            starts[line] += shift;
+        // The edit cannot change line structure. Every line start after the
+        // edited line receives the same offset; record that suffix shift in
+        // O(log N) instead of rewriting every later entry.
+        ShiftLineStartsFrom(UpperBoundLineStart(position), shift);
     }
 
     private int[] LineStarts
@@ -114,22 +144,95 @@ public sealed class TextDocument
             if (_lineStarts is not null) return _lineStarts;
 
             // counted first: one array of the right size, not a list grown and copied
-            var starts = new int[_text.AsSpan().Count('\n') + 1];
+            var starts = new int[_text.BreakCount + 1];
             int line = 1;
 
             for (int i = _text.IndexOf('\n'); i >= 0; i = _text.IndexOf('\n', i + 1))
                 starts[line++] = i + 1;
 
+            _lineStartDeltas = null;
             return _lineStarts = starts;
         }
+    }
+
+    /// <summary>Actual line start after applying all lazy suffix shifts.</summary>
+    private int LineStartAt(int line)
+    {
+        int[] starts = LineStarts;
+        int delta = 0;
+
+        if (_lineStartDeltas is { } tree)
+        {
+            for (int i = line + 1; i > 0; i -= i & -i)
+                delta += tree[i];
+        }
+
+        return starts[line] + delta;
+    }
+
+    /// <summary>First line whose current start is strictly after the given position.</summary>
+    private int UpperBoundLineStart(int position)
+    {
+        int[] starts = LineStarts;
+        int count = starts.Length;
+
+        if (_lineStartDeltas is not { } tree)
+        {
+            int low = 0;
+            int high = count;
+            while (low < high)
+            {
+                int middle = low + ((high - low) >> 1);
+                if (starts[middle] <= position)
+                    low = middle + 1;
+                else
+                    high = middle;
+            }
+            return low;
+        }
+
+        // Fenwick binary lifting finds the upper bound in O(log N), combining
+        // the base line start and its accumulated suffix delta in one traversal.
+        int index = 0;
+        int delta = 0;
+        int bit = 1;
+        while (bit <= count / 2)
+            bit <<= 1;
+
+        for (; bit > 0; bit >>= 1)
+        {
+            int next = index + bit;
+            if (next > count)
+                continue;
+
+            int candidateDelta = delta + tree[next];
+            if (starts[next - 1] + candidateDelta <= position)
+            {
+                index = next;
+                delta = candidateDelta;
+            }
+        }
+
+        return index;
+    }
+
+    /// <summary>Add a shift to all line starts from <paramref name="firstLine"/> onward.</summary>
+    private void ShiftLineStartsFrom(int firstLine, int shift)
+    {
+        int count = LineStarts.Length;
+        if (firstLine >= count) return;
+
+        int[] tree = _lineStartDeltas ??= new int[count + 1];
+        for (int i = firstLine + 1; i < tree.Length; i += i & -i)
+            tree[i] += shift;
     }
 
     /// <summary>The characters of a line, its line break left out.</summary>
     private int LineLength(int line)
     {
-        int[] starts = LineStarts;
-
-        return (line + 1 < starts.Length ? starts[line + 1] - 1 : _text.Length) - starts[line];
+        int start = LineStartAt(line);
+        int end = line + 1 < LineStarts.Length ? LineStartAt(line + 1) - 1 : _text.Length;
+        return end - start;
     }
 
     // ===== movement =====
@@ -147,8 +250,8 @@ public sealed class TextDocument
         CaretMoved?.Invoke(this, EventArgs.Empty);
     }
 
-    public void MoveLeft(bool extend) => SetCaret(TextElements.Previous(_text, CaretIndex), extend);
-    public void MoveRight(bool extend) => SetCaret(TextElements.Next(_text, CaretIndex), extend);
+    public void MoveLeft(bool extend) => SetCaret(_text.Previous(CaretIndex), extend);
+    public void MoveRight(bool extend) => SetCaret(_text.Next(CaretIndex), extend);
 
     public void MoveToLineStart(bool extend) => SetCaret(LineStart(CaretIndex), extend);
     public void MoveToLineEnd(bool extend) => SetCaret(LineEnd(CaretIndex), extend);
@@ -217,7 +320,7 @@ public sealed class TextDocument
         if (DeleteSelection()) return;
         if (CaretIndex == 0) return;
 
-        int start = TextElements.Previous(_text, CaretIndex);
+        int start = _text.Previous(CaretIndex);
         Replace(start, CaretIndex - start, string.Empty);
     }
 
@@ -226,11 +329,11 @@ public sealed class TextDocument
         if (DeleteSelection()) return;
         if (CaretIndex >= _text.Length) return;
 
-        int end = TextElements.Next(_text, CaretIndex);
+        int end = _text.Next(CaretIndex);
         Replace(CaretIndex, end - CaretIndex, string.Empty);
     }
 
-    public int Length => TextElements.Count(_text);
+    public int Length => _text.ElementCount();
 
     // ===== coordinates =====
 
@@ -239,11 +342,9 @@ public sealed class TextDocument
         int[] starts = LineStarts;
         index = Math.Clamp(index, 0, _text.Length);
 
-        // the last line starting at or before the index
-        int line = Array.BinarySearch(starts, index);
-        if (line < 0) line = ~line - 1;
-
-        return (line, index - starts[line]);
+        // The last line whose (possibly lazily shifted) start is at or before the index.
+        int line = Math.Max(0, UpperBoundLineStart(index) - 1);
+        return (line, index - LineStartAt(line));
     }
 
     public int FromPosition(int line, int column)
@@ -251,7 +352,7 @@ public sealed class TextDocument
         int[] starts = LineStarts;
         line = Math.Clamp(line, 0, starts.Length - 1);
 
-        return starts[line] + Math.Clamp(column, 0, LineLength(line));
+        return LineStartAt(line) + Math.Clamp(column, 0, LineLength(line));
     }
 
     private int LineStart(int index)
@@ -306,8 +407,8 @@ public sealed class TextDocument
         _applyingHistory = true;
         try
         {
-            Splice(edit.Position, edit.InsertedText.Length, edit.RemovedText);
-            EditApplied?.Invoke(edit.Position, edit.InsertedText.Length, edit.RemovedText.Length);
+            Splice(edit.Position, edit.InsertedLength, edit.RemovedText);
+            EditApplied?.Invoke(edit.Position, edit.InsertedLength, edit.RemovedText.Length);
 
             CaretIndex = edit.CaretBefore;
             SelectionAnchor = edit.AnchorBefore;
@@ -334,7 +435,7 @@ public sealed class TextDocument
         try
         {
             Splice(edit.Position, edit.RemovedText.Length, edit.InsertedText);
-            EditApplied?.Invoke(edit.Position, edit.RemovedText.Length, edit.InsertedText.Length);
+            EditApplied?.Invoke(edit.Position, edit.RemovedText.Length, edit.InsertedLength);
 
             CaretIndex = edit.CaretAfter;
             SelectionAnchor = CaretIndex;

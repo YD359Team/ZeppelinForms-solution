@@ -1,4 +1,48 @@
-﻿# Changes
+# Changes
+
+## [0.21.1] Quality and regression fixes
+
+### CodeEdit
+
+- Fold a block with the triangle beside its first line, even with line numbers hidden.
+  The pointer turns into a hand over the triangle. A click there leaves the selection alone
+- `CollapseAllFolds()` folds every block. Try **Fold all** in the showcase.
+  `ToggleFold` leaves the text alone when folding is off or no block starts on that line
+- Moving the caret closes the completion list. A suggestion left open when the editor
+  becomes read-only can no longer replace text
+- Drawing and hit testing use an index of visible lines, including nested folds.
+  Scrolling a large file visits only the rows in view, and collapsing a block
+  keeps the viewport within the document
+- Typing near the caret shifts the remaining syntax tokens together, without
+  rewriting every token's offset
+
+### RichTextBox and DocumentEdit
+
+- Changing the style of part of a word keeps mixed Hebrew, Arabic and Latin
+  text in visual order. Drawing, selection and hit testing follow the same line layout
+- A larger font in part of a line now counts towards its height and where it wraps.
+  The caret, selection and a click in the line follow the same measurements
+- Both controls ask for layout again when the text changes, and `DocumentEdit` when
+  the page settings change. Ctrl+X cuts the selection in `DocumentEdit`
+
+### Text editing
+
+- Typing near the caret reuses space in the document. Reading `Text` gives the same
+  string until the next edit. A two-way binding still receives the text on each change
+- Typing on one line no longer shifts the stored position of every line below it
+  one by one. A long run of typing also shares one undo entry without copying the
+  growing word on every key
+- `CodeEdit`, `RichTextBox` and `DocumentEdit` stop extending a selection when a drag
+  is cancelled. `CodeEdit` and `RichTextBox` read the lines they draw by index
+- Measuring a plain line in `RichTextBox` no longer builds a list of styled runs
+
+- Skia and GLES keep lines up to 8,192 UTF-16 units in their text caches.
+  Longer lines still draw at full length and leave the cache free for ordinary text
+
+### DiskCache
+
+- Cancelling a write leaves the previous entry in place and removes the temporary file.
+  Concurrent writes, removals and trimming keep the size in step with the files on disk
 
 ## [0.21.0] Tower of Babel
 

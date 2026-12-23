@@ -1,6 +1,7 @@
 ﻿using System.Text;
 using ZeppelinForms.Drawing;
 using ZeppelinForms.Drawing.Primitives;
+using ZeppelinForms.Forms.Enums;
 
 namespace ZeppelinForms.Core.Text;
 
@@ -43,8 +44,8 @@ public sealed class RichTextDocument
     {
         if (length <= 0) return;
 
-        int end = Math.Min(start + length, Text.Text.Length);
-        start = Math.Clamp(start, 0, Text.Text.Length);
+        int end = Math.Min(start + length, Text.Buffer.Length);
+        start = Math.Clamp(start, 0, Text.Buffer.Length);
         length = end - start;
         if (length <= 0) return;
 
@@ -88,8 +89,8 @@ public sealed class RichTextDocument
     {
         if (length <= 0) return;
 
-        start = Math.Clamp(start, 0, Text.Text.Length);
-        int end = (int)Math.Clamp((long)start + length, start, Text.Text.Length);
+        start = Math.Clamp(start, 0, Text.Buffer.Length);
+        int end = (int)Math.Clamp((long)start + length, start, Text.Buffer.Length);
         if (start >= end) return;
 
         var boundaries = new SortedSet<int> { start, end };
@@ -148,7 +149,7 @@ public sealed class RichTextDocument
     /// <summary>Build <see cref="TextRun"/>s for a slice of the document.</summary>
     public List<TextRun> BuildRuns(int start, int length, Font baseFont, Color baseColor)
     {
-        string text = Text.Text;
+        var text = Text.Buffer;
         int end = Math.Min(start + length, text.Length);
         start = Math.Clamp(start, 0, text.Length);
         var runs = new List<TextRun>();
@@ -166,11 +167,166 @@ public sealed class RichTextDocument
             while (runEnd < end && GetStyleAt(runEnd).Equals(style))
                 runEnd++;
 
-            runs.Add(style.ToRun(text[cursor..runEnd], baseFont, baseColor));
+            runs.Add(style.ToRun(text.Substring(cursor, runEnd - cursor), baseFont, baseColor));
             cursor = runEnd;
         }
 
         return runs;
+    }
+
+    // Resolve weak and neutral characters with the whole line in scope. Each
+    // directional run is already in visual order. Within an odd level the last
+    // style fragment is drawn first, but its characters stay in logical order.
+    internal List<TextRun> VisualRuns(int start, int length, Font baseFont, Color baseColor,
+        FlowDirection direction)
+    {
+        if (_spans.Count == 0)
+            return BuildRuns(start, length, baseFont, baseColor);
+
+        string text = Text.Buffer.Substring(start, length);
+        var result = new List<TextRun>();
+        if (text.Length == 0) return result;
+
+        BidiParagraph paragraph = BidiParagraph.Analyze(text, direction);
+        foreach (BidiRun run in paragraph.LineRuns(0, text.Length))
+        {
+            int first = result.Count;
+            int cursor = run.Start;
+            while (cursor < run.End)
+            {
+                RichTextStyle style = GetStyleAt(start + cursor);
+                int end = cursor + 1;
+                while (end < run.End && GetStyleAt(start + end).Equals(style)) end++;
+
+                result.Add(style.ToRun(text[cursor..end], baseFont, baseColor) with
+                {
+                    LogicalStart = cursor,
+                    ResolvedRtl = run.IsRightToLeft,
+                });
+                cursor = end;
+            }
+
+            if (run.IsRightToLeft) result.Reverse(first, result.Count - first);
+        }
+        return result;
+    }
+
+    // Splitting a directional run at a colour or decoration boundary can
+    // change kerning or joining. Keep the shaped line intact in that case.
+    private static bool CanShareLayout(List<TextRun> runs, Font baseFont)
+    {
+        if (runs.Count < 2) return false;
+        Font font = runs[0].Font ?? baseFont;
+        bool rtl = false;
+        foreach (TextRun run in runs)
+        {
+            if (!font.Equals(run.Font ?? baseFont)) return false;
+            rtl |= run.ResolvedRtl == true;
+        }
+        return rtl;
+    }
+
+    internal void DrawLine(Graphics graphics, int start, int length, Rectangle bounds,
+        Font font, Color color, FlowDirection direction)
+    {
+        if (length == 0) return;
+        var runs = VisualRuns(start, length, font, color, direction);
+        if (!CanShareLayout(runs, font))
+        {
+            graphics.DrawRuns(runs, bounds, font, color, HorizontalContentAlignment.Left, VerticalContentAlignment.Top);
+            return;
+        }
+
+        string text = Text.Buffer.Substring(start, length);
+        var layout = TextMeasurer.LayOutLine(text, runs[0].Font ?? font, direction);
+        foreach (TextRun run in runs)
+        {
+            foreach (var (left, right) in layout.SelectionBounds(run.LogicalStart, run.LogicalStart + run.Text.Length))
+            {
+                graphics.Save();
+                graphics.ClipRect(new Rectangle(bounds.X + left, bounds.Y, right - left, bounds.Height));
+                graphics.DrawRuns([run with { Text = text, ResolvedRtl = direction == FlowDirection.RightToLeft }],
+                    bounds, font, color, HorizontalContentAlignment.Left, VerticalContentAlignment.Top);
+                graphics.Restore();
+            }
+        }
+    }
+
+    /// <summary>Lay out a document slice using the font of each formatting span.</summary>
+    internal TextLineLayout LayoutLine(int start, int length, Font baseFont, FlowDirection direction)
+    {
+        var text = Text.Buffer;
+        start = Math.Clamp(start, 0, text.Length);
+        length = Math.Clamp(length, 0, text.Length - start);
+        string slice = text.Substring(start, length);
+        if (length == 0) return TextLineLayout.Empty(direction == FlowDirection.RightToLeft);
+        if (_spans.Count == 0) return TextMeasurer.LayOutLine(slice, baseFont, direction);
+
+        List<TextRun> runs = VisualRuns(start, length, baseFont, Colors.Black, direction);
+        if (CanShareLayout(runs, baseFont))
+            return TextMeasurer.LayOutLine(slice, runs[0].Font ?? baseFont, direction);
+
+        var pieces = new List<(int Start, TextLineLayout Layout)>(runs.Count);
+        foreach (TextRun run in runs)
+        {
+            FlowDirection flow = run.ResolvedRtl == true ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+            pieces.Add((run.LogicalStart, TextMeasurer.LayOutLine(run.Text, run.Font ?? baseFont, flow)));
+        }
+        return TextLineLayout.Combine(slice, direction == FlowDirection.RightToLeft, pieces);
+    }
+
+    /// <summary>
+    /// Measures only the line height. A line with no styled span uses the base
+    /// font's metrics directly; building TextRuns for plain text would allocate
+    /// a list and a substring for every line during RichTextBox measurement.
+    /// </summary>
+    internal float MeasureLineHeight(int start, int length, Font baseFont)
+    {
+        if (length <= 0)
+            return TextMeasurer.LineHeight(baseFont);
+
+        var text = Text.Buffer;
+        start = Math.Clamp(start, 0, text.Length);
+        length = Math.Clamp(length, 0, text.Length - start);
+        if (length == 0)
+            return TextMeasurer.LineHeight(baseFont);
+
+        int end = start + length;
+        foreach (RichTextSpan span in _spans)
+        {
+            if (span.Start >= end)
+                break;
+
+            if (span.End > start)
+                return MeasureLine(start, length, baseFont).Height;
+        }
+
+        return TextMeasurer.LineHeight(baseFont);
+    }
+
+    /// <summary>Measures a document slice with the same per-run fonts used for drawing.</summary>
+    internal Size MeasureLine(int start, int length, Font baseFont, FlowDirection direction = FlowDirection.LeftToRight)
+    {
+        var text = Text.Buffer;
+        start = Math.Clamp(start, 0, text.Length);
+        length = Math.Clamp(length, 0, text.Length - start);
+
+        if (length == 0)
+            return new Size(0, TextMeasurer.LineHeight(baseFont));
+
+        List<TextRun> runs = VisualRuns(start, length, baseFont, Colors.Black, direction);
+        if (CanShareLayout(runs, baseFont))
+            return TextMeasurer.Current.MeasureRuns(
+                [runs[0] with { Text = text.Substring(start, length), ResolvedRtl = direction == FlowDirection.RightToLeft }], baseFont);
+
+        return TextMeasurer.Current.MeasureRuns(runs, baseFont);
+    }
+
+    /// <summary>Measures the advance of a slice, including every span's font selection.</summary>
+    internal float MeasureRangeWidth(int start, int length, Font baseFont, FlowDirection direction = FlowDirection.LeftToRight)
+    {
+        if (length <= 0) return 0;
+        return MeasureLine(start, length, baseFont, direction).Width;
     }
 
     /// <summary>Shift spans after an insertion or deletion at <paramref name="position"/>.</summary>

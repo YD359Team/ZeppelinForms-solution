@@ -87,6 +87,9 @@ internal static class EditorsPage
         var completion = new ToggleSwitch { Text = "Completion", IsOn = true };
         completion.Toggled += (_, _) => code.IsCompletionEnabled = completion.IsOn;
 
+        var foldAll = new Button { Text = "Fold all" };
+        foldAll.Click += (_, _) => code.CollapseAllFolds();
+
         var expandFolds = new Button { Text = "Expand folds" };
         expandFolds.Click += (_, _) => code.ExpandAllFolds();
 
@@ -98,7 +101,7 @@ internal static class EditorsPage
 
         var codeToolbar = Demo.Column(
             Demo.Row(lineNumbers, folding, completion),
-            Demo.Row(expandFolds, highlightHello, clearHighlight));
+            Demo.Row(foldAll, expandFolds, highlightHello, clearHighlight));
 
         var codeNote = Demo.Note(
             "Highlighting is a trie of keywords plus literal blocks — not a stack of regexes. "

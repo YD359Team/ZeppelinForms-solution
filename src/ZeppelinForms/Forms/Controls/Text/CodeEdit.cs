@@ -10,6 +10,7 @@ using ZeppelinForms.Forms.Styling;
 using ZeppelinForms.Input;
 using ZeppelinForms.Input.Keyboard;
 using ZeppelinForms.Input.Mouse;
+using ZeppelinForms.Input.Pointer;
 
 using ZeppelinForms.Core.Globalization;
 
@@ -32,7 +33,14 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     private bool _dragging;
     private readonly HashSet<int> _foldedLines = []; // start line of a fold
     private readonly List<FoldRegion> _folds = [];
+    private readonly HashSet<int> _foldStarts = [];
+    private readonly FoldVisibilityIndex _foldVisibility = new();
+    private bool _foldIndexDirty = true;
     private readonly List<FoldCheckpoint> _foldCheckpoints = [];
+    private long _foldShiftStamp;
+    private int _pendingOffset;
+    private int _pendingStart;
+    private int _pendingEnd;
     private HashSet<int>? _pendingFoldAnchors;
     private readonly List<string> _completionItems = [];
     private int _completionIndex = -1;
@@ -59,13 +67,18 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 CloseCompletion();
 
             if (!_writingText)
-                NotifyBoundValueChanged(TextProperty, _document.Text);
+                NotifyDocumentChanged(TextProperty, _document);
             TextChanged?.Invoke(this, EventArgs.Empty);
             UpdateOccurrencesFromSelection();
             InvalidateVisual();
         };
         _document.CaretMoved += (_, _) =>
         {
+            // A completion list belongs to the prefix at the old caret position.
+            // Close it for every caret move, including programmatic and word moves.
+            if (_completionOpen)
+                CloseCompletion();
+
             EnsureCaretVisible();
             UpdateOccurrencesFromSelection();
             SelectionChanged?.Invoke(this, EventArgs.Empty);
@@ -170,7 +183,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         }
     }
 
-    private void Retokenize() => _tokenizer?.Retokenize(_document.Text);
+    private void Retokenize() => _tokenizer?.RetokenizeBuffer(_document.Buffer);
 
     // ===== line numbers / gutter =====
 
@@ -200,40 +213,93 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
     public void ToggleFold(int lineStart)
     {
+        if (!IsFoldingEnabled || !HasFoldStart(lineStart))
+            return;
+
         if (!_foldedLines.Remove(lineStart))
             _foldedLines.Add(lineStart);
+
+        _foldIndexDirty = true;
+
         InvalidateVisual();
     }
 
+    /// <summary>Collapse every foldable region.</summary>
+    public void CollapseAllFolds()
+    {
+        if (!IsFoldingEnabled || _folds.Count == 0) return;
+
+        foreach (FoldRegion fold in _folds)
+            _foldedLines.Add(fold.StartLine);
+
+        _foldIndexDirty = true;
+        InvalidateVisual();
+    }
+
+    /// <summary>Expand every folded region.</summary>
     public void ExpandAllFolds()
     {
+        if (_foldedLines.Count == 0) return;
+
         _foldedLines.Clear();
+        _foldIndexDirty = true;
         InvalidateVisual();
     }
 
     private void OnDocumentEditApplied(int position, int removedLength, int insertedLength)
     {
+        _tokenizer?.ApplyBufferEdit(_document.Buffer, position, removedLength, insertedLength);
+
+        // A letter between two other letters cannot introduce or remove a
+        // delimiter, even inside a comment or a string. The public fold model
+        // uses line numbers, so defer shifting private offsets for a typing burst.
+        var text = _document.Buffer;
+        bool wordEdit = position > 0 && position + insertedLength < text.Length &&
+            char.IsAsciiLetterOrDigit(text[position - 1]) &&
+            char.IsAsciiLetterOrDigit(text[position + insertedLength]) &&
+            ((removedLength == 0 && insertedLength == 1 && char.IsAsciiLetterOrDigit(text[position])) ||
+             (removedLength == 1 && insertedLength == 0 && _document.RemovedCharacter is char removed &&
+              char.IsAsciiLetterOrDigit(removed)));
+
+        if (_pendingOffset != 0 && (!wordEdit || position > _pendingEnd || position + removedLength < _pendingStart))
+            FlushFoldOffsets();
+
+        if (wordEdit)
+        {
+            if (_pendingOffset == 0)
+                _pendingStart = _pendingEnd = position;
+
+            _pendingStart = Math.Min(_pendingStart, position);
+            _pendingEnd = Math.Max(_pendingEnd, position + removedLength) + insertedLength - removedLength;
+            _pendingOffset += insertedLength - removedLength;
+            FoldLastScannedCharacters = 0;
+            return;
+        }
+
         // Preserve folds by the opening brace's character offset, not its old line.
         // Line numbers are unstable when text is inserted or removed above a region.
         int removedEnd = position + removedLength;
         int offsetDelta = insertedLength - removedLength;
-        var anchors = new HashSet<int>();
+        HashSet<int>? anchors = _foldedLines.Count == 0 ? null : new HashSet<int>();
 
-        foreach (FoldRegion fold in _folds)
+        if (anchors is not null)
         {
-            if (!_foldedLines.Contains(fold.StartLine))
-                continue;
+            foreach (FoldRegion fold in _folds)
+            {
+                if (!_foldedLines.Contains(fold.StartLine))
+                    continue;
 
-            if (fold.StartIndex < position)
-                anchors.Add(fold.StartIndex);
-            else if (fold.StartIndex >= removedEnd)
-                anchors.Add(fold.StartIndex + offsetDelta);
-            // An opening brace inside the replaced range no longer identifies
-            // the same region, so that fold is intentionally discarded.
+                if (fold.StartIndex < position)
+                    anchors.Add(fold.StartIndex);
+                else if (fold.StartIndex >= removedEnd)
+                    anchors.Add(fold.StartIndex + offsetDelta);
+                // An opening brace inside the replaced range no longer identifies
+                // the same region, so that fold is intentionally discarded.
+            }
         }
 
         _pendingFoldAnchors = anchors;
-        _tokenizer?.ApplyEdit(_document.Text, position, removedLength, insertedLength);
+        _foldIndexDirty = true;
         RebuildFoldsIncremental(position, removedLength, insertedLength);
         RestoreFoldStateAfterEdit();
     }
@@ -253,7 +319,36 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         _pendingFoldAnchors = null;
     }
 
-    private void RebuildFolds() => RebuildFoldsFrom(0, 0, default, null);
+    private void FlushFoldOffsets()
+    {
+        int start = _pendingStart;
+        int delta = _pendingOffset;
+        _pendingOffset = 0;
+        long stamp = ++_foldShiftStamp;
+        for (int i = FindFirstFoldCheckpointAtOrAfter(start); i < _foldCheckpoints.Count; i++)
+        {
+            FoldCheckpoint checkpoint = _foldCheckpoints[i];
+            ShiftOpenBraceStack(checkpoint.OpenBraces, start, delta, 0, stamp);
+            _foldCheckpoints[i] = checkpoint with { Offset = checkpoint.Offset + delta };
+        }
+
+        for (int i = FindFirstFoldEndingAtOrAfter(start); i < _folds.Count; i++)
+        {
+            FoldRegion fold = _folds[i];
+            _folds[i] = fold with
+            {
+                StartIndex = fold.StartIndex >= start ? fold.StartIndex + delta : fold.StartIndex,
+                EndIndex = fold.EndIndex + delta,
+            };
+        }
+    }
+
+    private void RebuildFolds()
+    {
+        _pendingOffset = 0;
+        _foldIndexDirty = true;
+        RebuildFoldsFrom(0, 0, default, null);
+    }
 
     private int FindLastFoldCheckpointAtOrBefore(int offset)
     {
@@ -309,6 +404,9 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         return low;
     }
 
+    private readonly List<FoldCheckpoint> _savedCheckpoints = [];
+    private readonly List<FoldRegion> _savedFolds = [];
+
     private void RebuildFoldsIncremental(int editPosition, int removedLength, int insertedLength)
     {
         if (_foldCheckpoints.Count == 0)
@@ -329,16 +427,14 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         int newSuffixStart = editPosition + insertedLength;
         int offsetDelta = insertedLength - removedLength;
         int suffixCheckpointIndex = FindFirstFoldCheckpointAtOrAfter(oldSuffixStart);
-        FoldCheckpoint[] oldSuffixCheckpoints = _foldCheckpoints
-            .GetRange(suffixCheckpointIndex, _foldCheckpoints.Count - suffixCheckpointIndex)
-            .ToArray();
+        for (int i = suffixCheckpointIndex; i < _foldCheckpoints.Count; i++)
+            _savedCheckpoints.Add(_foldCheckpoints[i]);
 
         // Folds are appended when their closing brace is parsed, so EndIndex is
         // monotonically increasing. Binary search avoids scanning the whole list.
         int suffixFoldIndex = FindFirstFoldEndingAtOrAfter(oldSuffixStart);
-        FoldRegion[] oldSuffixFolds = _folds
-            .GetRange(suffixFoldIndex, _folds.Count - suffixFoldIndex)
-            .ToArray();
+        for (int i = suffixFoldIndex; i < _folds.Count; i++)
+            _savedFolds.Add(_folds[i]);
 
         int affectedFoldIndex = FindFirstFoldEndingAtOrAfter(checkpoint.Offset);
         if (affectedFoldIndex < _folds.Count)
@@ -354,8 +450,10 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             oldSuffixStart,
             newSuffixStart,
             offsetDelta,
-            oldSuffixCheckpoints,
-            oldSuffixFolds);
+            _savedCheckpoints,
+            _savedFolds);
+        _savedCheckpoints.Clear();
+        _savedFolds.Clear();
     }
 
     private void RebuildFoldsFrom(
@@ -366,8 +464,8 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         int oldSuffixStart = int.MaxValue,
         int newSuffixStart = int.MaxValue,
         int offsetDelta = 0,
-        FoldCheckpoint[]? oldSuffixCheckpoints = null,
-        FoldRegion[]? oldSuffixFolds = null)
+        List<FoldCheckpoint>? oldSuffixCheckpoints = null,
+        List<FoldRegion>? oldSuffixFolds = null)
     {
         if (startOffset == 0)
         {
@@ -377,7 +475,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
         // Structural folds come from braces in the text, not from highlight BlockRules
         // (strings/comments also contain braces that must be ignored).
-        string text = _document.Text;
+        var text = _document.Buffer;
         OpenBraceNode? openBraces = initialOpenBraces;
 
         bool inLineComment = initialState.InLineComment;
@@ -642,7 +740,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 fold.EndIndex + offsetDelta));
         }
 
-        var shiftedBraceNodes = new Dictionary<OpenBraceNode, OpenBraceNode>(ReferenceEqualityComparer.Instance);
+        long shiftStamp = ++_foldShiftStamp;
         for (int i = checkpointIndex + 1; i < oldSuffixCheckpoints.Count; i++)
         {
             FoldCheckpoint oldCheckpointAfter = oldSuffixCheckpoints[i];
@@ -655,7 +753,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                     oldSuffixStart,
                     offsetDelta,
                     lineDelta,
-                    shiftedBraceNodes)));
+                    shiftStamp)));
         }
 
         return true;
@@ -690,42 +788,32 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         int oldSuffixStart,
         int offsetDelta,
         int lineDelta,
-        Dictionary<OpenBraceNode, OpenBraceNode> shiftedNodes)
+        long shiftStamp)
     {
-        if (node is null)
-            return null;
+        if (offsetDelta == 0 && lineDelta == 0) return node;
 
-        if (shiftedNodes.TryGetValue(node, out OpenBraceNode? cached))
-            return cached;
-
-        var path = new List<OpenBraceNode>();
-        OpenBraceNode? current = node;
-        while (current is not null && !shiftedNodes.ContainsKey(current))
+        // Reuse the old suffix only after the parser state and brace stack have
+        // converged. Nodes created after the splice cannot occur in the retained
+        // prefix. Shift each reused node once, even when thousands of checkpoints
+        // share it. Earlier ancestors keep their original coordinates.
+        for (OpenBraceNode? current = node; current is not null; current = current.Parent)
         {
-            path.Add(current);
-            current = current.Parent;
+            if (current.ShiftStamp == shiftStamp || current.Index < oldSuffixStart)
+                break;
+
+            current.Line += lineDelta;
+            current.Index += offsetDelta;
+            current.ShiftStamp = shiftStamp;
         }
 
-        OpenBraceNode? parent = current is null ? null : shiftedNodes[current];
-        for (int i = path.Count - 1; i >= 0; i--)
-        {
-            OpenBraceNode item = path[i];
-            bool startsInSuffix = item.Index >= oldSuffixStart;
-            parent = new OpenBraceNode(
-                item.Line + (startsInSuffix ? lineDelta : 0),
-                item.Index + (startsInSuffix ? offsetDelta : 0),
-                parent);
-            shiftedNodes[item] = parent;
-        }
-
-        return parent;
+        return node;
     }
 
     // An interpolated string is opaque to structural folding. Its interpolation
     // expressions can contain nested strings and comments; treating the first nested
     // quote as the end of the outer string corrupts lexical state. Verbatim strings
     // may span lines, so keep scanning until their actual closing delimiter.
-    private static bool TrySkipInterpolatedString(string text, int start, out int end)
+    private static bool TrySkipInterpolatedString(GapTextBuffer text, int start, out int end)
     {
         end = start;
         int cursor = start;
@@ -811,7 +899,15 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         return false;
     }
 
-    private static bool SkipInterpolationExpression(string text, ref int cursor)
+    private static int FindDelimiter(GapTextBuffer text, string delimiter, int start)
+    {
+        for (int i = start; i <= text.Length - delimiter.Length; i++)
+            if (text[i] == delimiter[0] && text.Slice(i, delimiter.Length).SequenceEqual(delimiter.AsSpan()))
+                return i;
+        return -1;
+    }
+
+    private static bool SkipInterpolationExpression(GapTextBuffer text, ref int cursor)
     {
         int depth = 0;
         while (cursor < text.Length)
@@ -831,7 +927,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             }
             if (c == '/' && next == '*')
             {
-                int close = text.IndexOf("*/", cursor + 2, StringComparison.Ordinal);
+                int close = FindDelimiter(text, "*/", cursor + 2);
                 if (close < 0)
                     return false;
                 cursor = close + 2;
@@ -869,8 +965,8 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 if (quoteCount >= 3)
                 {
                     string delimiter = new((char)34, quoteCount);
-                    int close = text.IndexOf(delimiter, cursor + quoteCount, StringComparison.Ordinal);
-                    if (close < 0 || text.AsSpan(cursor, close - cursor).IndexOf((char)10) >= 0)
+                    int close = FindDelimiter(text, delimiter, cursor + quoteCount);
+                    if (close < 0 || text.Slice(cursor, close - cursor).IndexOf((char)10) >= 0)
                         return false;
                     cursor = close + quoteCount;
                     continue;
@@ -949,17 +1045,34 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     internal IReadOnlyList<(int StartLine, int EndLine)> FoldRegions =>
         _folds.Select(fold => (fold.StartLine, fold.EndLine)).ToArray();
 
-    private bool IsLineHidden(int line)
+    private void EnsureFoldIndex()
     {
-        if (!IsFoldingEnabled || _foldedLines.Count == 0) return false;
+        if (!_foldIndexDirty) return;
 
+        _foldStarts.Clear();
+        _foldVisibility.Clear();
         foreach (FoldRegion fold in _folds)
         {
-            if (_foldedLines.Contains(fold.StartLine) &&
-                line > fold.StartLine && line <= fold.EndLine)
-                return true;
+            _foldStarts.Add(fold.StartLine);
+            if (_foldedLines.Contains(fold.StartLine))
+                _foldVisibility.Add(fold.StartLine + 1, fold.EndLine);
         }
-        return false;
+
+        _foldVisibility.Build();
+        _foldIndexDirty = false;
+    }
+
+    private bool HasFoldStart(int line)
+    {
+        EnsureFoldIndex();
+        return _foldStarts.Contains(line);
+    }
+
+    internal bool IsLineHidden(int line)
+    {
+        if (!IsFoldingEnabled || _foldedLines.Count == 0) return false;
+        EnsureFoldIndex();
+        return _foldVisibility.IsHidden(line);
     }
 
     // ===== duplicate line / selection =====
@@ -984,10 +1097,10 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
         var (line, _) = _document.ToPosition(CaretIndex);
         int start = _document.FromPosition(line, 0);
-        int end = line + 1 < _document.Lines.Length
+        int end = line + 1 < _document.LineCount
             ? _document.FromPosition(line + 1, 0)
-            : _document.Text.Length;
-        string slice = _document.Text[start..end];
+            : _document.Buffer.Length;
+        string slice = _document.Buffer.Substring(start, end - start);
         if (!slice.EndsWith('\n'))
             slice += "\n";
         _document.SetCaret(end);
@@ -1088,23 +1201,33 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     }
 
     private IEnumerable<string> DefaultKeywordCompletions(string prefix) =>
-        _syntaxRules?.KeywordLexemes
+        // TryOpenCompletion already removes duplicates after filtering. Doing
+        // so before matching builds a set of every keyword on each keystroke.
+        _syntaxRules?.Keywords.Select(rule => rule.Lexeme)
             .Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
         ?? [];
 
     private string PrefixAtCaret()
     {
-        string text = _document.Text;
+        var text = _document.Buffer;
         int i = CaretIndex;
         while (i > 0 && (char.IsLetterOrDigit(text[i - 1]) || text[i - 1] == '_'))
             i--;
-        return text[i..CaretIndex];
+        return text.Substring(i, CaretIndex - i);
     }
 
     private void AcceptCompletion()
     {
         if (!_completionOpen || _completionIndex < 0 || _completionIndex >= _completionItems.Count)
             return;
+
+        // Completion can remain open while host state changes. Re-check the
+        // editing policy at acceptance time, not only when the list is opened.
+        if (IsReadOnly || !IsCompletionEnabled || !IsEnabled)
+        {
+            CloseCompletion();
+            return;
+        }
 
         string item = _completionItems[_completionIndex];
         int start = CaretIndex - _completionPrefix.Length;
@@ -1212,7 +1335,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             case Key.Home when ctrl:
                 _document.SetCaret(0, shift); e.Handled = true; break;
             case Key.End when ctrl:
-                _document.SetCaret(_document.Text.Length, shift); e.Handled = true; break;
+                _document.SetCaret(_document.Buffer.Length, shift); e.Handled = true; break;
             case Key.Home:
                 _document.MoveToLineStart(shift); e.Handled = true; break;
             case Key.End:
@@ -1262,29 +1385,35 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         ClearComposition();
 
         Point local = ToLocal(e.Location);
-        float gutter = ShowLineNumbers ? GutterWidth : 0;
+        float gutter = ShowLineNumbers || IsFoldingEnabled ? GutterWidth : 0;
 
-        if (ShowLineNumbers && local.X < gutter)
+        if (gutter > 0 && local.X < gutter)
         {
             int line = LineAtLocalY(local.Y);
+
+            // The fold control is a separate hit target. Handle it before the
+            // line-number selection so clicking the disclosure triangle never
+            // changes the text selection or caret.
+            if (IsFoldingEnabled && local.X < Math.Min(gutter, Math.Max(18, GutterWidth * 0.4f)) &&
+                HasFoldStart(line))
+            {
+                ToggleFold(line);
+                e.Handled = true;
+                return;
+            }
+
+            if (!ShowLineNumbers)
+            {
+                e.Handled = true;
+                return;
+            }
+
             int start = _document.FromPosition(line, 0);
-            int end = line + 1 < _document.Lines.Length
+            int end = line + 1 < _document.LineCount
                 ? _document.FromPosition(line + 1, 0)
-                : _document.Text.Length;
+                : _document.Buffer.Length;
             _document.SetCaret(start);
             _document.SetCaret(end, extendSelection: true);
-
-            if (IsFoldingEnabled && local.X < Math.Max(14, GutterWidth * 0.35f))
-            {
-                foreach (FoldRegion fold in _folds)
-                {
-                    if (fold.StartLine == line)
-                    {
-                        ToggleFold(line);
-                        break;
-                    }
-                }
-            }
 
             e.Handled = true;
             return;
@@ -1297,11 +1426,33 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         e.Handled = true;
     }
 
+    private bool IsFoldMarkerAt(Point absolute)
+    {
+        if (!IsFoldingEnabled) return false;
+
+        Point local = ToLocal(absolute);
+        float gutter = ShowLineNumbers || IsFoldingEnabled ? GutterWidth : 0;
+        float hitWidth = Math.Min(gutter, Math.Max(18, GutterWidth * 0.4f));
+
+        if (local.X < 0 || local.X >= hitWidth || local.Y < 0 || local.Y >= LocalBounds.Height)
+            return false;
+
+        int line = LineAtLocalY(local.Y);
+        return HasFoldStart(line);
+    }
+
     protected override void OnMouseMove(MouseMoveEventArgs e)
     {
+        Cursor = IsFoldMarkerAt(e.Location) ? CursorKind.Hand : CursorKind.IBeam;
+
         if (!_dragging) return;
         _document.SetCaret(IndexFromPoint(e.Location), extendSelection: true);
         e.Handled = true;
+    }
+
+    protected override void OnMouseExit(MouseMoveEventArgs e)
+    {
+        Cursor = CursorKind.IBeam;
     }
 
     protected override void OnMouseUp(MouseButtonEventArgs e)
@@ -1313,6 +1464,12 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         }
     }
 
+    protected override void OnPointerCanceled(PointerCancelEventArgs e)
+    {
+        base.OnPointerCanceled(e);
+        _dragging = false;
+    }
+
     private int LineAtLocalY(float localY)
     {
         float lineHeight = TextMeasurer.LineHeight(EffectiveFont);
@@ -1321,16 +1478,22 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         return VisualToDocumentLine(visual);
     }
 
-    private int VisualToDocumentLine(int visualIndex)
+    internal int VisibleLinesBefore(int line)
     {
-        int visual = 0;
-        for (int line = 0; line < _document.Lines.Length; line++)
-        {
-            if (IsLineHidden(line)) continue;
-            if (visual == visualIndex) return line;
-            visual++;
-        }
-        return Math.Max(0, _document.Lines.Length - 1);
+        if (_foldedLines.Count == 0 || !IsFoldingEnabled) return line;
+        EnsureFoldIndex();
+        return _foldVisibility.VisibleBefore(line);
+    }
+
+    internal int VisualToDocumentLine(int visualIndex)
+    {
+        int lineCount = _document.LineCount;
+        if (_foldedLines.Count == 0 || !IsFoldingEnabled)
+            return Math.Min(visualIndex, lineCount - 1);
+
+        EnsureFoldIndex();
+        int visibleCount = _foldVisibility.VisibleBefore(lineCount);
+        return _foldVisibility.ToDocumentLine(Math.Min(visualIndex, visibleCount - 1));
     }
 
     /// <summary>Document index under a form-space point — same contract as TextBox.IndexFromPoint.</summary>
@@ -1338,11 +1501,11 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     {
         Point local = ToLocal(absolute);
         Font font = EffectiveFont;
-        float gutter = ShowLineNumbers ? GutterWidth : 0;
+        float gutter = ShowLineNumbers || IsFoldingEnabled ? GutterWidth : 0;
 
         int line = LineAtLocalY(local.Y);
         int lineStart = _document.FromPosition(line, 0);
-        string lineText = line < _document.Lines.Length ? _document.Lines[line] : string.Empty;
+        string lineText = line < _document.LineCount ? _document.GetLineText(line) : string.Empty;
 
         float x = local.X - gutter - Padding.Left;
         if (x <= 0 || lineText.Length == 0)
@@ -1350,16 +1513,13 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
         TextLineLayout layout = TextMeasurer.LayOutLine(lineText, font, Core.Text.FlowDirection.LeftToRight);
         int column = layout.IndexAt(x);
-        return Math.Min(lineStart + column, _document.Text.Length);
+        return Math.Min(lineStart + column, _document.Buffer.Length);
     }
 
     private float MaxScrollY()
     {
         float lineHeight = TextMeasurer.LineHeight(EffectiveFont);
-        int visible = 0;
-        string[] lines = _document.Lines;
-        for (int i = 0; i < lines.Length; i++)
-            if (!IsLineHidden(i)) visible++;
+        int visible = VisibleLinesBefore(_document.LineCount);
         float content = visible * lineHeight + Padding.Vertical;
         return Math.Max(0, content - LocalBounds.Height);
     }
@@ -1402,68 +1562,69 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     protected override void DrawContent(Graphics g)
     {
         Rectangle bounds = LocalBounds;
-        float gutter = ShowLineNumbers ? GutterWidth : 0;
+        float gutter = ShowLineNumbers || IsFoldingEnabled ? GutterWidth : 0;
         Font font = EffectiveFont;
         float lineHeight = TextMeasurer.LineHeight(font);
-        string[] lines = _document.Lines;
+        int lineCount = _document.LineCount;
         Color textColor = ResolveEditorTextColor();
 
-        if (ShowLineNumbers)
-        {
+        if (gutter > 0)
             g.FillRectangle(new Rectangle(0, 0, gutter, bounds.Height), GutterBackground);
-        }
 
         g.Save();
         g.ClipRect(new Rectangle(gutter, 0, bounds.Width - gutter, bounds.Height));
 
-        float y = Padding.Top - _scrollY;
-        int digits = Math.Max(2, (int)Math.Log10(Math.Max(1, lines.Length)) + 1);
+        int visibleCount = VisibleLinesBefore(lineCount);
+        // Collapsing a large block or resizing can leave the old scroll offset
+        // past the end. Clamp before calculating the visible row interval.
+        _scrollY = Math.Clamp(_scrollY, 0, Math.Max(0, visibleCount * lineHeight + Padding.Vertical - bounds.Height));
+        float originY = Padding.Top - _scrollY;
+        int first = Math.Clamp((int)Math.Ceiling(-originY / lineHeight) - 1, 0, visibleCount);
+        int last = Math.Clamp((int)Math.Floor((bounds.Height - originY) / lineHeight), -1, visibleCount - 1);
+        int digits = Math.Max(2, (int)Math.Log10(Math.Max(1, lineCount)) + 1);
 
-        for (int line = 0; line < lines.Length; line++)
+        LastDrawnLineCount = 0;
+        for (int visual = first; visual <= last; visual++)
         {
-            if (IsLineHidden(line)) continue;
+            int line = VisualToDocumentLine(visual);
+            float y = originY + visual * lineHeight;
+            int lineStart = _document.FromPosition(line, 0);
+            string lineText = _document.GetLineText(line);
+            int lineLen = lineText.Length;
 
-            if (y + lineHeight >= 0 && y <= bounds.Height)
-            {
-                int lineStart = _document.FromPosition(line, 0);
-                int lineLen = lines[line].Length;
+            DrawLineHighlights(g, lineStart, lineLen, lineText, gutter + Padding.Left, y, lineHeight, font);
 
-                DrawLineHighlights(g, lineStart, lineLen, gutter + Padding.Left, y, lineHeight, font);
-
-                // syntax-coloured runs
-                DrawSyntaxLine(g, lineStart, lineLen, lines[line], gutter + Padding.Left, y, lineHeight, font, textColor);
-
-                if (ShowLineNumbers)
-                {
-                    // line numbers are drawn outside the text clip — restore after loop
-                }
-            }
-
-            y += lineHeight;
+            // syntax-coloured runs
+            DrawSyntaxLine(g, lineStart, lineLen, lineText, gutter + Padding.Left, y, lineHeight, font, textColor);
+            LastDrawnLineCount++;
         }
 
         g.Restore();
 
         // line numbers + fold markers over the gutter
-        if (ShowLineNumbers)
+        if (gutter > 0)
         {
-            y = Padding.Top - _scrollY;
-            for (int line = 0; line < lines.Length; line++)
+            for (int visual = first; visual <= last; visual++)
             {
-                if (IsLineHidden(line)) continue;
-                if (y + lineHeight >= 0 && y <= bounds.Height)
+                int line = VisualToDocumentLine(visual);
+                float y = originY + visual * lineHeight;
+                if (ShowLineNumbers)
                 {
                     string num = (line + 1).ToString(CultureInfo.CurrentCulture).PadLeft(digits);
                     float numX = gutter - 8 - TextMeasurer.Current.MeasureText(num, font).Width;
                     g.DrawText(num, new Point(Math.Max(4, numX), y), LineNumberColor, font);
-
-                    if (IsFoldingEnabled && _folds.Any(f => f.StartLine == line))
-                    {
-                        string mark = _foldedLines.Contains(line) ? "+" : "−";
-                        g.DrawText(mark, new Point(2, y), LineNumberColor, font);
-                    }
                 }
-                y += lineHeight;
+
+                if (IsFoldingEnabled && HasFoldStart(line))
+                {
+                    // Draw a disclosure triangle rather than a text glyph:
+                    // its shape and alignment must not depend on the font.
+                    float centerY = y + lineHeight * 0.5f;
+                    Point[] marker = _foldedLines.Contains(line)
+                        ? [new Point(5, centerY - 4), new Point(5, centerY + 4), new Point(11, centerY)]
+                        : [new Point(4, centerY - 2.5f), new Point(12, centerY - 2.5f), new Point(8, centerY + 3.5f)];
+                    g.FillPolygon(marker, LineNumberColor);
+                }
             }
         }
 
@@ -1474,11 +1635,11 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             DrawCompletion(g, gutter, font, lineHeight);
     }
 
-    private void DrawLineHighlights(Graphics g, int lineStart, int lineLen, float x0, float y, float lineHeight, Font font)
+    internal int LastDrawnLineCount { get; private set; }
+
+    private void DrawLineHighlights(Graphics g, int lineStart, int lineLen, string lineText, float x0, float y, float lineHeight, Font font)
     {
-        if (lineLen < 0) return;
-        int take = Math.Min(lineLen, Math.Max(0, _document.Text.Length - lineStart));
-        string lineText = take == 0 ? string.Empty : _document.Text.Substring(lineStart, take);
+        if (lineLen < 0 || (SelectionLength == 0 && string.IsNullOrEmpty(_occurrenceTerm))) return;
         TextLineLayout layout = TextMeasurer.LayOutLine(lineText, font, Core.Text.FlowDirection.LeftToRight);
 
         int selA = SelectionStart;
@@ -1585,12 +1746,10 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         var (line, col) = _document.ToPosition(CaretIndex);
         if (IsLineHidden(line)) return;
 
-        int visualLine = 0;
-        for (int i = 0; i < line; i++)
-            if (!IsLineHidden(i)) visualLine++;
+        int visualLine = VisibleLinesBefore(line);
 
         float y = Padding.Top - _scrollY + visualLine * lineHeight;
-        string lineText = line < _document.Lines.Length ? _document.Lines[line] : string.Empty;
+        string lineText = line < _document.LineCount ? _document.GetLineText(line) : string.Empty;
         TextLineLayout layout = TextMeasurer.LayOutLine(lineText, font, Core.Text.FlowDirection.LeftToRight);
         float x = gutter + Padding.Left + layout.CaretX(Math.Clamp(col, 0, lineText.Length));
 
@@ -1613,13 +1772,11 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     private void DrawCompletion(Graphics g, float gutter, Font font, float lineHeight)
     {
         var (line, col) = _document.ToPosition(CaretIndex);
-        int visualLine = 0;
-        for (int i = 0; i < line; i++)
-            if (!IsLineHidden(i)) visualLine++;
+        int visualLine = VisibleLinesBefore(line);
 
         float y = Padding.Top - _scrollY + (visualLine + 1) * lineHeight;
         int lineStart = _document.FromPosition(line, 0);
-        float x = gutter + Padding.Left + Measure(_document.Text, lineStart, col, font);
+        float x = gutter + Padding.Left + Measure(_document.Buffer, lineStart, col, font);
 
         float width = 220;
         float height = Math.Min(8, _completionItems.Count) * lineHeight + 4;
@@ -1636,7 +1793,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         }
     }
 
-    private static float Measure(string text, int start, int length, Font font)
+    private static float Measure(GapTextBuffer text, int start, int length, Font font)
     {
         if (length <= 0 || start >= text.Length) return 0;
         length = Math.Min(length, text.Length - start);
@@ -1649,9 +1806,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     {
         float lineHeight = TextMeasurer.LineHeight(EffectiveFont);
         var (line, _) = _document.ToPosition(CaretIndex);
-        int visual = 0;
-        for (int i = 0; i < line; i++)
-            if (!IsLineHidden(i)) visual++;
+        int visual = VisibleLinesBefore(line);
 
         float caretY = visual * lineHeight;
         float view = Math.Max(0, LocalBounds.Height);
@@ -1680,7 +1835,13 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         FoldParserState State,
         OpenBraceNode? OpenBraces);
 
-    private sealed record OpenBraceNode(int Line, int Index, OpenBraceNode? Parent);
+    private sealed class OpenBraceNode(int line, int index, OpenBraceNode? parent)
+    {
+        internal int Line { get; set; } = line;
+        internal int Index { get; set; } = index;
+        internal OpenBraceNode? Parent { get; } = parent;
+        internal long ShiftStamp { get; set; }
+    }
     /// <inheritdoc />
     protected override List<MenuItem>? GetDefaultContextMenu()
     {
@@ -1698,7 +1859,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             Command(ZfText.Copy, selection, CopySelection, Key.C),
             Command(ZfText.Paste, editable, Paste, Key.V),
             MenuItem.Separator,
-            Command(ZfText.SelectAll, _document.Text.Length > 0, () => _document.SelectAll(), Key.A),
+            Command(ZfText.SelectAll, _document.Buffer.Length > 0, () => _document.SelectAll(), Key.A),
         ];
 
         static MenuItem Command(TextKey caption, bool enabled, Action run, Key key, KeyModifiers modifiers = KeyModifiers.Control)

@@ -122,7 +122,7 @@ public sealed class SkiaTextMeasurer : ITextMeasurer
         {
             Font font = run.Font ?? baseFont;
 
-            width += SkiaFontCache.GetLine(run.Text, font).Width;
+            width += SkiaFontCache.GetLine(run.Text, font, run.ResolvedRtl ?? false).Width;
 
             SKFontMetrics metrics = SkiaFontCache.Get(font).Metrics;
             ascent = Math.Max(ascent, -metrics.Ascent);

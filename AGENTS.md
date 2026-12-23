@@ -123,7 +123,8 @@ Only `src/ZeppelinForms` tracks its public API, in `PublicAPI.Shipped.txt` and
 - `CHANGELOG.md` has a section for the version being made (`<Version>` in
   `Directory.Build.props`).
   - *Breaking changes* come first, each with what to do instead.
-  - Then one heading per area, with what changed as the user sees it.
+  - Then one heading per area, with what changed as the user sees it. Follow the
+    0.20.0 entries for tone and formatting. Keep CI logs and benchmark runs in issues.
 - A new feature gets its page or section in `docs/wiki`, linked from `_Sidebar.md` and
   `Home.md`. Wiki links are page names without `.md`: `[Layout](Layout)`.
 - A new control or a visible feature gets a demo in the showcase:
@@ -133,7 +134,8 @@ Only `src/ZeppelinForms` tracks its public API, in `PublicAPI.Shipped.txt` and
 
 - File-scoped namespaces. `.cs` files are UTF-8 with a BOM, and an edit keeps the file's
   BOM and line endings as they are.
-- Comments and docs are in English.
+- Write comments, docs, issue titles and repository notes in English. A Russian
+  translation may follow the English description.
   - A comment says why the code is as it is, and often what went wrong before it was.
   - XML docs say what a member is for, in plain sentences.
 - **Keep the existing comments and `#region`s.** Remove one only when what it says is no
@@ -143,8 +145,8 @@ Only `src/ZeppelinForms` tracks its public API, in `PublicAPI.Shipped.txt` and
 
 ## What not to do
 
-- Don't commit, push, tag or open pull requests unless you are asked to: the maintainer
-  reviews and commits the changes himself.
+- With the maintainer's permission, commit and push to the agreed working branch.
+  Ask separately before tagging, opening or merging a pull request.
 - Don't edit `PublicAPI.Shipped.txt`, the analyzer release files of shipped versions, or
   the snapshots, unless the task is exactly that.
 - Don't silence a warning or a diagnostic to make the build pass. Fix its cause, or add the

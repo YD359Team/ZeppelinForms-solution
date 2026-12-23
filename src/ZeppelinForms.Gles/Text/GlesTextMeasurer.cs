@@ -69,7 +69,7 @@ public sealed class GlesTextMeasurer : ITextMeasurer
         {
             Font font = run.Font ?? baseFont;
 
-            width += LineBuilder.Get(run.Text, font).Width;
+            width += LineBuilder.Get(run.Text, font, run.ResolvedRtl ?? false).Width;
 
             FontMetrics metrics = MeasureFont(font);
             ascent = MathF.Max(ascent, metrics.Ascent);

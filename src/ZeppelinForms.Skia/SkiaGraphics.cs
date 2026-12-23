@@ -511,6 +511,7 @@ public sealed class SkiaGraphics : Graphics
         if (string.IsNullOrEmpty(text)) return;
 
         CachedLine line = SkiaFontCache.GetLine(text, font, IsRightToLeft);
+        using CachedLine? temporary = text.Length > TextLineLayout.MaxCachedLength ? line : null;
 
         // the outline goes under the glyphs: the fill then covers its inner half
         DrawOutline(line, position.X, position.Y);
@@ -542,6 +543,7 @@ public sealed class SkiaGraphics : Graphics
         // the width is computed from the same pieces as the drawing, otherwise
         // the alignment drifts on lines with emoji
         CachedLine line = SkiaFontCache.GetLine(text, font, IsRightToLeft);
+        using CachedLine? temporary = text.Length > TextLineLayout.MaxCachedLength ? line : null;
         SKFontMetrics metrics = SkiaFontCache.Get(font).Metrics;
 
         // the line box of the font, not the ink of these letters: every text of the
@@ -561,6 +563,7 @@ public sealed class SkiaGraphics : Graphics
         if (string.IsNullOrEmpty(text)) return;
 
         CachedLine line = SkiaFontCache.GetLine(text, font, IsRightToLeft);
+        using CachedLine? temporary = text.Length > TextLineLayout.MaxCachedLength ? line : null;
         SKRect bounds = line.Bounds;
 
         float baselineY = vAlign switch
@@ -692,7 +695,7 @@ public sealed class SkiaGraphics : Graphics
         {
             Font font = run.Font ?? baseFont;
 
-            totalWidth += SkiaFontCache.GetLine(run.Text, font, IsRightToLeft).Width;
+            totalWidth += SkiaFontCache.GetLine(run.Text, font, run.ResolvedRtl ?? IsRightToLeft).Width;
 
             SKFontMetrics metrics = SkiaFontCache.Get(font).Metrics;
             maxAscent = Math.Max(maxAscent, -metrics.Ascent);
@@ -724,7 +727,8 @@ public sealed class SkiaGraphics : Graphics
             Font font = run.Font ?? baseFont;
             Color color = run.Color ?? baseColor;
 
-            CachedLine line = SkiaFontCache.GetLine(run.Text, font, IsRightToLeft);
+            CachedLine line = SkiaFontCache.GetLine(run.Text, font, run.ResolvedRtl ?? IsRightToLeft);
+            using CachedLine? temporary = run.Text.Length > TextLineLayout.MaxCachedLength ? line : null;
 
             float runStart = x;
             float runWidth = line.Width;

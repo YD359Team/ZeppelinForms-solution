@@ -123,7 +123,7 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
             // to Text, so the binding has to be pushed from here. A write through
             // the property notifies on its own path — here it would be a duplicate
             if (!_writingText)
-                NotifyBoundValueChanged(TextProperty, _document.Text);
+                NotifyDocumentChanged(TextProperty, _document);
 
             TextChanged?.Invoke(this, EventArgs.Empty);
 
@@ -464,8 +464,8 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
     /// the caret at the end of them; a length of 0 just puts the caret there.</summary>
     public void Select(int start, int length)
     {
-        int from = Math.Clamp(start, 0, _document.Text.Length);
-        int to = Math.Clamp(start + length, 0, _document.Text.Length);
+        int from = Math.Clamp(start, 0, _document.Buffer.Length);
+        int to = Math.Clamp(start + length, 0, _document.Buffer.Length);
 
         _document.SetCaret(from);
         if (to != from) _document.SetCaret(to, extendSelection: true);
@@ -487,7 +487,7 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
 
         // an accepted empty field is an optional one left alone: nothing to praise
         ValidationState state = error is not null ? ValidationState.Error
-            : _document.Text.Length > 0 ? ValidationState.Success
+            : _document.Buffer.Length > 0 ? ValidationState.Success
             : ValidationState.None;
 
         SetValidation(state, error);
@@ -706,7 +706,7 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
     /// <summary>Index in the text → index in the displayed line. They differ under the password mask.</summary>
     private int ToDisplayIndex(int textIndex) =>
         PasswordChar is not null && !IsMultiline
-            ? TextElements.Count(_document.Text[..Math.Min(textIndex, _document.Text.Length)])
+            ? TextElements.Count(_document.Text[..Math.Min(textIndex, _document.Buffer.Length)])
             : textIndex;
 
     // ===== input method composition =====
@@ -783,6 +783,7 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
 
     private IReadOnlyList<TextRow>? _rows;
     private string? _rowsText;
+    private int _rowsRevision;
     private float _rowsWidth;
     private Font? _rowsFont;
     private FlowDirection _rowsDirection;
@@ -794,7 +795,7 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
     /// drawing, hit testing and the arrow keys all ask, often several times a frame.</summary>
     private IReadOnlyList<TextRow> Rows(float width)
     {
-        string text = WithComposition(IsMultiline ? _document.Text : DisplayText);
+        string? text = IsMultiline && !IsComposing ? null : WithComposition(DisplayText);
         bool wrap = WordWrap && IsMultiline && width > 0 && float.IsFinite(width);
         float key = wrap ? width : float.PositiveInfinity;
         Font font = EffectiveFont;
@@ -802,14 +803,14 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
         FlowDirection direction = EffectiveFlowDirection;
 
         if (_rows is not null && _rowsWidth == key && Equals(_rowsFont, font) && _rowsDirection == direction &&
-            string.Equals(_rowsText, text, StringComparison.Ordinal))
+            _rowsRevision == _document.Revision && string.Equals(_rowsText, text, StringComparison.Ordinal))
             return _rows;
 
         var rows = new List<TextRow>();
 
         if (!IsMultiline)
         {
-            rows.Add(new TextRow(0, text, EndsLine: true));
+            rows.Add(new TextRow(0, text!, EndsLine: true));
         }
         else
         {
@@ -820,8 +821,11 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
             WrapCache? cache = wrap ? WrapCacheFor(width, font, direction) : null;
             var breaks = wrap ? new Dictionary<string, List<(int Start, int Length)>>(StringComparer.Ordinal) : null;
 
-            foreach (string line in text.Split('\n'))
+            string[]? composed = text?.Split('\n');
+            int lineCount = composed?.Length ?? _document.LineCount;
+            for (int i = 0; i < lineCount; i++)
             {
+                string line = composed is null ? _document.GetLineText(i) : composed[i];
                 if (wrap && line.Length > 0)
                 {
                     if (!breaks!.TryGetValue(line, out List<(int Start, int Length)>? pieces) &&
@@ -844,6 +848,7 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
 
         _rows = rows;
         _rowsText = text;
+        _rowsRevision = _document.Revision;
         _rowsWidth = key;
         _rowsFont = font;
         _rowsDirection = direction;
@@ -1150,7 +1155,7 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
             // the next line comes up to where the caret stands, the gap filled; past the
             // last line there is nothing to bring up, and nothing changes
             case Key.Delete when !IsReadOnly && virtualBefore > 0:
-                if (_document.CaretIndex >= _document.Text.Length)
+                if (_document.CaretIndex >= _document.Buffer.Length)
                 {
                     _virtualSpaces = virtualBefore;
                     break;
@@ -1223,7 +1228,7 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
                 break;
 
             case Key.End when ctrl && IsMultiline:
-                _document.SetCaret(_document.Text.Length, shift);
+                _document.SetCaret(_document.Buffer.Length, shift);
                 break;
 
             case Key.Home:
@@ -1235,7 +1240,7 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
             case Key.End:
                 if (IsMultiline && WordWrap) MoveToRowEdge(end: true, shift);
                 else if (IsMultiline) _document.MoveToLineEnd(shift);
-                else _document.SetCaret(_document.Text.Length, shift);
+                else _document.SetCaret(_document.Buffer.Length, shift);
                 break;
 
             case Key.A when ctrl:
@@ -1474,7 +1479,7 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
         }
 
         // a hint instead of the text while the field is empty and not focused
-        if (_document.Text.Length == 0 && !IsFocused && !string.IsNullOrEmpty(Watermark))
+        if (_document.Buffer.Length == 0 && !IsFocused && !string.IsNullOrEmpty(Watermark))
         {
             g.DrawTextLine(Watermark,
                 new Rectangle(new Point(content.X, blockTop), new Size(content.Width, lineHeight)),
@@ -1565,7 +1570,7 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
 
         // the end of a line of the text, not of a row the wrap made, and not after
         // the last line: there is no line break there
-        if (IsMultiline && row.EndsLine && row.Start + text.Length < _document.Text.Length)
+        if (IsMultiline && row.EndsLine && row.Start + text.Length < _document.Buffer.Length)
         {
             // where the caret at the line's end stands: the right end of a left-to-right
             // line, the left end of a right-to-left one

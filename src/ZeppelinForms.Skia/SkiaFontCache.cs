@@ -290,6 +290,9 @@ internal static class SkiaFontCache
 
         GenerationalCache<(string Text, Font Font, bool RightToLeft), CachedLine> lines = Lines;
 
+        if (text.Length > TextLineLayout.MaxCachedLength)
+            return BuildLine(WithoutTabs(text), font, rightToLeft);
+
         var key = (text, font, rightToLeft);
 
         if (lines.TryGet(key, out CachedLine? cached))

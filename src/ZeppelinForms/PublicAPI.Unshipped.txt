@@ -1,1 +1,6 @@
 #nullable enable
+ZeppelinForms.Forms.Controls.Text.CodeEdit.CollapseAllFolds() -> void
+override ZeppelinForms.Forms.Controls.Text.CodeEdit.OnMouseExit(ZeppelinForms.Input.Mouse.MouseMoveEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Text.CodeEdit.OnPointerCanceled(ZeppelinForms.Input.Pointer.PointerCancelEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Text.DocumentEdit.OnPointerCanceled(ZeppelinForms.Input.Pointer.PointerCancelEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Text.RichTextBox.OnPointerCanceled(ZeppelinForms.Input.Pointer.PointerCancelEventArgs! e) -> void

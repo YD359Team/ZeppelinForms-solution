@@ -201,12 +201,158 @@ public sealed class NewTextControlsTests
 [Collection("Platform")]
 public sealed class NewTextEditorTests
 {
+        private static void AssertPointerCancellationStopsDrag(
+            UIElement editor, Point downOffset, Point dragOffset, Point afterCancelOffset,
+            Func<int> getCaret, Func<int> getSelectionLength)
+        {
+            Form form = Show(editor);
+            Point origin = editor.GetAbsolutePosition();
+            Point down = new(origin.X + downOffset.X, origin.Y + downOffset.Y);
+            Point duringDrag = new(origin.X + dragOffset.X, origin.Y + dragOffset.Y);
+            Point afterCancel = new(origin.X + afterCancelOffset.X, origin.Y + afterCancelOffset.Y);
+
+            form.OnPointerDown(down);
+            form.OnPointerMove(duringDrag);
+
+            int caretAfterDrag = getCaret();
+            int selectionAfterDrag = getSelectionLength();
+            Assert.True(selectionAfterDrag > 0);
+
+            form.OnPointerCancel(Form.MousePointerId);
+            HeadlessInput.MoveMouse(form, afterCancel.X, afterCancel.Y);
+
+            Assert.Equal(caretAfterDrag, getCaret());
+            Assert.Equal(selectionAfterDrag, getSelectionLength());
+        }
+
+        private sealed class TextPointRecorder : HeadlessGraphics
+        {
+            public List<string> Texts { get; } = [];
+
+            public override void DrawText(string text, Point position, Color color, Font font) =>
+                Texts.Add(text);
+        }
+
+        private sealed class MemoryClipboard : ZeppelinForms.IClipboard
+        {
+            public string? Text { get; private set; }
+            public string? GetText() => Text;
+            public void SetText(string text) => Text = text;
+        }
+
         private static Form Show(UIElement content)
         {
             var form = new Form { Size = new Size(640, 480), Content = content };
             new HeadlessPlatform().CreateWindow(form);
             form.UpdateLayout();
             return form;
+        }
+
+        [Fact]
+        public void CodeEditClipboardCommandsCopyCutAndPasteAndRespectReadOnly()
+        {
+            ZeppelinForms.IClipboard previous = ZeppelinForms.Clipboard.Current;
+            var clipboard = new MemoryClipboard();
+            ZeppelinForms.Clipboard.Current = clipboard;
+
+            try
+            {
+                var edit = new CodeEdit { Text = "abcdef", Size = new Size(400, 200) };
+                Form form = Show(edit);
+                HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 60, edit.GetAbsolutePosition().Y + 10);
+                edit.Document.SetCaret(2);
+                edit.Document.SetCaret(4, extendSelection: true);
+
+                HeadlessInput.PressKey(form, Key.C, KeyModifiers.Control);
+                Assert.Equal("cd", clipboard.Text);
+
+                HeadlessInput.PressKey(form, Key.X, KeyModifiers.Control);
+                Assert.Equal("abef", edit.Text);
+                Assert.Equal("cd", clipboard.Text);
+
+                clipboard.SetText("XY");
+                HeadlessInput.PressKey(form, Key.V, KeyModifiers.Control);
+                Assert.Equal("abXYef", edit.Text);
+
+                edit.IsReadOnly = true;
+                edit.Document.SetCaret(2);
+                edit.Document.SetCaret(4, extendSelection: true);
+                HeadlessInput.PressKey(form, Key.X, KeyModifiers.Control);
+                HeadlessInput.PressKey(form, Key.V, KeyModifiers.Control);
+
+                Assert.Equal("abXYef", edit.Text);
+                Assert.Equal("XY", clipboard.Text);
+            }
+            finally
+            {
+                ZeppelinForms.Clipboard.Current = previous;
+            }
+        }
+
+        [Fact]
+        public void CodeEditStopsSelectionDragAfterPointerCancellation()
+        {
+            var edit = new CodeEdit
+            {
+                Text = string.Join("\n", Enumerable.Repeat("abcdefghij", 10)),
+                Size = new Size(400, 200),
+            };
+
+            AssertPointerCancellationStopsDrag(
+                edit, new Point(60, 10), new Point(120, 40), new Point(180, 70),
+                () => edit.CaretIndex, () => edit.SelectionLength);
+        }
+
+        [Fact]
+        public void RichTextBoxStopsSelectionDragAfterPointerCancellation()
+        {
+            var edit = new RichTextBox
+            {
+                Text = string.Join("\n", Enumerable.Repeat("abcdefghij", 10)),
+                Size = new Size(400, 200),
+            };
+
+            AssertPointerCancellationStopsDrag(
+                edit, new Point(10, 10), new Point(100, 40), new Point(180, 70),
+                () => edit.CaretIndex, () => edit.SelectionLength);
+        }
+
+        [Fact]
+        public void DocumentEditStopsSelectionDragAfterPointerCancellation()
+        {
+            var edit = new DocumentEdit
+            {
+                Text = string.Join("\n", Enumerable.Repeat("abcdefghij", 30)),
+                Size = new Size(400, 200),
+            };
+
+            AssertPointerCancellationStopsDrag(
+                edit, new Point(100, 100), new Point(180, 150), new Point(240, 170),
+                () => edit.CaretIndex, () => edit.SelectionLength);
+        }
+
+        [Fact]
+        public void CodeEditMouseWheelScrollsTheVisibleLineNumbers()
+        {
+            var edit = new CodeEdit
+            {
+                Text = string.Join("\n", Enumerable.Range(0, 20).Select(i => $"line{i}")),
+                Size = new Size(400, 100),
+            };
+            Form form = Show(edit);
+            Point origin = edit.GetAbsolutePosition();
+
+            var before = new TextPointRecorder();
+            ElementTreeRenderer.Draw(form.Content!, before);
+            Assert.Contains(" 1", before.Texts);
+
+            form.OnMouseWheel(new Point(origin.X + 100, origin.Y + 50), -120);
+
+            var after = new TextPointRecorder();
+            ElementTreeRenderer.Draw(form.Content!, after);
+
+            Assert.DoesNotContain(" 1", after.Texts);
+            Assert.Contains(" 4", after.Texts);
         }
 
         [Fact]
@@ -232,6 +378,39 @@ public sealed class NewTextEditorTests
             edit.DuplicateLineOrSelection();
 
             Assert.Equal("abcdcdef", edit.Text);
+        }
+
+        [Fact]
+        public void CodeEditSupportsShiftSelectionAndSelectAllFromTheKeyboard()
+        {
+            var edit = new CodeEdit { Text = "alpha\nbeta", Size = new Size(400, 200) };
+            Form form = Show(edit);
+            HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 60, edit.GetAbsolutePosition().Y + 10);
+            edit.Document.SetCaret(3);
+
+            HeadlessInput.PressKey(form, Key.Left, KeyModifiers.Shift);
+
+            Assert.Equal("p", edit.SelectedText);
+            Assert.Equal(1, edit.SelectionLength);
+
+            HeadlessInput.PressKey(form, Key.A, KeyModifiers.Control);
+
+            Assert.Equal("alpha\nbeta", edit.SelectedText);
+            Assert.Equal(edit.Text.Length, edit.SelectionLength);
+        }
+
+        [Fact]
+        public void CodeEditReadOnlyModeBlocksKeyboardDeletionButKeepsSelection()
+        {
+            var edit = new CodeEdit { Text = "keep me", IsReadOnly = true, Size = new Size(400, 200) };
+            Form form = Show(edit);
+            HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 60, edit.GetAbsolutePosition().Y + 10);
+            HeadlessInput.PressKey(form, Key.A, KeyModifiers.Control);
+
+            HeadlessInput.PressKey(form, Key.Backspace);
+
+            Assert.Equal("keep me", edit.Text);
+            Assert.Equal("keep me", edit.SelectedText);
         }
 
         private sealed class CaretColorRecorder : HeadlessGraphics
@@ -268,6 +447,121 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+        public void CodeEditCompletionCanNavigateAndAcceptAnItemWithTheKeyboard()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "he",
+                Size = new Size(400, 200),
+                CompletionProvider = _ => ["hello", "help"],
+            };
+            Form form = Show(edit);
+            HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 60, edit.GetAbsolutePosition().Y + 10);
+            edit.Document.SetCaret(2);
+            HeadlessInput.PressKey(form, Key.Space, KeyModifiers.Control);
+            HeadlessInput.PressKey(form, Key.Down);
+            HeadlessInput.PressKey(form, Key.Enter);
+
+            Assert.Equal("help", edit.Text);
+            Assert.Equal(4, edit.CaretIndex);
+        }
+
+        [Fact]
+        public void CodeEditCompletionCanBeDismissedWithoutChangingTheDocument()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "he",
+                Size = new Size(400, 200),
+                CompletionProvider = _ => ["hello"],
+            };
+            Form form = Show(edit);
+            HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 60, edit.GetAbsolutePosition().Y + 10);
+            edit.Document.SetCaret(2);
+            HeadlessInput.PressKey(form, Key.Space, KeyModifiers.Control);
+
+            var opened = new CaretColorRecorder();
+            ElementTreeRenderer.Draw(form.Content!, opened);
+            Assert.Contains(opened.Fills, fill => fill.Bounds.Width == 220);
+
+            HeadlessInput.PressKey(form, Key.Escape);
+
+            var closed = new CaretColorRecorder();
+            ElementTreeRenderer.Draw(form.Content!, closed);
+            Assert.DoesNotContain(closed.Fills, fill => fill.Bounds.Width == 220);
+            Assert.Equal("he", edit.Text);
+        }
+
+        [Fact]
+        public void CodeEditCompletionClosesWhenCaretMovesByAWord()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "foo he",
+                Size = new Size(400, 200),
+                CompletionProvider = _ => ["hello"],
+            };
+            Form form = Show(edit);
+            HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 60, edit.GetAbsolutePosition().Y + 10);
+            edit.Document.SetCaret(edit.Text.Length);
+            HeadlessInput.PressKey(form, Key.Space, KeyModifiers.Control);
+
+            HeadlessInput.PressKey(form, Key.Left, KeyModifiers.Control);
+
+            var recorder = new CaretColorRecorder();
+            ElementTreeRenderer.Draw(form.Content!, recorder);
+
+            Assert.DoesNotContain(recorder.Fills, fill => fill.Bounds.Width == 220);
+            Assert.Equal("foo he", edit.Text);
+        }
+
+        [Fact]
+        public void CodeEditCompletionCannotEditAfterReadOnlyIsEnabled()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "he",
+                Size = new Size(400, 200),
+                CompletionProvider = _ => ["hello"],
+            };
+            Form form = Show(edit);
+            HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 60, edit.GetAbsolutePosition().Y + 10);
+            edit.Document.SetCaret(2);
+            HeadlessInput.PressKey(form, Key.Space, KeyModifiers.Control);
+
+            edit.IsReadOnly = true;
+            HeadlessInput.PressKey(form, Key.Enter);
+
+            Assert.Equal("he", edit.Text);
+            var recorder = new CaretColorRecorder();
+            ElementTreeRenderer.Draw(form.Content!, recorder);
+            Assert.DoesNotContain(recorder.Fills, fill => fill.Bounds.Width == 220);
+        }
+
+        [Fact]
+        public void CodeEditCompletionCannotEditAfterCompletionIsDisabled()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "he",
+                Size = new Size(400, 200),
+                CompletionProvider = _ => ["hello"],
+            };
+            Form form = Show(edit);
+            HeadlessInput.Click(form, edit.GetAbsolutePosition().X + 60, edit.GetAbsolutePosition().Y + 10);
+            edit.Document.SetCaret(2);
+            HeadlessInput.PressKey(form, Key.Space, KeyModifiers.Control);
+
+            edit.IsCompletionEnabled = false;
+            HeadlessInput.PressKey(form, Key.Tab);
+
+            Assert.Equal("he", edit.Text);
+            var recorder = new CaretColorRecorder();
+            ElementTreeRenderer.Draw(form.Content!, recorder);
+            Assert.DoesNotContain(recorder.Fills, fill => fill.Bounds.Width == 220);
+        }
+
+        [Fact]
         public void CodeEditUsesAReadableCaretColorOnADarkTheme()
         {
             var edit = new CodeEdit { Text = "x", Size = new Size(400, 200) };
@@ -295,6 +589,134 @@ public sealed class NewTextEditorTests
 
             Assert.DoesNotContain(edit.FoldRegions, fold => fold.StartLine == 1);
             Assert.Contains(edit.FoldRegions, fold => fold.StartLine == 5 && fold.EndLine == 7);
+        }
+
+        private sealed class FoldMarkerRecorder : HeadlessGraphics
+        {
+            public List<Point[]> Polygons { get; } = [];
+
+            public override void FillPolygon(ReadOnlySpan<Point> points, Color color) =>
+                Polygons.Add(points.ToArray());
+        }
+
+        [Fact]
+        public void CodeEditDrawsDisclosureTrianglesForExpandedAndCollapsedRegions()
+        {
+            var edit = new CodeEdit { Text = "{\n  body\n}\n", Size = new Size(400, 200) };
+            Form form = Show(edit);
+
+            var expanded = new FoldMarkerRecorder();
+            ElementTreeRenderer.Draw(form.Content!, expanded);
+            Assert.Contains(expanded.Polygons, polygon => polygon.Length == 3);
+
+            edit.ToggleFold(0);
+
+            var collapsed = new FoldMarkerRecorder();
+            ElementTreeRenderer.Draw(form.Content!, collapsed);
+            Assert.Contains(collapsed.Polygons, polygon => polygon.Length == 3);
+        }
+
+        [Fact]
+        public void CodeEditTogglesFoldWhenItsGutterMarkerIsClickedWithoutSelectingTheLine()
+        {
+            var edit = new CodeEdit { Text = "{\n  body\n}\n", Size = new Size(400, 200) };
+            Form form = Show(edit);
+            Point origin = edit.GetAbsolutePosition();
+
+            HeadlessInput.Click(form, origin.X + 8, origin.Y + 8);
+
+            Assert.Contains(0, edit.FoldedLineStarts);
+            Assert.Equal(0, edit.SelectionLength);
+
+            HeadlessInput.Click(form, origin.X + 8, origin.Y + 8);
+
+            Assert.DoesNotContain(0, edit.FoldedLineStarts);
+        }
+
+        [Fact]
+        public void CodeEditShowsHandCursorOverFoldMarker()
+        {
+            var edit = new CodeEdit { Text = "{\n  body\n}\n", Size = new Size(400, 200) };
+            Form form = Show(edit);
+            Point origin = edit.GetAbsolutePosition();
+
+            HeadlessInput.MoveMouse(form, origin.X + 8, origin.Y + 8);
+
+            Assert.Equal(CursorKind.Hand, edit.Cursor);
+        }
+
+        [Fact]
+        public void CodeEditSelectsTheClickedLineFromTheLineNumberGutter()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "first\nsecond\nthird",
+                ShowLineNumbers = true,
+                Size = new Size(400, 200),
+            };
+            Form form = Show(edit);
+            Point origin = edit.GetAbsolutePosition();
+            float lineHeight = TextMeasurer.LineHeight(edit.Font ?? Font.Monospace);
+
+            HeadlessInput.Click(form, origin.X + 30, origin.Y + lineHeight + 2);
+
+            Assert.Equal("second\n", edit.SelectedText);
+        }
+
+        [Fact]
+        public void CodeEditFoldingRemainsAvailableWhenLineNumbersAreHidden()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "{\n  body\n}\n",
+                ShowLineNumbers = false,
+                IsFoldingEnabled = true,
+                Size = new Size(400, 200),
+            };
+            Form form = Show(edit);
+            Point origin = edit.GetAbsolutePosition();
+
+            HeadlessInput.Click(form, origin.X + 8, origin.Y + 8);
+
+            Assert.Contains(0, edit.FoldedLineStarts);
+        }
+
+        [Fact]
+        public void CodeEditToggleFoldIgnoresInvalidLinesAndDisabledFolding()
+        {
+            var edit = new CodeEdit { Text = "{\n  body\n}\n", Size = new Size(400, 200) };
+            Show(edit);
+
+            Assert.Contains(edit.FoldRegions, fold => fold.StartLine == 0);
+
+            edit.ToggleFold(-1);
+            edit.ToggleFold(100);
+
+            Assert.Empty(edit.FoldedLineStarts);
+
+            edit.IsFoldingEnabled = false;
+            edit.ToggleFold(0);
+
+            Assert.Empty(edit.FoldedLineStarts);
+        }
+
+        [Fact]
+        public void CodeEditCollapseAllAndExpandAllOperateOnEveryRegion()
+        {
+            var edit = new CodeEdit
+            {
+                Text = "{\n  {\n    inner\n  }\n}\n",
+                Size = new Size(400, 200),
+            };
+            Show(edit);
+
+            edit.CollapseAllFolds();
+
+            Assert.Equal(2, edit.FoldedLineStarts.Count);
+
+            edit.ExpandAllFolds();
+
+            Assert.Empty(edit.FoldedLineStarts);
         }
 
         [Fact]
@@ -700,6 +1122,118 @@ public sealed class NewTextEditorTests
         }
 
         [Fact]
+    public void RichTextDocumentMeasuresAndLaysOutEachFontRun()
+    {
+        var document = new RichTextDocument { Content = "abcd" };
+        Font baseFont = Font.Default.WithSize(12);
+        Size plain = document.MeasureLine(0, 4, baseFont);
+        Assert.Equal(plain.Height, document.MeasureLineHeight(0, 4, baseFont), 2);
+
+        document.ApplyStyle(2, 2, RichTextStyle.Empty with
+        {
+            FontSize = 30,
+            FontFamily = "monospace",
+        });
+
+        Size styled = document.MeasureLine(0, 4, baseFont);
+        Assert.Equal(styled.Height, document.MeasureLineHeight(0, 4, baseFont), 2);
+        TextLineLayout layout = document.LayoutLine(0, 4, baseFont, FlowDirection.LeftToRight);
+
+        Assert.True(styled.Width > plain.Width);
+        Assert.True(styled.Height > plain.Height);
+        Assert.Equal(styled.Width, layout.Width, 2);
+        Assert.Equal(layout.Width, layout.CaretX(4), 2);
+        var selected = layout.SelectionBounds(2, 4);
+        Assert.Single(selected);
+        Assert.True(selected[0].Right - selected[0].Left > plain.Width / 2f);
+        Assert.Equal("monospace", document.GetStyleAt(2).FontFamily);
+
+        var bidiDocument = new RichTextDocument { Content = "abc אבג" };
+        bidiDocument.ApplyStyle(4, 3, RichTextStyle.Empty with { FontSize = 24 });
+        TextLineLayout bidi = bidiDocument.LayoutLine(
+            0, bidiDocument.Content.Length, baseFont, FlowDirection.LeftToRight);
+        (float firstHebrewLeft, _) = bidi.GetCharacterBounds(4);
+        (float lastHebrewLeft, _) = bidi.GetCharacterBounds(6);
+        Assert.True(bidi.IsCharacterRightToLeft(4));
+        Assert.True(firstHebrewLeft > lastHebrewLeft);
+
+        var rtlDocument = new RichTextDocument { Content = "אבג" };
+        rtlDocument.ApplyStyle(0, 3, RichTextStyle.Empty with { FontSize = 24 });
+        TextLineLayout rtl = rtlDocument.LayoutLine(
+            0, rtlDocument.Content.Length, baseFont, FlowDirection.RightToLeft);
+        Assert.True(rtl.IsRightToLeft);
+        Assert.True(rtl.CaretX(0) > rtl.CaretX(rtl.Text.Length));
+    }
+
+    [Fact]
+    public void RichTextBoxInvalidatesMeasureWhenFontSizeChanges()
+    {
+        var box = new RichTextBox { Font = Font.Default.WithSize(12), Text = "formatted" };
+        Size available = new(400, 1000);
+
+        box.Measure(available);
+        float plainHeight = box.DesiredSize.Height;
+
+        box.Document.ApplyStyle(0, box.Text!.Length, RichTextStyle.Empty with { FontSize = 36 });
+        box.Measure(available);
+
+        Assert.True(box.DesiredSize.Height > plainHeight);
+    }
+
+    [Fact]
+    public void DocumentEditRebuildsLayoutWhenTheBaseFontChanges()
+    {
+        var document = new DocumentEdit
+        {
+            Font = Font.Default.WithSize(12),
+            Text = string.Join("\n", Enumerable.Repeat("line", 100)),
+        };
+
+        int smallFontPages = document.Pages.Count;
+        document.Font = Font.Default.WithSize(36);
+
+        Assert.True(document.Pages.Count > smallFontPages);
+    }
+
+    [Fact]
+    public void DocumentEditUsesStyledFontMetricsForWrappingAndPagination()
+    {
+        string text = new string('x', 1200);
+        var document = new DocumentEdit
+        {
+            Size = new Size(400, 300),
+            Font = Font.Default.WithSize(12),
+            Text = text,
+        };
+        Size available = new(1600, 3000);
+
+        document.Measure(available);
+        int plainPages = document.Pages.Count;
+
+        document.Document.ApplyStyle(0, text.Length, RichTextStyle.Empty with { FontSize = 36 });
+        document.Measure(available);
+
+        Assert.True(document.Pages.Count > plainPages);
+        Assert.Equal(text.Length, document.Pages.Sum(page => page.TextLength));
+    }
+
+    [Fact]
+        public void RichTextBoxInvalidatesMeasureWhenTextLineCountChanges()
+        {
+            var box = new RichTextBox { Text = "first" };
+            Size available = new(400, 1000);
+
+            box.Measure(available);
+            float oneLineHeight = box.DesiredSize.Height;
+
+            box.Document.Text.SetCaret(box.Text!.Length);
+            box.Document.Text.Insert("\nsecond");
+            box.Measure(available);
+
+            Assert.True(box.DesiredSize.Height > oneLineHeight);
+        }
+
+        [Fact]
         public void RichTextBoxTogglesBoldOnTheSelection()
         {
             var box = new RichTextBox { Text = "hello", Size = new Size(400, 200) };
@@ -848,6 +1382,79 @@ public sealed class NewTextEditorTests
             Assert.True(request.Document.GetStyleAt(0).Bold);
             Assert.False(request.Document.GetStyleAt(0).Italic);
             Assert.Equal(96f, request.Settings.Margins.Left);
+        }
+
+        [Fact]
+        public void DocumentEditInvalidatesMeasureWhenTextChangesPageCount()
+        {
+            var doc = new DocumentEdit { Font = Font.Default.WithSize(12), Text = "short" };
+            Size available = new(1600, 3000);
+
+            doc.Measure(available);
+            float onePageHeight = doc.DesiredSize.Height;
+
+            doc.Document.Content = string.Join("\n", Enumerable.Repeat("line of text", 200));
+            doc.Measure(available);
+
+            Assert.True(doc.DesiredSize.Height > onePageHeight);
+        }
+
+        private sealed class RecordingClipboard : IClipboard
+        {
+            public string? Text { get; private set; }
+            public string? GetText() => Text;
+            public void SetText(string text) => Text = text;
+        }
+
+        [Fact]
+        public void DocumentEditCutsTheSelectionWithCtrlX()
+        {
+            IClipboard previous = Clipboard.Current;
+            var clipboard = new RecordingClipboard();
+            Clipboard.Current = clipboard;
+
+            try
+            {
+                var doc = new DocumentEdit { Text = "abcdef", Size = new Size(400, 300) };
+                Form form = Show(doc);
+                HeadlessInput.Click(form, doc.GetAbsolutePosition().X + 40, doc.GetAbsolutePosition().Y + 40);
+                doc.Document.Text.SetCaret(2);
+                doc.Document.Text.SetCaret(4, extendSelection: true);
+
+                HeadlessInput.PressKey(form, Key.X, KeyModifiers.Control);
+
+                Assert.Equal("abef", doc.Text);
+                Assert.Equal("cd", clipboard.Text);
+            }
+            finally
+            {
+                Clipboard.Current = previous;
+            }
+        }
+
+        [Fact]
+        public void DocumentEditDoesNotCutWhenReadOnly()
+        {
+            IClipboard previous = Clipboard.Current;
+            var clipboard = new RecordingClipboard();
+            Clipboard.Current = clipboard;
+
+            try
+            {
+                var doc = new DocumentEdit { Text = "abcdef", IsReadOnly = true, Size = new Size(400, 300) };
+                Form form = Show(doc);
+                doc.Document.Text.SetCaret(2);
+                doc.Document.Text.SetCaret(4, extendSelection: true);
+
+                HeadlessInput.PressKey(form, Key.X, KeyModifiers.Control);
+
+                Assert.Equal("abcdef", doc.Text);
+                Assert.Null(clipboard.Text);
+            }
+            finally
+            {
+                Clipboard.Current = previous;
+            }
         }
 
         [Fact]

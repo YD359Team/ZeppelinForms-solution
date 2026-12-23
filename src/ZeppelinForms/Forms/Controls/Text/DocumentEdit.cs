@@ -8,6 +8,7 @@ using ZeppelinForms.Forms.Styling;
 using ZeppelinForms.Input;
 using ZeppelinForms.Input.Keyboard;
 using ZeppelinForms.Input.Mouse;
+using ZeppelinForms.Input.Pointer;
 
 using ZeppelinForms.Core.Globalization;
 
@@ -30,6 +31,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
     private bool _pageSettingsSubscribed;
     /// <summary>Wrapped lines: start index and length in the document text.</summary>
     private readonly List<(int Start, int Length)> _visualLines = [];
+    private readonly List<float> _visualLineHeights = [];
     private float _headerBand;
     private float _footerBand;
     /// <summary>Index into <see cref="_visualLines"/> for the first line of each page.</summary>
@@ -37,6 +39,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
     private float _scrollY;
     private bool _dragging;
     private bool _layoutDirty = true;
+    private Font? _layoutFont;
 
     public DocumentEdit()
     {
@@ -49,8 +52,12 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         {
             _layoutDirty = true;
             if (!_writingText)
-                NotifyBoundValueChanged(TextProperty, _document.Content);
+                NotifyDocumentChanged(TextProperty, _document.Text);
             TextChanged?.Invoke(this, EventArgs.Empty);
+
+            // Pagination determines DesiredSize. A text edit can add or remove
+            // pages, so a redraw alone leaves the parent with a stale measurement.
+            InvalidateMeasure();
             InvalidateVisual();
         };
         _document.Text.CaretMoved += (_, _) =>
@@ -62,6 +69,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         _document.Changed += (_, _) =>
         {
             _layoutDirty = true;
+            InvalidateMeasure();
             InvalidateVisual();
         };
     }
@@ -223,6 +231,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
     {
         PageSettings.Margins = margins;
         _layoutDirty = true;
+        InvalidateMeasure();
         InvalidateVisual();
     }
 
@@ -283,12 +292,13 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
 
     private void EnsureLayout()
     {
-        if (!_layoutDirty) return;
+        Font font = EffectiveFont;
+        if (!_layoutDirty && Equals(_layoutFont, font)) return;
         _layoutDirty = false;
+        _layoutFont = font;
         _pages.Clear();
         _visualLines.Clear();
-
-        Font font = EffectiveFont;
+        _visualLineHeights.Clear();
         float lineHeight = TextMeasurer.LineHeight(font);
         float contentWidth = Math.Max(1, PageSettings.ContentWidth);
         float contentHeight = PageSettings.ContentHeight;
@@ -297,17 +307,15 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         _footerBand = PageSettings.ShowPageNumbers || !string.IsNullOrEmpty(PageSettings.FooterText)
             ? lineHeight * 1.5f : 0;
         float usable = Math.Max(lineHeight, contentHeight - _headerBand - _footerBand);
-        int maxLinesPerPage = Math.Max(1, (int)(usable / lineHeight));
-
-        string text = _document.Content;
+        var text = _document.Text.Buffer;
         // Build wrapped visual lines across the whole document
         int i = 0;
         while (i <= text.Length)
         {
             if (i == text.Length)
             {
-                if (text.Length == 0 || text.EndsWith('\n'))
-                    _visualLines.Add((i, 0));
+                if (text.Length == 0 || text[^1] == '\n')
+                    AddVisualLine(i, 0, font);
                 break;
             }
 
@@ -317,36 +325,50 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
 
             if (hardLen == 0)
             {
-                _visualLines.Add((i, 0));
+                AddVisualLine(i, 0, font);
             }
             else
             {
                 string hard = text.Substring(i, hardLen);
-                foreach ((int start, int length) in TextWrapper.Wrap(hard, contentWidth, font))
-                    _visualLines.Add((i + start, length));
+                foreach ((int start, int length) in TextWrapper.Wrap(
+                    hard, contentWidth,
+                    (offset, count) => _document.MeasureRangeWidth(i + offset, count, font, EffectiveFlowDirection)))
+                    AddVisualLine(i + start, length, font);
             }
 
             i = hardEnd < text.Length ? hardEnd + 1 : text.Length;
             if (i >= text.Length)
             {
-                if (text.EndsWith('\n'))
-                    _visualLines.Add((text.Length, 0));
+                if (text[^1] == '\n')
+                    AddVisualLine(text.Length, 0, font);
                 break;
             }
         }
 
         if (_visualLines.Count == 0)
-            _visualLines.Add((0, 0));
+            AddVisualLine(0, 0, font);
 
-        // Pack visual lines into pages
+        // Pack complete visual lines by their actual styled heights. A large-font
+        // paragraph consumes more page space instead of being clipped by a fixed
+        // base-font line count.
         _pageVisualStart.Clear();
         int v = 0;
         int pageIndex = 0;
         while (v < _visualLines.Count)
         {
             int pageLineStart = v;
-            int linesOnPage = Math.Min(maxLinesPerPage, _visualLines.Count - v);
-            v += linesOnPage;
+            float usedHeight = 0;
+
+            while (v < _visualLines.Count)
+            {
+                float nextHeight = _visualLineHeights[v];
+                if (v > pageLineStart && usedHeight + nextHeight > usable)
+                    break;
+
+                usedHeight += nextHeight;
+                v++;
+            }
+
             _pageVisualStart.Add(pageLineStart);
 
             var first = _visualLines[pageLineStart];
@@ -363,6 +385,12 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
             _pages.Add(new DocumentPage(0, 0, 0));
             _pageVisualStart.Add(0);
         }
+    }
+
+    private void AddVisualLine(int start, int length, Font baseFont)
+    {
+        _visualLines.Add((start, length));
+        _visualLineHeights.Add(_document.MeasureLine(start, length, baseFont, EffectiveFlowDirection).Height);
     }
 
     // ===== input =====
@@ -431,7 +459,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
             case Key.Home when ctrl:
                 _document.Text.SetCaret(0, shift); e.Handled = true; break;
             case Key.End when ctrl:
-                _document.Text.SetCaret(_document.Text.Text.Length, shift); e.Handled = true; break;
+                _document.Text.SetCaret(_document.Text.Buffer.Length, shift); e.Handled = true; break;
             case Key.Home:
                 _document.Text.MoveToLineStart(shift); e.Handled = true; break;
             case Key.End:
@@ -440,6 +468,9 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
                 _document.Text.SelectAll(); e.Handled = true; break;
             case Key.C when ctrl:
                 if (SelectionLength > 0) Clipboard.Current.SetText(_document.Text.SelectedText);
+                e.Handled = true; break;
+            case Key.X when ctrl && !IsReadOnly:
+                CutSelection();
                 e.Handled = true; break;
             case Key.V when ctrl && !IsReadOnly:
                 if (Clipboard.Current.GetText() is { Length: > 0 } paste)
@@ -469,10 +500,10 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
 
     private void EditDelete(Action action)
     {
-        int before = _document.Text.Text.Length;
+        int before = _document.Text.Buffer.Length;
         int caret = _document.Text.CaretIndex;
         action();
-        int after = _document.Text.Text.Length;
+        int after = _document.Text.Buffer.Length;
         if (before > after)
         _layoutDirty = true;
         ResetCaretBlink();
@@ -524,13 +555,18 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         }
     }
 
+    protected override void OnPointerCanceled(PointerCancelEventArgs e)
+    {
+        base.OnPointerCanceled(e);
+        _dragging = false;
+    }
+
     /// <summary>Document index under a form-space point — same contract as TextBox.IndexFromPoint.</summary>
     private int IndexFromPoint(Point absolute)
     {
         EnsureLayout();
         Point local = ToLocal(absolute);
         Font font = EffectiveFont;
-        float lineHeight = TextMeasurer.LineHeight(font);
         PageSize pageSize = PageSettings.EffectiveSize;
         float scale = PageScaleFor(LocalBounds.Width);
         float displayH = pageSize.Height * scale;
@@ -548,8 +584,6 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         float logicalX = (local.X - pageLeft) / scale;
         float logicalY = (local.Y - pageTop) / scale;
         float lineY = logicalY - PageSettings.Margins.Top - _headerBand;
-        int lineOnPage = Math.Max(0, (int)(lineY / lineHeight));
-
         int pageVisStart = pageIndex < _pageVisualStart.Count ? _pageVisualStart[pageIndex] : 0;
         int pageVisEnd = pageIndex + 1 < _pageVisualStart.Count
             ? _pageVisualStart[pageIndex + 1]
@@ -557,18 +591,24 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         if (pageVisEnd <= pageVisStart)
             return pageIndex < _pages.Count ? _pages[pageIndex].TextStart : 0;
 
-        int visualIndex = Math.Clamp(pageVisStart + lineOnPage, pageVisStart, pageVisEnd - 1);
+        int visualIndex = pageVisStart;
+        float lineOffset = 0;
+        float targetY = Math.Max(0, lineY);
+        while (visualIndex + 1 < pageVisEnd &&
+               targetY >= lineOffset + _visualLineHeights[visualIndex])
+        {
+            lineOffset += _visualLineHeights[visualIndex];
+            visualIndex++;
+        }
 
         var (lineStart, lineLen) = _visualLines[visualIndex];
-        string text = _document.Content;
+        var text = _document.Text.Buffer;
         float x = logicalX - PageSettings.Margins.Left;
 
-        if (lineLen <= 0 || x <= 0)
+        if (lineLen <= 0)
             return lineStart;
 
-        int take = Math.Min(lineLen, Math.Max(0, text.Length - lineStart));
-        string lineText = take == 0 ? string.Empty : text.Substring(lineStart, take);
-        TextLineLayout layout = TextMeasurer.LayOutLine(lineText, font, Core.Text.FlowDirection.LeftToRight);
+        TextLineLayout layout = _document.LayoutLine(lineStart, lineLen, font, EffectiveFlowDirection);
         int column = layout.IndexAt(x);
         return Math.Min(lineStart + column, text.Length);
     }
@@ -645,7 +685,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
             float contentY = PageSettings.Margins.Top + _headerBand;
             float contentBottom = pageRect.Bottom - PageSettings.Margins.Bottom - _footerBand;
 
-            string text = _document.Content;
+            var text = _document.Text.Buffer;
             float y = contentY;
 
             int visualStart = p < _pageVisualStart.Count ? _pageVisualStart[p] : 0;
@@ -657,17 +697,14 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
             for (int vi = visualStart; vi < visualEnd && y < contentBottom; vi++)
             {
                 var (lineStart, lineLen) = _visualLines[vi];
-                DrawSelectionOnLine(g, lineStart, lineLen, contentX, y, lineHeight, font);
+                float styledLineHeight = _visualLineHeights[vi];
+                DrawSelectionOnLine(g, lineStart, lineLen, contentX, y, styledLineHeight, font);
                 if (lineLen > 0)
                 {
-                    List<TextRun> runs = _document.BuildRuns(lineStart, lineLen, font, TextColor);
-                    if (runs.Count > 0)
-                        g.DrawRuns(runs, new Rectangle(contentX, y, PageSettings.ContentWidth, lineHeight),
-                            font, TextColor, HorizontalContentAlignment.Left, VerticalContentAlignment.Top);
-                    else
-                        g.DrawText(text.Substring(lineStart, lineLen), new Point(contentX, y), TextColor, font);
+                    _document.DrawLine(g, lineStart, lineLen, new Rectangle(contentX, y, PageSettings.ContentWidth, styledLineHeight),
+                        font, TextColor, EffectiveFlowDirection);
                 }
-                y += lineHeight;
+                y += styledLineHeight;
             }
 
             g.Restore();
@@ -712,14 +749,12 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
     {
         if (SelectionLength <= 0 || lineLen <= 0) return;
 
-        int take = Math.Min(lineLen, Math.Max(0, _document.Content.Length - lineStart));
-        string lineText = take == 0 ? string.Empty : _document.Content.Substring(lineStart, take);
-        TextLineLayout layout = TextMeasurer.LayOutLine(lineText, font, Core.Text.FlowDirection.LeftToRight);
+        TextLineLayout layout = _document.LayoutLine(lineStart, lineLen, font, EffectiveFlowDirection);
 
         int selA = SelectionStart;
         int selB = selA + SelectionLength;
         int from = Math.Max(selA, lineStart) - lineStart;
-        int to = Math.Min(selB, lineStart + lineText.Length) - lineStart;
+        int to = Math.Min(selB, lineStart + lineLen) - lineStart;
         if (from >= to) return;
 
         foreach ((float left, float right) in layout.SelectionBounds(from, to))
@@ -734,24 +769,26 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         int caret = CaretIndex;
         if (caret < page.TextStart || caret > page.TextEnd) return;
 
-        string text = _document.Content;
         float y = contentY;
         float x = contentX;
         bool found = false;
 
+        float caretLineHeight = lineHeight;
         for (int vi = visualStart; vi < visualEnd; vi++)
         {
             var (lineStart, lineLen) = _visualLines[vi];
             int lineEnd = lineStart + lineLen;
+            caretLineHeight = _visualLineHeights[vi];
             // caret on this visual line (or at its end before a wrap)
             if (caret >= lineStart && caret <= lineEnd)
             {
                 int col = caret - lineStart;
-                x = contentX + (col <= 0 ? 0 : TextMeasurer.Current.MeasureTextWidth(text.Substring(lineStart, col), col, font));
+                TextLineLayout layout = _document.LayoutLine(lineStart, lineLen, font, EffectiveFlowDirection);
+                x = contentX + layout.CaretX(col);
                 found = true;
                 break;
             }
-            y += lineHeight;
+            y += caretLineHeight;
         }
         if (!found) return;
 
@@ -759,15 +796,15 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         {
             float compW = TextMeasurer.Current.MeasureText(_composition, font).Width;
             g.DrawText(_composition, new Point(x, y), TextColor, font);
-            g.DrawRectangle(new Rectangle(x, y + lineHeight - 2, Math.Max(2, compW), 1), TextColor, 1);
+            g.DrawRectangle(new Rectangle(x, y + caretLineHeight - 2, Math.Max(2, compW), 1), TextColor, 1);
             x += TextMeasurer.Current.MeasureText(
                 _composition[..Math.Min(_compositionCursor, _composition.Length)], font).Width;
         }
 
-        g.FillRectangle(new Rectangle(x, y, 1, lineHeight), TextColor);
+        g.FillRectangle(new Rectangle(x, y, 1, caretLineHeight), TextColor);
 
         if (IsFocused)
-            ReportTextInputArea(new Rectangle(x, y, 1, lineHeight));
+            ReportTextInputArea(new Rectangle(x, y, 1, caretLineHeight));
     }
 
     private static float Measure(string text, int start, int length, Font font)
@@ -826,7 +863,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
             Command(ZfText.Copy, selection, CopySelection, Key.C),
             Command(ZfText.Paste, editable, PasteText, Key.V),
             MenuItem.Separator,
-            Command(ZfText.SelectAll, _document.Content.Length > 0, () => _document.Text.SelectAll(), Key.A),
+            Command(ZfText.SelectAll, _document.Text.Buffer.Length > 0, () => _document.Text.SelectAll(), Key.A),
         ];
 
         static MenuItem Command(TextKey caption, bool enabled, Action run, Key key, KeyModifiers modifiers = KeyModifiers.Control)

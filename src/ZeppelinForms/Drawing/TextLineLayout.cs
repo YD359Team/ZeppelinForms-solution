@@ -29,6 +29,10 @@ public readonly record struct TextLineRun(int Start, int Length, bool IsRightToL
 /// </remarks>
 public sealed class TextLineLayout
 {
+    // The two float coordinate arrays stay under 32 KiB each. Long log lines
+    // and minified source should not displace ordinary UI lines on every thread.
+    internal const int MaxCachedLength = 8192;
+
     private readonly float[] _left;
     private readonly float[] _right;
     private readonly bool[] _rightToLeft;
@@ -74,6 +78,34 @@ public sealed class TextLineLayout
     /// <summary>An empty line.</summary>
     public static TextLineLayout Empty(bool isRightToLeft = false) =>
         new(string.Empty, isRightToLeft, [], [], []);
+
+    /// <summary>Combines independently shaped font runs into one line in their drawing order.</summary>
+    internal static TextLineLayout Combine(
+        string text, bool isRightToLeft,
+        IReadOnlyList<(int Start, TextLineLayout Layout)> pieces)
+    {
+        var left = new float[text.Length];
+        var right = new float[text.Length];
+        var runs = new List<TextLineRun>();
+        float offset = 0;
+
+        foreach ((int start, TextLineLayout piece) in pieces)
+        {
+            foreach (TextLineRun run in piece.Runs)
+                runs.Add(new TextLineRun(start + run.Start, run.Length, run.IsRightToLeft, offset + run.X, run.Width));
+
+            for (int i = 0; i < piece.Text.Length; i++)
+            {
+                (float l, float r) = piece.GetCharacterBounds(i);
+                left[start + i] = offset + l;
+                right[start + i] = offset + r;
+            }
+
+            offset += piece.Width;
+        }
+
+        return new TextLineLayout(text, isRightToLeft, runs, left, right);
+    }
 
     public string Text { get; }
 

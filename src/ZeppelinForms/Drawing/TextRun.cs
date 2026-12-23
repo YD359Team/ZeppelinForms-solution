@@ -9,6 +9,11 @@ namespace ZeppelinForms.Drawing;
 /// from the control — this way only what differs is set.</summary>
 public sealed record TextRun(string Text)
 {
+    // Rich document lines resolve direction before splitting into styles. Other
+    // callers leave this unset and inherit the graphics context's direction.
+    internal bool? ResolvedRtl { get; init; }
+    internal int LogicalStart { get; init; }
+
     public Font? Font { get; init; }
     public Color? Color { get; init; }
     public Color? Background { get; init; }

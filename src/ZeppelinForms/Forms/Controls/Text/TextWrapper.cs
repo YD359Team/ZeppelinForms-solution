@@ -22,7 +22,13 @@ internal static class TextWrapper
     /// <summary>The rows of one line — a text without '\n' — as pieces of it: where
     /// each starts and how long it is. A line that fits is one row; an empty one
     /// is one empty row.</summary>
-    public static List<(int Start, int Length)> Wrap(string line, float width, Font font)
+    public static List<(int Start, int Length)> Wrap(string line, float width, Font font) =>
+        Wrap(line, width, (start, length) =>
+            TextMeasurer.Current.MeasureTextWidth(line.Substring(start, length), length, font));
+
+    /// <summary>Wraps a line using a caller-supplied measurement for each slice.</summary>
+    public static List<(int Start, int Length)> Wrap(
+        string line, float width, Func<int, int, float> measureWidth)
     {
         var rows = new List<(int Start, int Length)>();
 
@@ -32,14 +38,14 @@ internal static class TextWrapper
             return rows;
         }
 
-        ITextMeasurer measurer = TextMeasurer.Current;
+        ArgumentNullException.ThrowIfNull(measureWidth);
         int start = 0;
 
         while (start < line.Length)
         {
             string rest = line[start..];
 
-            if (measurer.MeasureTextWidth(rest, rest.Length, font) <= width)
+            if (measureWidth(start, rest.Length) <= width)
             {
                 rows.Add((start, rest.Length));
                 break;
@@ -47,7 +53,7 @@ internal static class TextWrapper
 
             // the longest piece that fits, by a binary search over the character
             // boundaries: widths only grow, and measuring every prefix would be quadratic
-            int end = LongestFitting(rest, width, font);
+            int end = LongestFitting(rest, width, (offset, length) => measureWidth(start + offset, length));
 
             // at least one character a row, however narrow the room
             if (end == 0) end = TextElements.Next(rest, 0);
@@ -96,9 +102,12 @@ internal static class TextWrapper
 
     /// <summary>How many characters from the start fit the width, at a character
     /// boundary: an emoji or a letter with its marks is never cut in two.</summary>
-    private static int LongestFitting(string text, float width, Font font)
+    private static int LongestFitting(string text, float width, Font font) =>
+        LongestFitting(text, width, (start, length) =>
+            TextMeasurer.Current.MeasureTextWidth(text, start + length, font));
+
+    private static int LongestFitting(string text, float width, Func<int, int, float> measureWidth)
     {
-        ITextMeasurer measurer = TextMeasurer.Current;
         List<int> bounds = [.. TextElements.Boundaries(text)];
 
         int fits = 0;
@@ -108,7 +117,7 @@ internal static class TextWrapper
         {
             int middle = (low + high) / 2;
 
-            if (measurer.MeasureTextWidth(text, bounds[middle], font) <= width)
+            if (measureWidth(0, bounds[middle]) <= width)
             {
                 fits = middle;
                 low = middle + 1;
