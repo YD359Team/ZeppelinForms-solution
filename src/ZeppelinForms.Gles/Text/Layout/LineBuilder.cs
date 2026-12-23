@@ -53,6 +53,9 @@ internal static class LineBuilder
             t_version = version;
         }
 
+        if (text.Length > TextLineLayout.MaxCachedLength)
+            return Build(WithoutTabs(text), font, rightToLeft);
+
         var key = (text, font, rightToLeft);
 
         if (t_lines.TryGetValue(key, out TextLine? cached)) return cached;

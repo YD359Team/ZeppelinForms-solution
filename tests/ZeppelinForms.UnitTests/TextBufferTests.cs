@@ -190,6 +190,33 @@ public sealed class TextBufferTests
     }
 
     [Fact]
+    public void TypingInsideAWordDefersOffsetsUntilTheNextStructuralEdit()
+    {
+        var editor = new CodeEdit { Text = "class ABC {\nvoid Method() {\nwork();\n}\n}" };
+        var document = editor.Document;
+        editor.ToggleFold(1);
+        document.SetCaret(7);
+        foreach (char c in "prefix")
+        {
+            document.Insert(c.ToString());
+            Assert.Equal(0, editor.FoldLastScannedCharacters);
+        }
+        document.Backspace();
+        Assert.Equal(0, editor.FoldLastScannedCharacters);
+        document.Insert("\n");
+        Assert.Contains(2, editor.FoldedLineStarts);
+        Assert.Equal(new CodeEdit { Text = document.Text }.FoldRegions.ToArray(), editor.FoldRegions.ToArray());
+        document.SetCaret(document.FromPosition(2, 8));
+        document.Delete();
+        document.Delete();
+        document.SetCaret(document.FromPosition(3, 0));
+        document.Insert("/*");
+        Assert.Equal(new CodeEdit { Text = document.Text }.FoldRegions.ToArray(), editor.FoldRegions.ToArray());
+        document.Undo();
+        Assert.Equal(new CodeEdit { Text = document.Text }.FoldRegions.ToArray(), editor.FoldRegions.ToArray());
+    }
+
+    [Fact]
     public void DrawingNearEndOfLargeFoldedDocumentVisitsOnlyViewportRows()
     {
         var editor = new DrawingEditor

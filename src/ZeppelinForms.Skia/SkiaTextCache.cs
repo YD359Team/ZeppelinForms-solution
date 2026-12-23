@@ -29,7 +29,8 @@ internal readonly struct FontRun(int start, int length, SKFont font, float width
 
 /// <summary>A line split into pieces and its extents for a given font.</summary>
 /// <remarks>
-/// The instance belongs to the cache and is released when its generation is evicted.
+/// Cached lines are released on eviction. For oversized lines the drawing call
+/// owns the blobs and releases them after the outline and fill have both used them.
 /// A reference must not be held longer than one frame: the blobs may already be
 /// destroyed by then.
 /// </remarks>

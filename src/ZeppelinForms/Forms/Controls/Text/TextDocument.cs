@@ -63,6 +63,10 @@ public sealed class TextDocument
     /// <summary>The exact splice applied to the text, including undo and redo.</summary>
     internal event Action<int, int, int>? EditApplied;
 
+    // A single deleted character is no longer in the buffer by the time a
+    // consumer sees the edit. Retain just that code unit, never the removed text.
+    internal char? RemovedCharacter { get; private set; }
+
     public string[] Lines => Text.Split('\n');
 
     /// <summary>Number of logical lines, including an empty final line after a trailing newline.</summary>
@@ -90,6 +94,7 @@ public sealed class TextDocument
     /// asked for.</summary>
     private void SetText(string text)
     {
+        RemovedCharacter = null;
         _text = new GapTextBuffer(text);
         Revision++;
         _lineStarts = null;
@@ -112,6 +117,7 @@ public sealed class TextDocument
                          insertion.IndexOf('\n') < 0 &&
                          _text.Slice(position, length).IndexOf('\n') < 0;
 
+        RemovedCharacter = length == 1 ? _text[position] : null;
         _text.Replace(position, length, insertion);
         Revision++;
 

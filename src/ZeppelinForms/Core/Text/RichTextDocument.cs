@@ -1,6 +1,7 @@
 ﻿using System.Text;
 using ZeppelinForms.Drawing;
 using ZeppelinForms.Drawing.Primitives;
+using ZeppelinForms.Forms.Enums;
 
 namespace ZeppelinForms.Core.Text;
 
@@ -210,6 +211,47 @@ public sealed class RichTextDocument
         return result;
     }
 
+    // Splitting a directional run at a colour or decoration boundary can
+    // change kerning or joining. Keep the shaped line intact in that case.
+    private static bool CanShareLayout(List<TextRun> runs, Font baseFont)
+    {
+        if (runs.Count < 2) return false;
+        Font font = runs[0].Font ?? baseFont;
+        bool rtl = false;
+        foreach (TextRun run in runs)
+        {
+            if (!font.Equals(run.Font ?? baseFont)) return false;
+            rtl |= run.ResolvedRtl == true;
+        }
+        return rtl;
+    }
+
+    internal void DrawLine(Graphics graphics, int start, int length, Rectangle bounds,
+        Font font, Color color, FlowDirection direction)
+    {
+        if (length == 0) return;
+        var runs = VisualRuns(start, length, font, color, direction);
+        if (!CanShareLayout(runs, font))
+        {
+            graphics.DrawRuns(runs, bounds, font, color, HorizontalContentAlignment.Left, VerticalContentAlignment.Top);
+            return;
+        }
+
+        string text = Text.Buffer.Substring(start, length);
+        var layout = TextMeasurer.LayOutLine(text, runs[0].Font ?? font, direction);
+        foreach (TextRun run in runs)
+        {
+            foreach (var (left, right) in layout.SelectionBounds(run.LogicalStart, run.LogicalStart + run.Text.Length))
+            {
+                graphics.Save();
+                graphics.ClipRect(new Rectangle(bounds.X + left, bounds.Y, right - left, bounds.Height));
+                graphics.DrawRuns([run with { Text = text, ResolvedRtl = direction == FlowDirection.RightToLeft }],
+                    bounds, font, color, HorizontalContentAlignment.Left, VerticalContentAlignment.Top);
+                graphics.Restore();
+            }
+        }
+    }
+
     /// <summary>Lay out a document slice using the font of each formatting span.</summary>
     internal TextLineLayout LayoutLine(int start, int length, Font baseFont, FlowDirection direction)
     {
@@ -221,6 +263,9 @@ public sealed class RichTextDocument
         if (_spans.Count == 0) return TextMeasurer.LayOutLine(slice, baseFont, direction);
 
         List<TextRun> runs = VisualRuns(start, length, baseFont, Colors.Black, direction);
+        if (CanShareLayout(runs, baseFont))
+            return TextMeasurer.LayOutLine(slice, runs[0].Font ?? baseFont, direction);
+
         var pieces = new List<(int Start, TextLineLayout Layout)>(runs.Count);
         foreach (TextRun run in runs)
         {
@@ -270,6 +315,10 @@ public sealed class RichTextDocument
             return new Size(0, TextMeasurer.LineHeight(baseFont));
 
         List<TextRun> runs = VisualRuns(start, length, baseFont, Colors.Black, direction);
+        if (CanShareLayout(runs, baseFont))
+            return TextMeasurer.Current.MeasureRuns(
+                [runs[0] with { Text = text.Substring(start, length), ResolvedRtl = direction == FlowDirection.RightToLeft }], baseFont);
+
         return TextMeasurer.Current.MeasureRuns(runs, baseFont);
     }
 

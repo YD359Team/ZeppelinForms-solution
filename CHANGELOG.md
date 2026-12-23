@@ -20,7 +20,6 @@
 
 - Changing the style of part of a word keeps mixed Hebrew, Arabic and Latin
   text in visual order. Drawing, selection and hit testing follow the same line layout
-
 - A larger font in part of a line now counts towards its height and where it wraps.
   The caret, selection and a click in the line follow the same measurements
 - Both controls ask for layout again when the text changes, and `DocumentEdit` when
@@ -36,6 +35,9 @@
 - `CodeEdit`, `RichTextBox` and `DocumentEdit` stop extending a selection when a drag
   is cancelled. `CodeEdit` and `RichTextBox` read the lines they draw by index
 - Measuring a plain line in `RichTextBox` no longer builds a list of styled runs
+
+- Skia and GLES keep lines up to 8,192 UTF-16 units in their text caches.
+  Longer lines still draw at full length and leave the cache free for ordinary text
 
 ### DiskCache
 

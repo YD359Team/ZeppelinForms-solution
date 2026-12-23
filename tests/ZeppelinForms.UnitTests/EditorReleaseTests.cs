@@ -72,7 +72,7 @@ public sealed class EditorReleaseTests
         Assert.False(menu[3].IsEnabled);
         Assert.True(menu[4].IsEnabled);
         Assert.False(menu[5].IsEnabled);
-        Assert.False(menu[6].IsEnabled);
+        Assert.True(menu[6].IsSeparator);
         Assert.False(menu[3].Invoke());
         Assert.Equal("abcd", editor.Text);
 
@@ -81,7 +81,7 @@ public sealed class EditorReleaseTests
         Assert.Equal("abc", editor.Text);
         Assert.True(editor.Commands()[1].Invoke());
         Assert.Equal("abcd", editor.Text);
-        Assert.True(editor.Commands()[8].Invoke());
+        Assert.True(editor.Commands()[7].Invoke());
         Assert.Equal("abcd", editor.SelectedText);
     }
 
@@ -92,7 +92,7 @@ public sealed class EditorReleaseTests
     [InlineData(2f)]
     public void FoldMarkerAndHitTargetShareScaledCoordinates(float scale)
     {
-        var editor = new TestEditor { Text = "heading\\n{\\nbody\\n}\\nend", ShowLineNumbers = false };
+        var editor = new TestEditor { Text = "heading\n{\nbody\n}\nend", ShowLineNumbers = false };
         editor.Measure(new Size(400, 240));
         editor.Arrange(new Rectangle(0, 0, 400, 240));
         using var bitmap = new SKBitmap((int)(400 * scale), (int)(240 * scale));
@@ -106,6 +106,24 @@ public sealed class EditorReleaseTests
         editor.ClickMarker(new Point(x / scale, y / scale));
         Assert.Contains(1, editor.FoldedLineStarts);
         Assert.Equal(4, editor.VisualToDocumentLine(2));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OversizedLinesLeaveNormalLayoutsCached(bool gles)
+    {
+        ITextMeasurer measurer = gles ? new GlesTextMeasurer() : new SkiaTextMeasurer();
+        string normal = new('a', TextLineLayout.MaxCachedLength);
+        string large = normal + "b";
+        var direction = FlowDirection.LeftToRight;
+        var font = Font.Default;
+        var cached = measurer.LayOutLine(normal, font, direction);
+        var transient = measurer.LayOutLine(large, font, direction);
+        Assert.Equal(large, transient.Text);
+        Assert.True(transient.Width > cached.Width);
+        Assert.NotSame(transient, measurer.LayOutLine(large, font, direction));
+        Assert.Same(cached, measurer.LayOutLine(normal, font, direction));
     }
 
     private sealed class TestEditor : CodeEdit

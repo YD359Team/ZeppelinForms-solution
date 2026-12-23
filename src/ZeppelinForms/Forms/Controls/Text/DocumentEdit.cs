@@ -701,12 +701,8 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
                 DrawSelectionOnLine(g, lineStart, lineLen, contentX, y, styledLineHeight, font);
                 if (lineLen > 0)
                 {
-                    List<TextRun> runs = _document.VisualRuns(lineStart, lineLen, font, TextColor, EffectiveFlowDirection);
-                    if (runs.Count > 0)
-                        g.DrawRuns(runs, new Rectangle(contentX, y, PageSettings.ContentWidth, styledLineHeight),
-                            font, TextColor, HorizontalContentAlignment.Left, VerticalContentAlignment.Top);
-                    else
-                        g.DrawText(text.Substring(lineStart, lineLen), new Point(contentX, y), TextColor, font);
+                    _document.DrawLine(g, lineStart, lineLen, new Rectangle(contentX, y, PageSettings.ContentWidth, styledLineHeight),
+                        font, TextColor, EffectiveFlowDirection);
                 }
                 y += styledLineHeight;
             }

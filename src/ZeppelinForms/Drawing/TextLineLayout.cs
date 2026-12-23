@@ -29,6 +29,10 @@ public readonly record struct TextLineRun(int Start, int Length, bool IsRightToL
 /// </remarks>
 public sealed class TextLineLayout
 {
+    // The two float coordinate arrays stay under 32 KiB each. Long log lines
+    // and minified source should not displace ordinary UI lines on every thread.
+    internal const int MaxCachedLength = 8192;
+
     private readonly float[] _left;
     private readonly float[] _right;
     private readonly bool[] _rightToLeft;

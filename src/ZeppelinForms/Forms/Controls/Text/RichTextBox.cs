@@ -495,16 +495,8 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
 
             DrawSelection(g, lineStart, lineLen, content.X, y, lineHeight, font);
 
-            List<TextRun> runs = _document.VisualRuns(lineStart, lineLen, font, color, EffectiveFlowDirection);
-            if (runs.Count > 0)
-            {
-                g.DrawRuns(runs, new Rectangle(content.X, y, content.Width, lineHeight),
-                    font, color, HorizontalContentAlignment.Left, VerticalContentAlignment.Top);
-            }
-            else if (lineLen > 0)
-            {
-                g.DrawText(_document.Text.GetLineText(line), new Point(content.X, y), color, font);
-            }
+            _document.DrawLine(g, lineStart, lineLen, new Rectangle(content.X, y, content.Width, lineHeight),
+                font, color, EffectiveFlowDirection);
 
             y += lineHeight;
         }

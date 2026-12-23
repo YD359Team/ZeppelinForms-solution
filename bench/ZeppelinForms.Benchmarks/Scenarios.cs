@@ -41,6 +41,9 @@ public static class Scenarios
         TypingCodeEdit(50_000, highlight: true),
         TypingCodeEdit(50_000, highlight: false),
         TypingNestedCodeEdit(),
+        FirstDocumentEdit(32),
+        FirstDocumentEdit(2_000_000),
+        DistantDocumentEdits(),
         RenderCodeEdit(100),
         RenderCodeEdit(50_000),
         ShiftSyntaxTokens(100),
@@ -341,13 +344,13 @@ public static class Scenarios
     };
 
     /// <summary>
-    /// Populates the per-thread Skia line cache with distinct LOH-sized lines and
-    /// forces the per-character layout arrays to be retained by each CachedLine.
+    /// Force layout arrays for distinct LOH-sized lines and check whether
+    /// the per-thread cache still retains those arrays after collection.
     /// </summary>
     private static Benchmark LongLineCacheRetention() => new()
     {
         Name = "memory.long-line-layout-retention",
-        Description = "Retain 20 distinct 50k-character lines and their per-character layout arrays",
+        Description = "Lay out 20 distinct 50k-character lines and their per-character layout arrays",
         Iterations = 4,
         WarmupIterations = 1,
         Setup = () =>
@@ -464,6 +467,42 @@ public static class Scenarios
             return editor;
         },
         Body = state => ((TypingEditor)state).TypeAndErase(),
+    };
+
+    private static Benchmark FirstDocumentEdit(int length) => new()
+    {
+        Name = $"text.first-edit-{length}",
+        Description = "Load an existing string and type the first letter in its middle",
+        Iterations = length > 1000 ? 30 : 300,
+        WarmupIterations = 3,
+        Setup = () => new string('a', length),
+        Body = state =>
+        {
+            var text = (string)state;
+            var document = new TextDocument { Text = text };
+            document.SetCaret(text.Length / 2);
+            document.Insert("x");
+        },
+    };
+
+    private static Benchmark DistantDocumentEdits() => new()
+    {
+        Name = "text.distant-edits",
+        Description = "Insert and erase at each end of a two-million-character document",
+        Iterations = 60,
+        WarmupIterations = 5,
+        Setup = () => new TextDocument { Text = new string('a', 2_000_000) },
+        Body = state =>
+        {
+            var document = (TextDocument)state;
+            document.SetCaret(1);
+            document.Insert("x");
+            document.Backspace();
+            document.SetCaret(document.Buffer.Length - 1);
+            document.Insert("y");
+            document.Backspace();
+            document.ClearHistory();
+        },
     };
 
     private static Benchmark TypingNestedCodeEdit() => new()

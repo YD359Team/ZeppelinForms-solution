@@ -38,6 +38,9 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     private bool _foldIndexDirty = true;
     private readonly List<FoldCheckpoint> _foldCheckpoints = [];
     private long _foldShiftStamp;
+    private int _pendingOffset;
+    private int _pendingStart;
+    private int _pendingEnd;
     private HashSet<int>? _pendingFoldAnchors;
     private readonly List<string> _completionItems = [];
     private int _completionIndex = -1;
@@ -245,6 +248,34 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
     private void OnDocumentEditApplied(int position, int removedLength, int insertedLength)
     {
+        _tokenizer?.ApplyBufferEdit(_document.Buffer, position, removedLength, insertedLength);
+
+        // A letter between two other letters cannot introduce or remove a
+        // delimiter, even inside a comment or a string. The public fold model
+        // uses line numbers, so defer shifting private offsets for a typing burst.
+        var text = _document.Buffer;
+        bool wordEdit = position > 0 && position + insertedLength < text.Length &&
+            char.IsAsciiLetterOrDigit(text[position - 1]) &&
+            char.IsAsciiLetterOrDigit(text[position + insertedLength]) &&
+            ((removedLength == 0 && insertedLength == 1 && char.IsAsciiLetterOrDigit(text[position])) ||
+             (removedLength == 1 && insertedLength == 0 && _document.RemovedCharacter is char removed &&
+              char.IsAsciiLetterOrDigit(removed)));
+
+        if (_pendingOffset != 0 && (!wordEdit || position > _pendingEnd || position + removedLength < _pendingStart))
+            FlushFoldOffsets();
+
+        if (wordEdit)
+        {
+            if (_pendingOffset == 0)
+                _pendingStart = _pendingEnd = position;
+
+            _pendingStart = Math.Min(_pendingStart, position);
+            _pendingEnd = Math.Max(_pendingEnd, position + removedLength) + insertedLength - removedLength;
+            _pendingOffset += insertedLength - removedLength;
+            FoldLastScannedCharacters = 0;
+            return;
+        }
+
         // Preserve folds by the opening brace's character offset, not its old line.
         // Line numbers are unstable when text is inserted or removed above a region.
         int removedEnd = position + removedLength;
@@ -269,7 +300,6 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
         _pendingFoldAnchors = anchors;
         _foldIndexDirty = true;
-        _tokenizer?.ApplyBufferEdit(_document.Buffer, position, removedLength, insertedLength);
         RebuildFoldsIncremental(position, removedLength, insertedLength);
         RestoreFoldStateAfterEdit();
     }
@@ -289,8 +319,33 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         _pendingFoldAnchors = null;
     }
 
+    private void FlushFoldOffsets()
+    {
+        int start = _pendingStart;
+        int delta = _pendingOffset;
+        _pendingOffset = 0;
+        long stamp = ++_foldShiftStamp;
+        for (int i = FindFirstFoldCheckpointAtOrAfter(start); i < _foldCheckpoints.Count; i++)
+        {
+            FoldCheckpoint checkpoint = _foldCheckpoints[i];
+            ShiftOpenBraceStack(checkpoint.OpenBraces, start, delta, 0, stamp);
+            _foldCheckpoints[i] = checkpoint with { Offset = checkpoint.Offset + delta };
+        }
+
+        for (int i = FindFirstFoldEndingAtOrAfter(start); i < _folds.Count; i++)
+        {
+            FoldRegion fold = _folds[i];
+            _folds[i] = fold with
+            {
+                StartIndex = fold.StartIndex >= start ? fold.StartIndex + delta : fold.StartIndex,
+                EndIndex = fold.EndIndex + delta,
+            };
+        }
+    }
+
     private void RebuildFolds()
     {
+        _pendingOffset = 0;
         _foldIndexDirty = true;
         RebuildFoldsFrom(0, 0, default, null);
     }
