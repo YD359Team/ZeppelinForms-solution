@@ -56,6 +56,7 @@ The showcase — every control, the styles and the effects — runs in the brows
 
 **Tooling**
 - [Markup, previewer and Hot Reload](Markup-and-Tooling)
+- [macOS and iOS (experimental)](Apple)
 - [The browser](Browser) — WebAssembly specifics, fonts, preloading
 - [Testing](Testing) — the headless platform, snapshots
 - [Public API and releases](Public-API-and-Releases) — Shipped/Unshipped, versioning

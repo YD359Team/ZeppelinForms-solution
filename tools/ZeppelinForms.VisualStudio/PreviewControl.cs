@@ -131,6 +131,7 @@ internal sealed class PreviewControl : UserControl
 
     private DesignerService? _designer;
     private bool _holdsHost;
+    private volatile bool _detached;
 
     private IList<PreviewInfo> _previews = [];
     private string? _selectedId;
@@ -172,6 +173,9 @@ internal sealed class PreviewControl : UserControl
         _zoom.SelectedIndex = 0;
         _textScale.SelectedIndex = 0;
 
+        _list.ToolTip = "Choose a preview";
+        _reload.ToolTip = "Reload previews from the project assembly";
+        System.Windows.Automation.AutomationProperties.SetName(_list, "Preview");
         _theme.ToolTip = "Theme";
         _size.ToolTip = "The size the preview is laid out at";
         _zoom.ToolTip = "Zoom: the picture only, the layout stays";
@@ -238,7 +242,7 @@ internal sealed class PreviewControl : UserControl
         _scroll.SizeChanged += (_, _) =>
         {
             // the window decides the layout when it is filled, the zoom when it is fitted
-            if (IsFillMode || IsFitZoom)
+            if (!_detached && (IsFillMode || IsFitZoom))
             {
                 _resize.Stop();
                 _resize.Start();
@@ -261,6 +265,7 @@ internal sealed class PreviewControl : UserControl
 
         IsVisibleChanged += (_, e) =>
         {
+            if (_detached) return;
             if (e.NewValue is true) OnShown();
             else _release.Start();
         };
@@ -308,6 +313,13 @@ internal sealed class PreviewControl : UserControl
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
+        if (_detached) return;
+        _detached = true;
+        _resize.Stop();
+        _release.Stop();
+        Interlocked.Exchange(ref _pendingFrame, null);
+        _image.Source = null;
+        _bitmap = null;
         ReleaseHost();
 
         if (_designer is null) return;
@@ -329,6 +341,7 @@ internal sealed class PreviewControl : UserControl
 
     private void OnReceived(DesignerMessage message)
     {
+        if (_detached) return;
         switch (message)
         {
             case FrameMessage frame:
@@ -360,7 +373,8 @@ internal sealed class PreviewControl : UserControl
         ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
         {
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-            action();
+            // The pipe can queue work before the tool window is destroyed.
+            if (!_detached) action();
         }).FileAndForget("zeppelinforms/preview/ui");
     }
 
@@ -662,7 +676,11 @@ internal sealed class PreviewControl : UserControl
         _error.Visibility = Visibility.Visible;
     }
 
-    private void SetStatus(string text) => _status.Text = text;
+    private void SetStatus(string text)
+    {
+        _status.Text = text;
+        _status.ToolTip = text;
+    }
 
     // ===== input =====
 

@@ -1,0 +1,55 @@
+# macOS and iOS
+
+The experimental `ZeppelinForms.Apple` project embeds one form in an AppKit
+or UIKit view. The application owns the native window and event loop.
+
+On a Mac with Xcode and the .NET 10 SDK, build both targets from the repository root.
+
+```sh
+dotnet workload install macos ios
+dotnet build src/ZeppelinForms.Apple/ZeppelinForms.Apple.csproj -c Release
+```
+
+Reference the project from a .NET macOS or iOS application. Create the host
+on the main thread after native startup. Keep the platform and app with the
+view controller. The following example assumes a dedicated controller with
+no other content.
+
+```csharp
+using ZeppelinForms;
+using ZeppelinForms.Apple;
+using ZeppelinForms.Forms;
+using ZeppelinForms.Forms.Controls;
+
+private ApplePlatform? _platform;
+private App? _app;
+
+public override void ViewDidLoad()
+{
+    base.ViewDidLoad();
+    _platform = new ApplePlatform();
+    _app = new App(_platform)
+    {
+        MainForm = new Form { Content = new Button { Text = "Hello" } }
+    };
+    _platform.View.Frame = View.Bounds;
+    View.AddSubview(_platform.View);
+    _app.Run();
+}
+```
+
+Pin the view to the host's content area with native constraints or update
+its frame after resizing. On iOS, use the safe area for edge controls.
+Call `_platform?.Exit()` when permanently removing the host, before
+disposing its native view.
+
+## Smoke checks
+
+- Resize the view and check that a button responds at its drawn location.
+- Drag from the button and release outside. On iOS, cancel a touch and check
+  that the next press works.
+- Close the form during animation and verify that ticks stop.
+
+The first host covers drawing, primary pointer input, timers and plain text
+clipboard integration. Multiple windows, keyboard input, IME, native menus,
+drag and drop, accessibility and store packaging are still pending.

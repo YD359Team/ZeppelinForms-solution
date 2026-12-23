@@ -2,6 +2,11 @@
 
 ## [0.22.0] Unreleased
 
+### macOS and iOS
+
+- Embed one form in an AppKit or UIKit view with the experimental
+  `ZeppelinForms.Apple` project. The native application owns the window
+
 ### Text editing
 
 - If the clipboard reports that it could not take the text, Cut leaves the
@@ -11,6 +16,8 @@
 
 ### Editor extensions
 
+- In Visual Studio, point at a truncated preview status to read the full message.
+  Closing the tool window releases the picture and stops its timers
 - Closing a markup or style sheet file clears its diagnostics. A background
   check that finishes later can no longer put old errors back in the list
 

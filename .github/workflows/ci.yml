@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [master, DEV_0.22.0]
     paths-ignore: ['**.md', 'ZF*.png']   # правка README не гоняет сборку
   pull_request:
     branches: [master]
@@ -109,6 +109,10 @@ jobs:
         # Mesa's EGL and llvmpipe: GlesSkiaParityTests draw with the GLES backend in an
         # OpenGL ES context without a window, on the CPU
         run: sudo apt-get update && sudo apt-get install -y libfontconfig1 xvfb libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri
+
+      - name: Browser clipboard fallback
+        if: matrix.os == 'ubuntu-latest'
+        run: node --test tests/browser/clipboard.test.mjs
 
       - name: Установка workloads
         # Linux only: the Android and browser projects are built there, on Windows the
