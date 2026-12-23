@@ -8,6 +8,7 @@ using ZeppelinForms.Forms;
 using ZeppelinForms.Forms.Controls;
 using ZeppelinForms.Forms.Controls.Base;
 using ZeppelinForms.Forms.Controls.Navigation;
+using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Headless;
 using ZeppelinForms.Skia;
 
@@ -31,6 +32,12 @@ public static class Scenarios
         TypingLongDocument(),
         TypingMediumDocument(),
         TypingShortDocument(),
+        TypingCodeEdit(100, highlight: true),
+        TypingCodeEdit(100, highlight: false),
+        TypingCodeEdit(5_000, highlight: true),
+        TypingCodeEdit(5_000, highlight: false),
+        TypingCodeEdit(50_000, highlight: true),
+        TypingCodeEdit(50_000, highlight: false),
         TextEditHistoryMerge(),
         TextLineIndexScan(),
         TextLinesSplit(),
@@ -424,6 +431,29 @@ public static class Scenarios
     /// <summary>A small document control case: ordinary short-field typing.</summary>
     private static Benchmark TypingShortDocument() =>
         TypingDocument("text.typing-document-100", 100, 300, 10);
+
+    private static Benchmark TypingCodeEdit(int lines, bool highlight) => new()
+    {
+        Name = $"text.typing-codeedit-{lines}-{(highlight ? "syntax" : "plain")}",
+        Description = $"Insert + Backspace through CodeEdit.Document on {lines} lines, syntax highlighting {highlight}",
+        Iterations = lines >= 50_000 ? 60 : 300,
+        WarmupIterations = 5,
+        Setup = () =>
+        {
+            var editor = new CodeEdit();
+            if (!highlight) editor.SyntaxRules = null;
+            editor.Text = string.Concat(Enumerable.Repeat("int value = 42; // an ordinary source line\n", lines));
+            editor.Document.SetCaret(editor.Document.FromPosition(lines / 2, 6));
+            return editor;
+        },
+        Body = state =>
+        {
+            var document = ((CodeEdit)state).Document;
+            document.Insert("x");
+            document.Backspace();
+            document.ClearHistory();
+        },
+    };
 
     private static Benchmark TypingDocument(
         string name,

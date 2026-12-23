@@ -2,37 +2,37 @@
 
 ## [0.21.1] Quality and regression fixes
 
-### Editor fixes
+### CodeEdit
 
-- `CodeEdit`: draw font-independent fold disclosure triangles; handle fold-marker clicks before gutter line selection; keep the folding gutter when line numbers are hidden; show a hand cursor over fold markers; add `CollapseAllFolds()` and a **Fold all** Showcase action.
-- `CodeEdit.ToggleFold` ignores calls when folding is disabled or the requested line is not the start of a fold region.
-- `CodeEdit`: close completion when the caret moves, and re-check read-only/completion state when accepting a suggestion, so a stale popup cannot replace text at an obsolete range.
-- `CodeEdit`, `RichTextBox` and `DocumentEdit` stop selection dragging on pointer cancellation; a cancelled pointer gesture can no longer continue changing the selection.
-- `RichTextBox` and `DocumentEdit` use per-run font metrics for styled text layout, including wrapping, line heights, pagination, selection, caret and hit testing.
-- `RichTextBox` invalidates measure when text changes; `DocumentEdit` invalidates measure when text or pagination changes. `DocumentEdit` also handles Ctrl+X.
-- Plain `RichTextBox` lines use base-font line metrics directly; measuring and positioning an unformatted document no longer builds temporary `TextRun` lists for every line.
-- Sequential typing history now appends merged text to a `StringBuilder` and materializes the public `InsertedText` snapshot only on demand, avoiding quadratic string-copy allocations across a long typing burst.
-- Cached line-index suffix shifts now use a Fenwick tree: single-line edits update later line offsets in O(log N) instead of walking every following line. Structural edits rebuild the index; regression coverage stresses 10,000-line documents.
-- `DiskCache` serializes file commits, deletes, trimming and byte accounting; cancelled writes remove their temporary files without replacing the previous entry.
-- `CodeEdit` and `RichTextBox` use the existing line index for line counts and lengths instead of repeatedly splitting the whole document. Drawing materializes only requested line text; the public `TextDocument.Lines` API remains unchanged.
+- Fold a block with the triangle beside its first line, even with line numbers hidden.
+  The pointer turns into a hand over the triangle. A click there leaves the selection alone
+- `CollapseAllFolds()` folds every block. Try **Fold all** in the showcase.
+  `ToggleFold` leaves the text alone when folding is off or no block starts on that line
+- Moving the caret closes the completion list. A suggestion left open when the editor
+  becomes read-only can no longer replace text
 
-### Regression coverage
+### RichTextBox and DocumentEdit
 
-- Add coverage for fold marker rendering and interaction, folding without line numbers, fold-all, invalid fold requests, keyboard selection, read-only editing, completion lifecycle, gutter selection, clipboard operations, pointer cancellation and mouse-wheel scrolling.
-- Add regression tests for styled rich-text metrics, text-driven measure invalidation, DocumentEdit cut, concurrent DiskCache writes/removals and cancellation cleanup.
-- Verify indexed line access against `string.Split` semantics for empty lines, trailing newlines, edits, undo and redo.
-- Benchmark plain rich-text line-height measurement against the former per-line `BuildRuns` path: 9 B / 5.710 ms versus 28.42 MB / 117.106 ms per 50k-line iteration.
-- Benchmark 50k-line typing: 8.35 MB per Insert+Backspace iteration, 2.310 ms median / 5.407 ms p95, 31 Gen2 collections over 60 iterations in the latest run (an earlier run measured 115). The full-document splice remains the dominant allocation source.
-- Benchmark a 50k-character undo-history typing burst: 3.54 MB / burst, 2.120 ms median / 4.219 ms p95 in the latest run, 2 Gen0 and no Gen1/Gen2 collections over 10 measured bursts.
-- Memory audit follow-up: text-layout caches are entry-count bounded but not byte-budgeted for very long lines; #58 tracks large-line and multi-thread retention measurements. This is a risk to investigate, not a confirmed leak.
-- Long-line cache benchmark: 20 distinct 50k-character lines retained 8.37 MB after full GC (2.86 MB allocated per batch, 58.934 ms median / 71.787 ms p95, Working Set +9.93 MB); 1/1/1 Gen0/Gen1/Gen2 collections. The retained memory is in cached per-character layout arrays.
+- A larger font in part of a line now counts towards its height and where it wraps.
+  The caret, selection and a click in the line follow the same measurements
+- Both controls ask for layout again when the text changes, and `DocumentEdit` when
+  the page settings change. Ctrl+X cuts the selection in `DocumentEdit`
 
-### Validation
+### Text editing
 
-- Full CI on `02fbc7a`: Windows 1,730 tests (1,719 passed, 11 skipped, 0 failed); external controls 15/15; Linux 1,745 tests (1,743 passed, 2 skipped, 0 failed).
-- Templates, VSIX, Visual Studio extension, Rider plugin and VS Code tooling passed.
-- Benchmark workflow passed. Allocation scaling is measured on 100-, 5,000- and 50,000-line documents (#54): 16.2 KB, 836.1 KB and 8.35 MB per Insert+Backspace iteration respectively; the 50k case triggered 116 Gen2 collections over 60 iterations.
-- A 50,000-line scan through the line index measured 8 B/iteration and 0.045 ms; the compatibility `Lines` split measured 5.71 MB/iteration and 2.843 ms.
+- Typing near the caret reuses space in the document. Reading `Text` gives the same
+  string until the next edit. A two-way binding still receives the text on each change
+- Typing on one line no longer shifts the stored position of every line below it
+  one by one. A long run of typing also shares one undo entry without copying the
+  growing word on every key
+- `CodeEdit`, `RichTextBox` and `DocumentEdit` stop extending a selection when a drag
+  is cancelled. `CodeEdit` and `RichTextBox` read the lines they draw by index
+- Measuring a plain line in `RichTextBox` no longer builds a list of styled runs
+
+### DiskCache
+
+- Cancelling a write leaves the previous entry in place and removes the temporary file.
+  Concurrent writes, removals and trimming keep the size in step with the files on disk
 
 ## [0.21.0] Tower of Babel
 

@@ -19,7 +19,9 @@ public sealed class TextDocument
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
 
-    private string _text = string.Empty;
+    private GapTextBuffer _text = new(string.Empty);
+    internal GapTextBuffer Buffer => _text;
+    internal int Revision { get; private set; }
 
     /// <summary>Where each line starts, made on the first question after a change: the
     /// line of an index and the index of a line are a binary search and a lookup instead
@@ -31,7 +33,7 @@ public sealed class TextDocument
 
     public string Text
     {
-        get => _text;
+        get => _text.Snapshot;
         set
         {
             int oldLength = _text.Length;
@@ -61,7 +63,7 @@ public sealed class TextDocument
     /// <summary>The exact splice applied to the text, including undo and redo.</summary>
     internal event Action<int, int, int>? EditApplied;
 
-    public string[] Lines => _text.Split('\n');
+    public string[] Lines => Text.Split('\n');
 
     /// <summary>Number of logical lines, including an empty final line after a trailing newline.</summary>
     internal int LineCount => LineStarts.Length;
@@ -88,7 +90,8 @@ public sealed class TextDocument
     /// asked for.</summary>
     private void SetText(string text)
     {
-        _text = text;
+        _text = new GapTextBuffer(text);
+        Revision++;
         _lineStarts = null;
         _lineStartDeltas = null;
     }
@@ -98,8 +101,7 @@ public sealed class TextDocument
     /// <paramref name="insertion"/> — every edit, undo and redo goes through here.
     /// </summary>
     /// <remarks>
-    /// One new string: Remove and then Insert made two and copied the whole text
-    /// twice when both had something to do, as when typing over a selection.
+    /// Nearby edits reuse the gap. Only a reader of Text needs a new string.
     /// An edit without line breaks on either side — a typed key, a deleted
     /// character — keeps the line index and moves the starts after it, instead of
     /// making it again: the lines are the same, only shifted.
@@ -108,9 +110,10 @@ public sealed class TextDocument
     {
         bool sameLines = _lineStarts is not null &&
                          insertion.IndexOf('\n') < 0 &&
-                         _text.AsSpan(position, length).IndexOf('\n') < 0;
+                         _text.Slice(position, length).IndexOf('\n') < 0;
 
-        _text = string.Concat(_text.AsSpan(0, position), insertion, _text.AsSpan(position + length));
+        _text.Replace(position, length, insertion);
+        Revision++;
 
         if (!sameLines)
         {
@@ -135,7 +138,7 @@ public sealed class TextDocument
             if (_lineStarts is not null) return _lineStarts;
 
             // counted first: one array of the right size, not a list grown and copied
-            var starts = new int[_text.AsSpan().Count('\n') + 1];
+            var starts = new int[_text.BreakCount + 1];
             int line = 1;
 
             for (int i = _text.IndexOf('\n'); i >= 0; i = _text.IndexOf('\n', i + 1))
@@ -241,8 +244,8 @@ public sealed class TextDocument
         CaretMoved?.Invoke(this, EventArgs.Empty);
     }
 
-    public void MoveLeft(bool extend) => SetCaret(TextElements.Previous(_text, CaretIndex), extend);
-    public void MoveRight(bool extend) => SetCaret(TextElements.Next(_text, CaretIndex), extend);
+    public void MoveLeft(bool extend) => SetCaret(_text.Previous(CaretIndex), extend);
+    public void MoveRight(bool extend) => SetCaret(_text.Next(CaretIndex), extend);
 
     public void MoveToLineStart(bool extend) => SetCaret(LineStart(CaretIndex), extend);
     public void MoveToLineEnd(bool extend) => SetCaret(LineEnd(CaretIndex), extend);
@@ -311,7 +314,7 @@ public sealed class TextDocument
         if (DeleteSelection()) return;
         if (CaretIndex == 0) return;
 
-        int start = TextElements.Previous(_text, CaretIndex);
+        int start = _text.Previous(CaretIndex);
         Replace(start, CaretIndex - start, string.Empty);
     }
 
@@ -320,11 +323,11 @@ public sealed class TextDocument
         if (DeleteSelection()) return;
         if (CaretIndex >= _text.Length) return;
 
-        int end = TextElements.Next(_text, CaretIndex);
+        int end = _text.Next(CaretIndex);
         Replace(CaretIndex, end - CaretIndex, string.Empty);
     }
 
-    public int Length => TextElements.Count(_text);
+    public int Length => _text.ElementCount();
 
     // ===== coordinates =====
 

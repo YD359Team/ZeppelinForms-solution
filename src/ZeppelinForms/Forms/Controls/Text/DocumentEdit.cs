@@ -52,7 +52,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         {
             _layoutDirty = true;
             if (!_writingText)
-                NotifyBoundValueChanged(TextProperty, _document.Content);
+                NotifyDocumentChanged(TextProperty, _document.Text);
             TextChanged?.Invoke(this, EventArgs.Empty);
 
             // Pagination determines DesiredSize. A text edit can add or remove
@@ -307,14 +307,14 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         _footerBand = PageSettings.ShowPageNumbers || !string.IsNullOrEmpty(PageSettings.FooterText)
             ? lineHeight * 1.5f : 0;
         float usable = Math.Max(lineHeight, contentHeight - _headerBand - _footerBand);
-        string text = _document.Content;
+        var text = _document.Text.Buffer;
         // Build wrapped visual lines across the whole document
         int i = 0;
         while (i <= text.Length)
         {
             if (i == text.Length)
             {
-                if (text.Length == 0 || text.EndsWith('\n'))
+                if (text.Length == 0 || text[^1] == '\n')
                     AddVisualLine(i, 0, font);
                 break;
             }
@@ -339,7 +339,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
             i = hardEnd < text.Length ? hardEnd + 1 : text.Length;
             if (i >= text.Length)
             {
-                if (text.EndsWith('\n'))
+                if (text[^1] == '\n')
                     AddVisualLine(text.Length, 0, font);
                 break;
             }
@@ -459,7 +459,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
             case Key.Home when ctrl:
                 _document.Text.SetCaret(0, shift); e.Handled = true; break;
             case Key.End when ctrl:
-                _document.Text.SetCaret(_document.Text.Text.Length, shift); e.Handled = true; break;
+                _document.Text.SetCaret(_document.Text.Buffer.Length, shift); e.Handled = true; break;
             case Key.Home:
                 _document.Text.MoveToLineStart(shift); e.Handled = true; break;
             case Key.End:
@@ -500,10 +500,10 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
 
     private void EditDelete(Action action)
     {
-        int before = _document.Text.Text.Length;
+        int before = _document.Text.Buffer.Length;
         int caret = _document.Text.CaretIndex;
         action();
-        int after = _document.Text.Text.Length;
+        int after = _document.Text.Buffer.Length;
         if (before > after)
         _layoutDirty = true;
         ResetCaretBlink();
@@ -602,7 +602,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         }
 
         var (lineStart, lineLen) = _visualLines[visualIndex];
-        string text = _document.Content;
+        var text = _document.Text.Buffer;
         float x = logicalX - PageSettings.Margins.Left;
 
         if (lineLen <= 0)
@@ -685,7 +685,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
             float contentY = PageSettings.Margins.Top + _headerBand;
             float contentBottom = pageRect.Bottom - PageSettings.Margins.Bottom - _footerBand;
 
-            string text = _document.Content;
+            var text = _document.Text.Buffer;
             float y = contentY;
 
             int visualStart = p < _pageVisualStart.Count ? _pageVisualStart[p] : 0;
@@ -867,7 +867,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
             Command(ZfText.Copy, selection, CopySelection, Key.C),
             Command(ZfText.Paste, editable, PasteText, Key.V),
             MenuItem.Separator,
-            Command(ZfText.SelectAll, _document.Content.Length > 0, () => _document.Text.SelectAll(), Key.A),
+            Command(ZfText.SelectAll, _document.Text.Buffer.Length > 0, () => _document.Text.SelectAll(), Key.A),
         ];
 
         static MenuItem Command(TextKey caption, bool enabled, Action run, Key key, KeyModifiers modifiers = KeyModifiers.Control)

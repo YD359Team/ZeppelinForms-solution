@@ -15,7 +15,7 @@ public sealed class SyntaxTokenizer
     private readonly Func<char, bool> _isIdStart;
     private readonly Func<char, bool> _isIdPart;
 
-    private string _text = string.Empty;
+    private readonly List<SyntaxToken> _changed = [];
     private List<SyntaxToken> _tokens = [];
 
     public SyntaxTokenizer(SyntaxRuleSet rules)
@@ -33,67 +33,46 @@ public sealed class SyntaxTokenizer
 
     public IReadOnlyList<SyntaxToken> Tokens => _tokens;
 
-    public void Retokenize(string text)
+    public void Retokenize(string text) => RetokenizeBuffer(new GapTextBuffer(text ?? string.Empty));
+
+    internal void RetokenizeBuffer(GapTextBuffer text)
     {
-        _text = text ?? string.Empty;
-        _tokens = Tokenize(_text);
+        _tokens = [];
+        ApplyBufferEdit(text, 0, 0, text.Length);
     }
 
+    internal void ApplyEdit(string text, int position, int removedLength, int insertedLength) =>
+        ApplyBufferEdit(new GapTextBuffer(text ?? string.Empty), position, removedLength, insertedLength);
+
     /// <summary>Updates the token stream after one exact text splice.</summary>
-    /// <remarks>
-    /// Re-tokenizing starts at the preceding line, or at the opener of a block that
-    /// crosses that line. Once the new scan reaches an old token boundary beyond the
-    /// edit, the unchanged suffix can be reused with shifted offsets. A changed
-    /// delimiter therefore scans through its matching close, but ordinary typing
-    /// does not revisit the rest of the document.
-    /// </remarks>
-    internal void ApplyEdit(string text, int position, int removedLength, int insertedLength)
+    internal void ApplyBufferEdit(GapTextBuffer text, int position, int removedLength, int insertedLength)
     {
-        text ??= string.Empty;
-        if (string.Equals(_text, text, StringComparison.Ordinal))
-            return;
+        // Everything preceding the edit is unchanged, including the previous LF.
+        int restart = text.LastBreakBefore(position) + 1;
+        int first = FindTokenAtOrAfter(restart);
+        if (first > 0 && _tokens[first - 1].End > restart)
+            restart = _tokens[--first].Start;
 
-        int editStart = Math.Clamp(position, 0, _text.Length);
-        int oldEditEnd = Math.Clamp(editStart + removedLength, editStart, _text.Length);
-        int newEditEnd = Math.Clamp(editStart + insertedLength, editStart, text.Length);
-        int offsetDelta = text.Length - _text.Length;
-
-        int lineBreak = editStart == 0 ? -1 : _text.LastIndexOf('\n', editStart - 1);
-        int restart = lineBreak + 1;
-
-        // A token may carry lexical state across this line (a block comment or a
-        // multiline literal). Revisit it from its opener rather than guessing state.
-        int tokenIndex = FindTokenAtOrAfter(restart);
-        if (tokenIndex > 0 && _tokens[tokenIndex - 1].End > restart)
-            restart = _tokens[tokenIndex - 1].Start;
-
-        var updated = new List<SyntaxToken>(_tokens.Count);
-        for (int i = 0; i < _tokens.Count; i++)
-        {
-            SyntaxToken token = _tokens[i];
-            if (token.End > restart)
-                break;
-            updated.Add(token);
-        }
-
+        int offsetDelta = insertedLength - removedLength;
+        int newEditEnd = position + insertedLength;
+        int suffix = _tokens.Count;
+        _changed.Clear();
         int cursor = restart;
         while (cursor < text.Length)
         {
-            int oldCursor = cursor - offsetDelta;
-            if (cursor >= newEditEnd &&
-                oldCursor >= oldEditEnd &&
-                IsTokenBoundary(oldCursor))
+            // Unstyled words leave holes in the token list. A hole alone does
+            // not prove that a keyword cannot form across the splice.
+            if (cursor > newEditEnd && text[cursor - 1] == '\n' &&
+                IsTokenBoundary(cursor - offsetDelta))
             {
-                AppendShiftedSuffix(updated, oldCursor, offsetDelta);
-                _text = text;
-                _tokens = updated;
-                return;
+                suffix = FindTokenAtOrAfter(cursor - offsetDelta);
+                break;
             }
 
             if (TryReadBlock(text, cursor, out int blockEnd, out SyntaxStyle? blockStyle) &&
                 blockStyle is not null)
             {
-                updated.Add(new SyntaxToken(cursor, blockEnd - cursor, blockStyle));
+                _changed.Add(new SyntaxToken(cursor, blockEnd - cursor, blockStyle));
                 cursor = blockEnd;
                 continue;
             }
@@ -105,9 +84,9 @@ public sealed class SyntaxTokenizer
                 while (cursor < text.Length && _isIdPart(text[cursor]))
                     cursor++;
 
-                string word = text[start..cursor];
+                ReadOnlySpan<char> word = text.Slice(start, cursor - start);
                 if (_trie.TryMatch(word, out SyntaxStyle? keywordStyle) && keywordStyle is not null)
-                    updated.Add(new SyntaxToken(start, cursor - start, keywordStyle));
+                    _changed.Add(new SyntaxToken(start, cursor - start, keywordStyle));
                 continue;
             }
 
@@ -117,15 +96,24 @@ public sealed class SyntaxTokenizer
                 while (cursor < text.Length &&
                        (char.IsDigit(text[cursor]) || text[cursor] is '.' or 'x' or 'X' or 'b' or 'B' or '_'))
                     cursor++;
-                updated.Add(new SyntaxToken(start, cursor - start, numberStyle));
+                _changed.Add(new SyntaxToken(start, cursor - start, numberStyle));
                 continue;
             }
 
             cursor++;
         }
 
-        _text = text;
-        _tokens = updated;
+        _tokens.RemoveRange(first, suffix - first);
+        _tokens.InsertRange(first, _changed);
+        if (offsetDelta != 0)
+        {
+            for (int i = first + _changed.Count; i < _tokens.Count; i++)
+            {
+                SyntaxToken token = _tokens[i];
+                _tokens[i] = new SyntaxToken(token.Start + offsetDelta, token.Length, token.Style);
+            }
+        }
+        _changed.Clear();
     }
 
     private int FindTokenAtOrAfter(int position)
@@ -150,16 +138,6 @@ public sealed class SyntaxTokenizer
                (index == _tokens.Count || _tokens[index].Start >= position);
     }
 
-    private void AppendShiftedSuffix(List<SyntaxToken> destination, int oldPosition, int offset)
-    {
-        int index = FindTokenAtOrAfter(oldPosition);
-        for (; index < _tokens.Count; index++)
-        {
-            SyntaxToken token = _tokens[index];
-            destination.Add(new SyntaxToken(token.Start + offset, token.Length, token.Style));
-        }
-    }
-
     public SyntaxStyle? StyleAt(int index)
     {
         int low = 0;
@@ -181,53 +159,7 @@ public sealed class SyntaxTokenizer
         return _rules.DefaultStyle;
     }
 
-    private List<SyntaxToken> Tokenize(string text)
-    {
-        var tokens = new List<SyntaxToken>();
-        int i = 0;
-        int n = text.Length;
-
-        while (i < n)
-        {
-            // block openers first — strings and comments win over keywords
-            if (TryReadBlock(text, i, out int blockEnd, out SyntaxStyle? blockStyle) && blockStyle is not null)
-            {
-                tokens.Add(new SyntaxToken(i, blockEnd - i, blockStyle));
-                i = blockEnd;
-                continue;
-            }
-
-            char c = text[i];
-
-            if (_isIdStart(c))
-            {
-                int start = i;
-                i++;
-                while (i < n && _isIdPart(text[i])) i++;
-
-                string word = text[start..i];
-                if (_trie.TryMatch(word, out SyntaxStyle? kwStyle) && kwStyle is not null)
-                    tokens.Add(new SyntaxToken(start, i - start, kwStyle));
-                continue;
-            }
-
-            if (char.IsDigit(c) && _rules.NumberStyle is { } numStyle)
-            {
-                int start = i;
-                i++;
-                while (i < n && (char.IsDigit(text[i]) || text[i] is '.' or 'x' or 'X' or 'b' or 'B' or '_'))
-                    i++;
-                tokens.Add(new SyntaxToken(start, i - start, numStyle));
-                continue;
-            }
-
-            i++;
-        }
-
-        return tokens;
-    }
-
-    private bool TryReadBlock(string text, int index, out int end, out SyntaxStyle? style)
+    private bool TryReadBlock(GapTextBuffer text, int index, out int end, out SyntaxStyle? style)
     {
         end = index;
         style = null;
@@ -292,14 +224,14 @@ public sealed class SyntaxTokenizer
         return false;
     }
 
-    private static bool IsLineStart(string text, int index)
+    private static bool IsLineStart(GapTextBuffer text, int index)
     {
         int i = index - 1;
         while (i >= 0 && text[i] is ' ' or '\t') i--;
         return i < 0 || text[i] == '\n';
     }
 
-    private static bool StartsWith(string text, int index, string value)
+    private static bool StartsWith(GapTextBuffer text, int index, string value)
     {
         if (index + value.Length > text.Length) return false;
         for (int i = 0; i < value.Length; i++)
@@ -340,7 +272,7 @@ public sealed class SyntaxTokenizer
             node.IgnoreCase = rule.IgnoreCase;
         }
 
-        public bool TryMatch(string word, out SyntaxStyle? style)
+        public bool TryMatch(ReadOnlySpan<char> word, out SyntaxStyle? style)
         {
             style = null;
             Node node = _root;
@@ -362,7 +294,7 @@ public sealed class SyntaxTokenizer
             return false;
         }
 
-        private static bool Walk(string word, bool caseSensitive, ref Node node)
+        private static bool Walk(ReadOnlySpan<char> word, bool caseSensitive, ref Node node)
         {
             foreach (char ch in word)
             {

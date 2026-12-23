@@ -60,7 +60,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 CloseCompletion();
 
             if (!_writingText)
-                NotifyBoundValueChanged(TextProperty, _document.Text);
+                NotifyDocumentChanged(TextProperty, _document);
             TextChanged?.Invoke(this, EventArgs.Empty);
             UpdateOccurrencesFromSelection();
             InvalidateVisual();
@@ -176,7 +176,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         }
     }
 
-    private void Retokenize() => _tokenizer?.Retokenize(_document.Text);
+    private void Retokenize() => _tokenizer?.RetokenizeBuffer(_document.Buffer);
 
     // ===== line numbers / gutter =====
 
@@ -257,7 +257,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         }
 
         _pendingFoldAnchors = anchors;
-        _tokenizer?.ApplyEdit(_document.Text, position, removedLength, insertedLength);
+        _tokenizer?.ApplyBufferEdit(_document.Buffer, position, removedLength, insertedLength);
         RebuildFoldsIncremental(position, removedLength, insertedLength);
         RestoreFoldStateAfterEdit();
     }
@@ -333,6 +333,9 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         return low;
     }
 
+    private readonly List<FoldCheckpoint> _savedCheckpoints = [];
+    private readonly List<FoldRegion> _savedFolds = [];
+
     private void RebuildFoldsIncremental(int editPosition, int removedLength, int insertedLength)
     {
         if (_foldCheckpoints.Count == 0)
@@ -353,16 +356,14 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         int newSuffixStart = editPosition + insertedLength;
         int offsetDelta = insertedLength - removedLength;
         int suffixCheckpointIndex = FindFirstFoldCheckpointAtOrAfter(oldSuffixStart);
-        FoldCheckpoint[] oldSuffixCheckpoints = _foldCheckpoints
-            .GetRange(suffixCheckpointIndex, _foldCheckpoints.Count - suffixCheckpointIndex)
-            .ToArray();
+        for (int i = suffixCheckpointIndex; i < _foldCheckpoints.Count; i++)
+            _savedCheckpoints.Add(_foldCheckpoints[i]);
 
         // Folds are appended when their closing brace is parsed, so EndIndex is
         // monotonically increasing. Binary search avoids scanning the whole list.
         int suffixFoldIndex = FindFirstFoldEndingAtOrAfter(oldSuffixStart);
-        FoldRegion[] oldSuffixFolds = _folds
-            .GetRange(suffixFoldIndex, _folds.Count - suffixFoldIndex)
-            .ToArray();
+        for (int i = suffixFoldIndex; i < _folds.Count; i++)
+            _savedFolds.Add(_folds[i]);
 
         int affectedFoldIndex = FindFirstFoldEndingAtOrAfter(checkpoint.Offset);
         if (affectedFoldIndex < _folds.Count)
@@ -378,8 +379,10 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             oldSuffixStart,
             newSuffixStart,
             offsetDelta,
-            oldSuffixCheckpoints,
-            oldSuffixFolds);
+            _savedCheckpoints,
+            _savedFolds);
+        _savedCheckpoints.Clear();
+        _savedFolds.Clear();
     }
 
     private void RebuildFoldsFrom(
@@ -390,8 +393,8 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         int oldSuffixStart = int.MaxValue,
         int newSuffixStart = int.MaxValue,
         int offsetDelta = 0,
-        FoldCheckpoint[]? oldSuffixCheckpoints = null,
-        FoldRegion[]? oldSuffixFolds = null)
+        List<FoldCheckpoint>? oldSuffixCheckpoints = null,
+        List<FoldRegion>? oldSuffixFolds = null)
     {
         if (startOffset == 0)
         {
@@ -401,7 +404,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
         // Structural folds come from braces in the text, not from highlight BlockRules
         // (strings/comments also contain braces that must be ignored).
-        string text = _document.Text;
+        var text = _document.Buffer;
         OpenBraceNode? openBraces = initialOpenBraces;
 
         bool inLineComment = initialState.InLineComment;
@@ -749,7 +752,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     // expressions can contain nested strings and comments; treating the first nested
     // quote as the end of the outer string corrupts lexical state. Verbatim strings
     // may span lines, so keep scanning until their actual closing delimiter.
-    private static bool TrySkipInterpolatedString(string text, int start, out int end)
+    private static bool TrySkipInterpolatedString(GapTextBuffer text, int start, out int end)
     {
         end = start;
         int cursor = start;
@@ -835,7 +838,15 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         return false;
     }
 
-    private static bool SkipInterpolationExpression(string text, ref int cursor)
+    private static int FindDelimiter(GapTextBuffer text, string delimiter, int start)
+    {
+        for (int i = start; i <= text.Length - delimiter.Length; i++)
+            if (text[i] == delimiter[0] && text.Slice(i, delimiter.Length).SequenceEqual(delimiter.AsSpan()))
+                return i;
+        return -1;
+    }
+
+    private static bool SkipInterpolationExpression(GapTextBuffer text, ref int cursor)
     {
         int depth = 0;
         while (cursor < text.Length)
@@ -855,7 +866,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             }
             if (c == '/' && next == '*')
             {
-                int close = text.IndexOf("*/", cursor + 2, StringComparison.Ordinal);
+                int close = FindDelimiter(text, "*/", cursor + 2);
                 if (close < 0)
                     return false;
                 cursor = close + 2;
@@ -893,8 +904,8 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 if (quoteCount >= 3)
                 {
                     string delimiter = new((char)34, quoteCount);
-                    int close = text.IndexOf(delimiter, cursor + quoteCount, StringComparison.Ordinal);
-                    if (close < 0 || text.AsSpan(cursor, close - cursor).IndexOf((char)10) >= 0)
+                    int close = FindDelimiter(text, delimiter, cursor + quoteCount);
+                    if (close < 0 || text.Slice(cursor, close - cursor).IndexOf((char)10) >= 0)
                         return false;
                     cursor = close + quoteCount;
                     continue;
@@ -1010,8 +1021,8 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         int start = _document.FromPosition(line, 0);
         int end = line + 1 < _document.LineCount
             ? _document.FromPosition(line + 1, 0)
-            : _document.Text.Length;
-        string slice = _document.Text[start..end];
+            : _document.Buffer.Length;
+        string slice = _document.Buffer.Substring(start, end - start);
         if (!slice.EndsWith('\n'))
             slice += "\n";
         _document.SetCaret(end);
@@ -1118,11 +1129,11 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
     private string PrefixAtCaret()
     {
-        string text = _document.Text;
+        var text = _document.Buffer;
         int i = CaretIndex;
         while (i > 0 && (char.IsLetterOrDigit(text[i - 1]) || text[i - 1] == '_'))
             i--;
-        return text[i..CaretIndex];
+        return text.Substring(i, CaretIndex - i);
     }
 
     private void AcceptCompletion()
@@ -1244,7 +1255,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             case Key.Home when ctrl:
                 _document.SetCaret(0, shift); e.Handled = true; break;
             case Key.End when ctrl:
-                _document.SetCaret(_document.Text.Length, shift); e.Handled = true; break;
+                _document.SetCaret(_document.Buffer.Length, shift); e.Handled = true; break;
             case Key.Home:
                 _document.MoveToLineStart(shift); e.Handled = true; break;
             case Key.End:
@@ -1320,7 +1331,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             int start = _document.FromPosition(line, 0);
             int end = line + 1 < _document.LineCount
                 ? _document.FromPosition(line + 1, 0)
-                : _document.Text.Length;
+                : _document.Buffer.Length;
             _document.SetCaret(start);
             _document.SetCaret(end, extendSelection: true);
 
@@ -1419,7 +1430,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
         TextLineLayout layout = TextMeasurer.LayOutLine(lineText, font, Core.Text.FlowDirection.LeftToRight);
         int column = layout.IndexAt(x);
-        return Math.Min(lineStart + column, _document.Text.Length);
+        return Math.Min(lineStart + column, _document.Buffer.Length);
     }
 
     private float MaxScrollY()
@@ -1693,7 +1704,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
         float y = Padding.Top - _scrollY + (visualLine + 1) * lineHeight;
         int lineStart = _document.FromPosition(line, 0);
-        float x = gutter + Padding.Left + Measure(_document.Text, lineStart, col, font);
+        float x = gutter + Padding.Left + Measure(_document.Buffer, lineStart, col, font);
 
         float width = 220;
         float height = Math.Min(8, _completionItems.Count) * lineHeight + 4;
@@ -1710,7 +1721,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         }
     }
 
-    private static float Measure(string text, int start, int length, Font font)
+    private static float Measure(GapTextBuffer text, int start, int length, Font font)
     {
         if (length <= 0 || start >= text.Length) return 0;
         length = Math.Min(length, text.Length - start);
@@ -1772,7 +1783,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             Command(ZfText.Copy, selection, CopySelection, Key.C),
             Command(ZfText.Paste, editable, Paste, Key.V),
             MenuItem.Separator,
-            Command(ZfText.SelectAll, _document.Text.Length > 0, () => _document.SelectAll(), Key.A),
+            Command(ZfText.SelectAll, _document.Buffer.Length > 0, () => _document.SelectAll(), Key.A),
         ];
 
         static MenuItem Command(TextKey caption, bool enabled, Action run, Key key, KeyModifiers modifiers = KeyModifiers.Control)

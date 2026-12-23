@@ -1,6 +1,7 @@
 ﻿﻿﻿using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
+using ZeppelinForms.Core.Text;
 using ZeppelinForms.Data;
 using ZeppelinForms.Forms.Styling;
 
@@ -393,13 +394,23 @@ public abstract partial class UIElement
     /// </remarks>
     protected void NotifyBoundValueChanged(StyledProperty property, object? value)
     {
+        NotifyAndGetTarget(property)?.PushToSource(value);
+    }
+
+    // Keep Text lazy for unbound editors. Source listeners can still read it
+    // during PropertyChanged, and a two-way binding receives the current value.
+    internal void NotifyDocumentChanged(StyledProperty property, TextDocument document) =>
+        NotifyAndGetTarget(property)?.PushToSource(document.Text);
+
+    private Binding? NotifyAndGetTarget(StyledProperty property)
+    {
         PropertyChanged?.Invoke(this, property.ChangedEventArgs);
 
         if (_bindings is null ||
             !_bindings.TryGetValue(property.Index, out Binding? binding) ||
             binding.Mode != BindingMode.TwoWay)
-            return;
+            return null;
 
-        binding.PushToSource(value);
+        return binding;
     }
 }

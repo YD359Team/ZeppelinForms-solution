@@ -80,7 +80,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
         {
             // Input edits the document directly. Property writes notify through SetValue.
             if (!_writingText)
-                NotifyBoundValueChanged(TextProperty, _document.Text.Text);
+                NotifyDocumentChanged(TextProperty, _document.Text);
 
             // MeasureOverride sizes the control by its line count. Edits can add
             // or remove lines, so the parent must measure it again.
@@ -173,8 +173,8 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
 
     public void Select(int start, int length)
     {
-        int from = Math.Clamp(start, 0, _document.Text.Text.Length);
-        int to = Math.Clamp(start + length, 0, _document.Text.Text.Length);
+        int from = Math.Clamp(start, 0, _document.Text.Buffer.Length);
+        int to = Math.Clamp(start + length, 0, _document.Text.Buffer.Length);
         _document.Text.SetCaret(from);
         if (to != from) _document.Text.SetCaret(to, extendSelection: true);
     }
@@ -259,7 +259,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
                 e.Handled = true;
                 break;
             case Key.End when ctrl:
-                _document.Text.SetCaret(_document.Text.Text.Length, shift);
+                _document.Text.SetCaret(_document.Text.Buffer.Length, shift);
                 e.Handled = true;
                 break;
             case Key.Home:
@@ -328,10 +328,10 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
             return;
         }
 
-        int before = _document.Text.Text.Length;
+        int before = _document.Text.Buffer.Length;
         int caretBefore = _document.Text.CaretIndex;
         edit();
-        int after = _document.Text.Text.Length;
+        int after = _document.Text.Buffer.Length;
         int delta = before - after;
         if (delta > 0)
         ResetCaretBlink();
@@ -435,7 +435,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
 
         TextLineLayout layout = _document.LayoutLine(lineStart, lineLength, font, EffectiveFlowDirection);
         int column = layout.IndexAt(x);
-        return Math.Min(lineStart + column, _document.Text.Text.Length);
+        return Math.Min(lineStart + column, _document.Text.Buffer.Length);
     }
 
     private float MaxScrollY()
@@ -519,7 +519,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
     {
         if (SelectionLength <= 0 || lineLen <= 0) return;
 
-        int take = Math.Min(lineLen, Math.Max(0, _document.Text.Text.Length - lineStart));
+        int take = Math.Min(lineLen, Math.Max(0, _document.Text.Buffer.Length - lineStart));
         TextLineLayout layout = _document.LayoutLine(lineStart, take, font, EffectiveFlowDirection);
 
         int selA = SelectionStart;
@@ -535,7 +535,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
     private float MeasureRange(int start, int length, Font font)
     {
         if (length <= 0) return 0;
-        string slice = _document.Text.Text.Substring(start, Math.Min(length, _document.Text.Text.Length - start));
+        string slice = _document.Text.Buffer.Substring(start, Math.Min(length, _document.Text.Buffer.Length - start));
         return TextMeasurer.Current.MeasureText(slice, font).Width;
     }
 
@@ -644,7 +644,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
             Command(ZfText.Copy, selection, Copy, Key.C),
             Command(ZfText.Paste, editable, Paste, Key.V),
             MenuItem.Separator,
-            Command(ZfText.SelectAll, _document.Text.Text.Length > 0, SelectAll, Key.A),
+            Command(ZfText.SelectAll, _document.Text.Buffer.Length > 0, SelectAll, Key.A),
         ];
 
         static MenuItem Command(TextKey caption, bool enabled, Action run, Key key, KeyModifiers modifiers = KeyModifiers.Control)

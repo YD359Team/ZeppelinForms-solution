@@ -43,8 +43,8 @@ public sealed class RichTextDocument
     {
         if (length <= 0) return;
 
-        int end = Math.Min(start + length, Text.Text.Length);
-        start = Math.Clamp(start, 0, Text.Text.Length);
+        int end = Math.Min(start + length, Text.Buffer.Length);
+        start = Math.Clamp(start, 0, Text.Buffer.Length);
         length = end - start;
         if (length <= 0) return;
 
@@ -88,8 +88,8 @@ public sealed class RichTextDocument
     {
         if (length <= 0) return;
 
-        start = Math.Clamp(start, 0, Text.Text.Length);
-        int end = (int)Math.Clamp((long)start + length, start, Text.Text.Length);
+        start = Math.Clamp(start, 0, Text.Buffer.Length);
+        int end = (int)Math.Clamp((long)start + length, start, Text.Buffer.Length);
         if (start >= end) return;
 
         var boundaries = new SortedSet<int> { start, end };
@@ -148,7 +148,7 @@ public sealed class RichTextDocument
     /// <summary>Build <see cref="TextRun"/>s for a slice of the document.</summary>
     public List<TextRun> BuildRuns(int start, int length, Font baseFont, Color baseColor)
     {
-        string text = Text.Text;
+        var text = Text.Buffer;
         int end = Math.Min(start + length, text.Length);
         start = Math.Clamp(start, 0, text.Length);
         var runs = new List<TextRun>();
@@ -166,7 +166,7 @@ public sealed class RichTextDocument
             while (runEnd < end && GetStyleAt(runEnd).Equals(style))
                 runEnd++;
 
-            runs.Add(style.ToRun(text[cursor..runEnd], baseFont, baseColor));
+            runs.Add(style.ToRun(text.Substring(cursor, runEnd - cursor), baseFont, baseColor));
             cursor = runEnd;
         }
 
@@ -176,7 +176,7 @@ public sealed class RichTextDocument
     /// <summary>Lay out a document slice using the font of each formatting span.</summary>
     internal TextLineLayout LayoutLine(int start, int length, Font baseFont, FlowDirection direction)
     {
-        string text = Text.Text;
+        var text = Text.Buffer;
         start = Math.Clamp(start, 0, text.Length);
         length = Math.Clamp(length, 0, text.Length - start);
         string slice = text.Substring(start, length);
@@ -209,7 +209,7 @@ public sealed class RichTextDocument
         if (length <= 0)
             return TextMeasurer.LineHeight(baseFont);
 
-        string text = Text.Text;
+        var text = Text.Buffer;
         start = Math.Clamp(start, 0, text.Length);
         length = Math.Clamp(length, 0, text.Length - start);
         if (length == 0)
@@ -231,7 +231,7 @@ public sealed class RichTextDocument
     /// <summary>Measures a document slice with the same per-run fonts used for drawing.</summary>
     internal Size MeasureLine(int start, int length, Font baseFont)
     {
-        string text = Text.Text;
+        var text = Text.Buffer;
         start = Math.Clamp(start, 0, text.Length);
         length = Math.Clamp(length, 0, text.Length - start);
 
