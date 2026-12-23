@@ -2,6 +2,8 @@
 using ZeppelinForms.Core.Text;
 using ZeppelinForms.Core.Text.Syntax;
 using ZeppelinForms.Forms.Controls.Text;
+using ZeppelinForms.Drawing.Primitives;
+using ZeppelinForms.Headless;
 
 namespace ZeppelinForms.UnitTests;
 
@@ -101,5 +103,85 @@ public sealed class TextBufferTests
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         Assert.True(allocated < 100_000, $"Allocated {allocated} bytes for two local edits.");
         Assert.Equal("int value = 1;", document.GetLineText(2500));
+    }
+
+    [Fact]
+    public void TokenOffsetsMatchFullScansAfterDistantEdits()
+    {
+        var rules = SyntaxRuleSet.CSharp();
+        var tokenizer = new SyntaxTokenizer(rules);
+        var reference = new SyntaxTokenizer(rules);
+        var document = new TextDocument
+        {
+            Text = string.Concat(Enumerable.Repeat("int number = 42; // comment\n", 100)),
+            IsMultiline = true,
+        };
+        tokenizer.Retokenize(document.Text);
+        document.EditApplied += (start, removed, inserted) =>
+        {
+            tokenizer.ApplyBufferEdit(document.Buffer, start, removed, inserted);
+            reference.Retokenize(document.Text);
+            Assert.Equal(reference.Tokens.ToArray(), tokenizer.Tokens.ToArray());
+            foreach (SyntaxToken token in reference.Tokens)
+                Assert.Same(token.Style, tokenizer.StyleAt(token.Start));
+        };
+
+        for (int i = 0; i < 20; i++)
+        {
+            document.SetCaret(document.FromPosition(i % 2 == 0 ? 1 : 90, 4));
+            document.Insert("long");
+            document.Undo();
+            document.Redo();
+            document.Undo();
+        }
+    }
+
+    [Fact]
+    public void FoldIndexCountsNestedHiddenLinesOnce()
+    {
+        var editor = new CodeEdit { Text = "{\n{\ninside\n}\n}\nafter\n{\nlast\n}\nend" };
+        editor.ToggleFold(1);
+        editor.ToggleFold(0);
+        editor.ToggleFold(6);
+
+        Assert.Equal(4, editor.VisibleLinesBefore(10));
+        Assert.Equal(new[] { 0, 5, 6, 9 }, Enumerable.Range(0, 4).Select(editor.VisualToDocumentLine).ToArray());
+        Assert.True(editor.IsLineHidden(1));
+        Assert.True(editor.IsLineHidden(8));
+        Assert.False(editor.IsLineHidden(6));
+
+        editor.ToggleFold(0);
+        Assert.Equal(new[] { 0, 1, 4, 5, 6, 9 }, Enumerable.Range(0, 6).Select(editor.VisualToDocumentLine).ToArray());
+        editor.IsFoldingEnabled = false;
+        Assert.Equal(10, editor.VisibleLinesBefore(10));
+        Assert.Equal(8, editor.VisualToDocumentLine(8));
+        editor.IsFoldingEnabled = true;
+        editor.Document.SetCaret(0);
+        editor.Document.Insert("prefix\n");
+        Assert.True(editor.IsLineHidden(3));
+        Assert.Contains(2, editor.FoldedLineStarts);
+        editor.ExpandAllFolds();
+        Assert.Equal(11, editor.VisibleLinesBefore(11));
+    }
+
+    [Fact]
+    public void DrawingNearEndOfLargeFoldedDocumentVisitsOnlyViewportRows()
+    {
+        var editor = new DrawingEditor
+        {
+            Text = string.Concat(Enumerable.Repeat("{\nint x;\n}\n", 10_000)),
+        };
+        editor.Measure(new Size(400, 240));
+        editor.Arrange(new Rectangle(0, 0, 400, 240));
+        editor.CollapseAllFolds();
+        editor.Document.SetCaret(editor.Document.Buffer.Length);
+        editor.DrawFrame();
+        Assert.InRange(editor.LastDrawnLineCount, 1, 40);
+        Assert.Equal(30_000, editor.VisualToDocumentLine(10_000));
+    }
+
+    private sealed class DrawingEditor : CodeEdit
+    {
+        internal void DrawFrame() => DrawContent(new HeadlessGraphics());
     }
 }

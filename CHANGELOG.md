@@ -10,6 +10,11 @@
   `ToggleFold` leaves the text alone when folding is off or no block starts on that line
 - Moving the caret closes the completion list. A suggestion left open when the editor
   becomes read-only can no longer replace text
+- Drawing and hit testing use an index of visible lines, including nested folds.
+  Scrolling a large file visits only the rows in view, and collapsing a block
+  keeps the viewport within the document
+- Typing near the caret shifts the remaining syntax tokens together, without
+  rewriting every token's offset
 
 ### RichTextBox and DocumentEdit
 

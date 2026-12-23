@@ -16,7 +16,7 @@ public sealed class SyntaxTokenizer
     private readonly Func<char, bool> _isIdPart;
 
     private readonly List<SyntaxToken> _changed = [];
-    private List<SyntaxToken> _tokens = [];
+    private TokenBuffer _tokens = new([]);
 
     public SyntaxTokenizer(SyntaxRuleSet rules)
     {
@@ -110,20 +110,11 @@ public sealed class SyntaxTokenizer
 
         if (fullScan)
         {
-            _tokens = changed;
+            _tokens = new TokenBuffer(changed);
             return;
         }
 
-        _tokens.RemoveRange(first, suffix - first);
-        _tokens.InsertRange(first, _changed);
-        if (offsetDelta != 0)
-        {
-            for (int i = first + _changed.Count; i < _tokens.Count; i++)
-            {
-                SyntaxToken token = _tokens[i];
-                _tokens[i] = new SyntaxToken(token.Start + offsetDelta, token.Length, token.Style);
-            }
-        }
+        _tokens.Replace(first, suffix, _changed, offsetDelta);
         _changed.Clear();
     }
 

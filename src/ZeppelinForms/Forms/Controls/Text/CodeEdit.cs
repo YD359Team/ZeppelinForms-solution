@@ -33,6 +33,9 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     private bool _dragging;
     private readonly HashSet<int> _foldedLines = []; // start line of a fold
     private readonly List<FoldRegion> _folds = [];
+    private readonly HashSet<int> _foldStarts = [];
+    private readonly FoldVisibilityIndex _foldVisibility = new();
+    private bool _foldIndexDirty = true;
     private readonly List<FoldCheckpoint> _foldCheckpoints = [];
     private HashSet<int>? _pendingFoldAnchors;
     private readonly List<string> _completionItems = [];
@@ -206,11 +209,13 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
     public void ToggleFold(int lineStart)
     {
-        if (!IsFoldingEnabled || !_folds.Any(fold => fold.StartLine == lineStart))
+        if (!IsFoldingEnabled || !HasFoldStart(lineStart))
             return;
 
         if (!_foldedLines.Remove(lineStart))
             _foldedLines.Add(lineStart);
+
+        _foldIndexDirty = true;
 
         InvalidateVisual();
     }
@@ -223,6 +228,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         foreach (FoldRegion fold in _folds)
             _foldedLines.Add(fold.StartLine);
 
+        _foldIndexDirty = true;
         InvalidateVisual();
     }
 
@@ -232,6 +238,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         if (_foldedLines.Count == 0) return;
 
         _foldedLines.Clear();
+        _foldIndexDirty = true;
         InvalidateVisual();
     }
 
@@ -241,22 +248,26 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         // Line numbers are unstable when text is inserted or removed above a region.
         int removedEnd = position + removedLength;
         int offsetDelta = insertedLength - removedLength;
-        var anchors = new HashSet<int>();
+        HashSet<int>? anchors = _foldedLines.Count == 0 ? null : new HashSet<int>();
 
-        foreach (FoldRegion fold in _folds)
+        if (anchors is not null)
         {
-            if (!_foldedLines.Contains(fold.StartLine))
-                continue;
+            foreach (FoldRegion fold in _folds)
+            {
+                if (!_foldedLines.Contains(fold.StartLine))
+                    continue;
 
-            if (fold.StartIndex < position)
-                anchors.Add(fold.StartIndex);
-            else if (fold.StartIndex >= removedEnd)
-                anchors.Add(fold.StartIndex + offsetDelta);
-            // An opening brace inside the replaced range no longer identifies
-            // the same region, so that fold is intentionally discarded.
+                if (fold.StartIndex < position)
+                    anchors.Add(fold.StartIndex);
+                else if (fold.StartIndex >= removedEnd)
+                    anchors.Add(fold.StartIndex + offsetDelta);
+                // An opening brace inside the replaced range no longer identifies
+                // the same region, so that fold is intentionally discarded.
+            }
         }
 
         _pendingFoldAnchors = anchors;
+        _foldIndexDirty = true;
         _tokenizer?.ApplyBufferEdit(_document.Buffer, position, removedLength, insertedLength);
         RebuildFoldsIncremental(position, removedLength, insertedLength);
         RestoreFoldStateAfterEdit();
@@ -277,7 +288,11 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         _pendingFoldAnchors = null;
     }
 
-    private void RebuildFolds() => RebuildFoldsFrom(0, 0, default, null);
+    private void RebuildFolds()
+    {
+        _foldIndexDirty = true;
+        RebuildFoldsFrom(0, 0, default, null);
+    }
 
     private int FindLastFoldCheckpointAtOrBefore(int offset)
     {
@@ -719,21 +734,21 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         int lineDelta,
         Dictionary<OpenBraceNode, OpenBraceNode> shiftedNodes)
     {
-        if (node is null)
-            return null;
+        if (node is null || node.Index < oldSuffixStart || (offsetDelta == 0 && lineDelta == 0))
+            return node;
 
         if (shiftedNodes.TryGetValue(node, out OpenBraceNode? cached))
             return cached;
 
         var path = new List<OpenBraceNode>();
         OpenBraceNode? current = node;
-        while (current is not null && !shiftedNodes.ContainsKey(current))
+        while (current is not null && current.Index >= oldSuffixStart && !shiftedNodes.ContainsKey(current))
         {
             path.Add(current);
             current = current.Parent;
         }
 
-        OpenBraceNode? parent = current is null ? null : shiftedNodes[current];
+        OpenBraceNode? parent = current is null || current.Index < oldSuffixStart ? current : shiftedNodes[current];
         for (int i = path.Count - 1; i >= 0; i--)
         {
             OpenBraceNode item = path[i];
@@ -984,17 +999,34 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     internal IReadOnlyList<(int StartLine, int EndLine)> FoldRegions =>
         _folds.Select(fold => (fold.StartLine, fold.EndLine)).ToArray();
 
-    private bool IsLineHidden(int line)
+    private void EnsureFoldIndex()
     {
-        if (!IsFoldingEnabled || _foldedLines.Count == 0) return false;
+        if (!_foldIndexDirty) return;
 
+        _foldStarts.Clear();
+        _foldVisibility.Clear();
         foreach (FoldRegion fold in _folds)
         {
-            if (_foldedLines.Contains(fold.StartLine) &&
-                line > fold.StartLine && line <= fold.EndLine)
-                return true;
+            _foldStarts.Add(fold.StartLine);
+            if (_foldedLines.Contains(fold.StartLine))
+                _foldVisibility.Add(fold.StartLine + 1, fold.EndLine);
         }
-        return false;
+
+        _foldVisibility.Build();
+        _foldIndexDirty = false;
+    }
+
+    private bool HasFoldStart(int line)
+    {
+        EnsureFoldIndex();
+        return _foldStarts.Contains(line);
+    }
+
+    internal bool IsLineHidden(int line)
+    {
+        if (!IsFoldingEnabled || _foldedLines.Count == 0) return false;
+        EnsureFoldIndex();
+        return _foldVisibility.IsHidden(line);
     }
 
     // ===== duplicate line / selection =====
@@ -1317,7 +1349,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             // line-number selection so clicking the disclosure triangle never
             // changes the text selection or caret.
             if (IsFoldingEnabled && local.X < Math.Min(gutter, Math.Max(18, GutterWidth * 0.4f)) &&
-                _folds.Any(fold => fold.StartLine == line))
+                HasFoldStart(line))
             {
                 ToggleFold(line);
                 e.Handled = true;
@@ -1360,7 +1392,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             return false;
 
         int line = LineAtLocalY(local.Y);
-        return _folds.Any(fold => fold.StartLine == line);
+        return HasFoldStart(line);
     }
 
     protected override void OnMouseMove(MouseMoveEventArgs e)
@@ -1400,31 +1432,22 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         return VisualToDocumentLine(visual);
     }
 
-    private int VisibleLinesBefore(int line)
+    internal int VisibleLinesBefore(int line)
     {
         if (_foldedLines.Count == 0 || !IsFoldingEnabled) return line;
-
-        int visible = 0;
-        for (int i = 0; i < line; i++)
-            if (!IsLineHidden(i)) visible++;
-        return visible;
+        EnsureFoldIndex();
+        return _foldVisibility.VisibleBefore(line);
     }
 
-    private int VisualToDocumentLine(int visualIndex)
+    internal int VisualToDocumentLine(int visualIndex)
     {
-        int visual = 0;
         int lineCount = _document.LineCount;
         if (_foldedLines.Count == 0 || !IsFoldingEnabled)
             return Math.Min(visualIndex, lineCount - 1);
 
-        for (int line = 0; line < lineCount; line++)
-        {
-            if (IsLineHidden(line)) continue;
-            if (visual == visualIndex) return line;
-            visual++;
-        }
-
-        return Math.Max(0, lineCount - 1);
+        EnsureFoldIndex();
+        int visibleCount = _foldVisibility.VisibleBefore(lineCount);
+        return _foldVisibility.ToDocumentLine(Math.Min(visualIndex, visibleCount - 1));
     }
 
     /// <summary>Document index under a form-space point — same contract as TextBox.IndexFromPoint.</summary>
@@ -1505,31 +1528,29 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         g.Save();
         g.ClipRect(new Rectangle(gutter, 0, bounds.Width - gutter, bounds.Height));
 
-        float y = Padding.Top - _scrollY;
+        int visibleCount = VisibleLinesBefore(lineCount);
+        // Collapsing a large block or resizing can leave the old scroll offset
+        // past the end. Clamp before calculating the visible row interval.
+        _scrollY = Math.Clamp(_scrollY, 0, Math.Max(0, visibleCount * lineHeight + Padding.Vertical - bounds.Height));
+        float originY = Padding.Top - _scrollY;
+        int first = Math.Clamp((int)Math.Ceiling(-originY / lineHeight) - 1, 0, visibleCount);
+        int last = Math.Clamp((int)Math.Floor((bounds.Height - originY) / lineHeight), -1, visibleCount - 1);
         int digits = Math.Max(2, (int)Math.Log10(Math.Max(1, lineCount)) + 1);
 
-        for (int line = 0; line < lineCount; line++)
+        LastDrawnLineCount = 0;
+        for (int visual = first; visual <= last; visual++)
         {
-            if (IsLineHidden(line)) continue;
+            int line = VisualToDocumentLine(visual);
+            float y = originY + visual * lineHeight;
+            int lineStart = _document.FromPosition(line, 0);
+            string lineText = _document.GetLineText(line);
+            int lineLen = lineText.Length;
 
-            if (y + lineHeight >= 0 && y <= bounds.Height)
-            {
-                int lineStart = _document.FromPosition(line, 0);
-                string lineText = _document.GetLineText(line);
-                int lineLen = lineText.Length;
+            DrawLineHighlights(g, lineStart, lineLen, lineText, gutter + Padding.Left, y, lineHeight, font);
 
-                DrawLineHighlights(g, lineStart, lineLen, lineText, gutter + Padding.Left, y, lineHeight, font);
-
-                // syntax-coloured runs
-                DrawSyntaxLine(g, lineStart, lineLen, lineText, gutter + Padding.Left, y, lineHeight, font, textColor);
-
-                if (ShowLineNumbers)
-                {
-                    // line numbers are drawn outside the text clip — restore after loop
-                }
-            }
-
-            y += lineHeight;
+            // syntax-coloured runs
+            DrawSyntaxLine(g, lineStart, lineLen, lineText, gutter + Padding.Left, y, lineHeight, font, textColor);
+            LastDrawnLineCount++;
         }
 
         g.Restore();
@@ -1537,31 +1558,27 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         // line numbers + fold markers over the gutter
         if (gutter > 0)
         {
-            y = Padding.Top - _scrollY;
-            for (int line = 0; line < lineCount; line++)
+            for (int visual = first; visual <= last; visual++)
             {
-                if (IsLineHidden(line)) continue;
-                if (y + lineHeight >= 0 && y <= bounds.Height)
+                int line = VisualToDocumentLine(visual);
+                float y = originY + visual * lineHeight;
+                if (ShowLineNumbers)
                 {
-                    if (ShowLineNumbers)
-                    {
-                        string num = (line + 1).ToString(CultureInfo.CurrentCulture).PadLeft(digits);
-                        float numX = gutter - 8 - TextMeasurer.Current.MeasureText(num, font).Width;
-                        g.DrawText(num, new Point(Math.Max(4, numX), y), LineNumberColor, font);
-                    }
-
-                    if (IsFoldingEnabled && _folds.Any(f => f.StartLine == line))
-                    {
-                        // Draw a disclosure triangle rather than a text glyph:
-                        // its shape and alignment must not depend on the font.
-                        float centerY = y + lineHeight * 0.5f;
-                        Point[] marker = _foldedLines.Contains(line)
-                            ? [new Point(5, centerY - 4), new Point(5, centerY + 4), new Point(11, centerY)]
-                            : [new Point(4, centerY - 2.5f), new Point(12, centerY - 2.5f), new Point(8, centerY + 3.5f)];
-                        g.FillPolygon(marker, LineNumberColor);
-                    }
+                    string num = (line + 1).ToString(CultureInfo.CurrentCulture).PadLeft(digits);
+                    float numX = gutter - 8 - TextMeasurer.Current.MeasureText(num, font).Width;
+                    g.DrawText(num, new Point(Math.Max(4, numX), y), LineNumberColor, font);
                 }
-                y += lineHeight;
+
+                if (IsFoldingEnabled && HasFoldStart(line))
+                {
+                    // Draw a disclosure triangle rather than a text glyph:
+                    // its shape and alignment must not depend on the font.
+                    float centerY = y + lineHeight * 0.5f;
+                    Point[] marker = _foldedLines.Contains(line)
+                        ? [new Point(5, centerY - 4), new Point(5, centerY + 4), new Point(11, centerY)]
+                        : [new Point(4, centerY - 2.5f), new Point(12, centerY - 2.5f), new Point(8, centerY + 3.5f)];
+                    g.FillPolygon(marker, LineNumberColor);
+                }
             }
         }
 
@@ -1572,9 +1589,11 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             DrawCompletion(g, gutter, font, lineHeight);
     }
 
+    internal int LastDrawnLineCount { get; private set; }
+
     private void DrawLineHighlights(Graphics g, int lineStart, int lineLen, string lineText, float x0, float y, float lineHeight, Font font)
     {
-        if (lineLen < 0) return;
+        if (lineLen < 0 || (SelectionLength == 0 && string.IsNullOrEmpty(_occurrenceTerm))) return;
         TextLineLayout layout = TextMeasurer.LayOutLine(lineText, font, Core.Text.FlowDirection.LeftToRight);
 
         int selA = SelectionStart;

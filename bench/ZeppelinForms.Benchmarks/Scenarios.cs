@@ -1,6 +1,7 @@
 ﻿using SkiaSharp;
 using ZeppelinForms.Animation;
 using ZeppelinForms.Core.Text;
+using ZeppelinForms.Core.Text.Syntax;
 using ZeppelinForms.Drawing;
 using ZeppelinForms.Drawing.Imaging;
 using ZeppelinForms.Drawing.Primitives;
@@ -39,6 +40,11 @@ public static class Scenarios
         TypingCodeEdit(5_000, highlight: false),
         TypingCodeEdit(50_000, highlight: true),
         TypingCodeEdit(50_000, highlight: false),
+        TypingNestedCodeEdit(),
+        RenderCodeEdit(100),
+        RenderCodeEdit(50_000),
+        ShiftSyntaxTokens(100),
+        ShiftSyntaxTokens(50_000),
         TextEditHistoryMerge(),
         TextLineIndexScan(),
         TextLinesSplit(),
@@ -433,6 +439,8 @@ public static class Scenarios
     // Exercise completion and key handling as well as the document subscribers.
     private sealed class TypingEditor : CodeEdit
     {
+        public void DrawFrame(HeadlessGraphics graphics) => DrawContent(graphics);
+
         public void TypeAndErase()
         {
             OnTextInput('x');
@@ -456,6 +464,79 @@ public static class Scenarios
             return editor;
         },
         Body = state => ((TypingEditor)state).TypeAndErase(),
+    };
+
+    private static Benchmark TypingNestedCodeEdit() => new()
+    {
+        Name = "text.typing-codeedit-nested-50k",
+        Description = "Type and erase within a class containing 10,000 five-line methods",
+        Iterations = 60,
+        WarmupIterations = 5,
+        Setup = () =>
+        {
+            var editor = new TypingEditor
+            {
+                Text = "class Example {\n" + string.Concat(Enumerable.Repeat(
+                    "void Method() {\nif (true) {\nint value = 42;\n}\n}\n", 10_000)) + "}",
+            };
+            editor.Document.SetCaret(editor.Document.FromPosition(25_003, 6));
+            return editor;
+        },
+        Body = state => ((TypingEditor)state).TypeAndErase(),
+    };
+
+    private static Benchmark RenderCodeEdit(int lines) => new()
+    {
+        Name = $"render.codeedit-folded-{lines}",
+        Description = "Draw the viewport near the end of a source file with collapsed blocks",
+        Iterations = 150,
+        Setup = () =>
+        {
+            var editor = new TypingEditor
+            {
+                Text = string.Concat(Enumerable.Repeat("{\nint value = 42;\n}\n", lines / 3)),
+            };
+            editor.Measure(new Size(400, 240));
+            editor.Arrange(new Rectangle(0, 0, 400, 240));
+            editor.CollapseAllFolds();
+            editor.Document.SetCaret(editor.Document.Text.Length);
+            return new EditorFrame(editor, new HeadlessGraphics());
+        },
+        Body = state =>
+        {
+            var frame = (EditorFrame)state;
+            frame.Editor.DrawFrame(frame.Graphics);
+        },
+    };
+
+    private sealed record EditorFrame(TypingEditor Editor, HeadlessGraphics Graphics);
+
+    private static Benchmark ShiftSyntaxTokens(int lines) => new()
+    {
+        Name = $"text.syntax-edit-{lines}",
+        Description = "Incremental highlighting for insert and erase in a token-heavy file",
+        Iterations = 300,
+        Setup = () =>
+        {
+            var document = new TextDocument
+            {
+                Text = string.Concat(Enumerable.Repeat("int value = 42; // comment\n", lines)),
+                IsMultiline = true,
+            };
+            var tokenizer = new SyntaxTokenizer(SyntaxRuleSet.CSharp());
+            tokenizer.Retokenize(document.Text);
+            document.EditApplied += (start, removed, inserted) =>
+                tokenizer.ApplyBufferEdit(document.Buffer, start, removed, inserted);
+            document.SetCaret(document.FromPosition(lines / 2, 6));
+            return document;
+        },
+        Body = state =>
+        {
+            var document = (TextDocument)state;
+            document.Insert("x");
+            document.Backspace();
+            document.ClearHistory();
+        },
     };
 
     private static Benchmark TypingDocument(
