@@ -35,7 +35,7 @@ case "$target" in
         device=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
 devices = json.load(sys.stdin)["devices"]
-print(next(d["udid"] for runtime in reversed(sorted(devices)) if ".iOS-" in runtime
+print(next(d["udid"] for runtime in sorted(devices, key=lambda name: not name.endswith(".iOS-26-0")) if ".iOS-" in runtime
            for d in devices[runtime] if d["name"].startswith("iPhone")))')
         xcrun simctl bootstatus "$device" -b
         xcrun simctl install "$device" bin/Debug/net10.0-ios/iossimulator-$arch/AppleDemo.app

@@ -75,20 +75,30 @@ internal sealed class Demo
 [Register("AppDelegate")]
 public sealed class AppDelegate : UIApplicationDelegate
 {
+}
+
+[Register("SceneDelegate")]
+public sealed class SceneDelegate : UIWindowSceneDelegate
+{
     private Demo? _demo;
     public override UIWindow? Window { get; set; }
 
-    public override bool FinishedLaunching(UIApplication application, NSDictionary? options)
+    public override void WillConnect(UIScene scene, UISceneSession session, UISceneConnectionOptions connectionOptions)
     {
+        if (scene is not UIWindowScene windowScene) return;
         _demo = new Demo();
         var controller = new UIViewController { View = _demo.Platform.View };
-        Window = new UIWindow { RootViewController = controller };
+        Window = new UIWindow(windowScene) { RootViewController = controller };
         Window.MakeKeyAndVisible();
         _demo.Start();
-        return true;
     }
 
-    public override void WillTerminate(UIApplication application) => _demo?.Platform.Exit();
+    public override void DidDisconnect(UIScene scene)
+    {
+        _demo?.Platform.Exit();
+        _demo = null;
+        Window = null;
+    }
 }
 #else
 [Register("AppDelegate")]
@@ -106,7 +116,6 @@ public sealed class AppDelegate : NSApplicationDelegate
         {
             Title = "ZeppelinForms",
             ContentView = _demo.Platform.View,
-            ReleasedWhenClosed = false
         };
         _window.WillClose += (_, _) => _demo.Platform.Exit();
         _window.Center();
