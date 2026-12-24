@@ -15,6 +15,10 @@ wait_for_frame() {
             echo "ZF_APPLE_OK $target"
             return
         fi
+        if [[ "$target" == macos ]] && ! kill -0 "$pid" 2>/dev/null; then
+            echo "The macOS process exited before the first frame" >&2
+            return 1
+        fi
         sleep 1
     done
     echo "No completed frame and close notification on $target" >&2
