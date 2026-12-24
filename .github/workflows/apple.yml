@@ -6,10 +6,12 @@ on:
     branches: [DEV_0.22.0, master]
     paths:
       - 'src/ZeppelinForms.Apple/**'
+      - 'examples/Apple/**'
       - '.github/workflows/apple.yml'
   pull_request:
     paths:
       - 'src/ZeppelinForms.Apple/**'
+      - 'examples/Apple/**'
       - 'src/ZeppelinForms/**'
       - 'src/ZeppelinForms.Skia/**'
       - 'Directory.*.props'
@@ -33,3 +35,10 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet workload install macos ios --skip-manifest-update
       - run: dotnet build src/ZeppelinForms.Apple/ZeppelinForms.Apple.csproj -c Release
+      - name: Run the macOS sample
+        timeout-minutes: 8
+        run: bash examples/Apple/smoke.sh macos
+      - name: Run the iPhone simulator sample
+        if: success() || failure()
+        timeout-minutes: 12
+        run: bash examples/Apple/smoke.sh ios
