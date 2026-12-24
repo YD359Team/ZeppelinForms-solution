@@ -42,15 +42,26 @@ jobs:
       - name: Select Xcode for the .NET 10 Apple workloads
         run: |
           ls -d /Applications/Xcode*.app
-          sudo xcode-select -s /Applications/Xcode_26.0.app/Contents/Developer
+          # Native build tasks pass an absolute SDK path to xcrun. Resolve
+          # the Xcode alias first so the tool and SDK use the same bundle.
+          developer=$(cd /Applications/Xcode_26.0.app/Contents/Developer && pwd -P)
+          sudo xcode-select -s "$developer"
+          export DEVELOPER_DIR="$developer"
+          echo "DEVELOPER_DIR=$developer" >> "$GITHUB_ENV"
+          xcrun --kill-cache
           xcodebuild -version
+          xcodebuild -showsdks
+          sdk=$(xcrun --sdk macosx --show-sdk-path)
+          xcodebuild -sdk "$sdk" -find install_name_tool
+          xcrun --sdk "$sdk" --find install_name_tool
           xcrun simctl list runtimes
       - run: dotnet workload install macos ios --skip-manifest-update
-      - run: dotnet build src/ZeppelinForms.Apple/ZeppelinForms.Apple.csproj -c Release
+      - id: library
+        run: dotnet build src/ZeppelinForms.Apple/ZeppelinForms.Apple.csproj -c Release
       - name: Run the macOS sample
         timeout-minutes: 8
         run: bash examples/Apple/smoke.sh macos
       - name: Run the iPhone simulator sample
-        if: success() || failure()
+        if: always() && !cancelled() && steps.library.outcome == 'success'
         timeout-minutes: 12
         run: bash examples/Apple/smoke.sh ios
