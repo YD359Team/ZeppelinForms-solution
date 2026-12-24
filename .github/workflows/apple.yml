@@ -2,6 +2,12 @@ name: Apple hosts
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Mac runner image
+        type: choice
+        options: [macos-latest, macos-15, macos-15-intel]
+        default: macos-latest
   push:
     branches: [DEV_0.22.0, master]
     paths:
@@ -26,7 +32,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6

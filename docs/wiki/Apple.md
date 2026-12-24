@@ -14,7 +14,7 @@ The sample lives in `examples/Apple`. Run it interactively with
 `dotnet build examples/Apple/AppleDemo.csproj -t:Run -f net10.0-macos`,
 or choose `net10.0-ios` for the iPhone simulator.
 
-On Apple Silicon the following checks launch the sample, wait for a native
+On Intel and Apple Silicon the following checks launch the sample, wait for a native
 paint with a nonempty form, then verify that closing twice raises one
 `Closed` event and removes the form from `Form.OpenForms`.
 

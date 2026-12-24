@@ -45,7 +45,7 @@ dotnet test --project tests/ZeppelinForms.UnitTests/ZeppelinForms.UnitTests.cspr
 
 For browser interop, run `node --test tests/browser/clipboard.test.mjs` for clipboard
 changes. For the Apple host, use a Mac with Xcode and the .NET 10 workloads.
-The sample scripts use Apple Silicon and an installed iPhone simulator.
+The sample scripts select the runtime for Intel or Apple Silicon. The iOS check needs an installed iPhone simulator.
 
 ```bash
 dotnet workload install macos ios
