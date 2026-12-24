@@ -3,6 +3,8 @@
 The experimental `ZeppelinForms.Apple` project embeds one form in an AppKit
 or UIKit view. The application owns the native window and event loop.
 
+The macOS deployment target is 15.0. The [native CI run](https://github.com/YD359Team/ZeppelinForms-solution/actions/runs/51554679850)
+used Xcode 26.0.1 on an Intel Mac for the desktop and iPhone simulator checks.
 On a Mac with Xcode and the .NET 10 SDK, build both targets from the repository root.
 
 ```sh

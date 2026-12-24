@@ -27,8 +27,8 @@ lists the packages and extensions available to install.
 | Linux | Wayland | Native compositor connection. The compositor chooses window positions |
 | Browser | WebAssembly | Canvas rendering, async dialogs and browser file pickers. Clipboard access depends on browser permissions |
 | Android | Activity | Touch input, on-screen keyboard and async dialogs on a shared surface |
-| macOS | AppKit | Experimental single-form view, built from source |
-| iOS | UIKit | Experimental single-form view, built from source |
+| macOS | AppKit | Experimental single-form view for macOS 15 or later, built from source |
+| iOS | UIKit | Experimental single-form view, tested in the iPhone simulator |
 | Headless | In-process | Layout, input and drawing tests without a native window |
 
 The [Apple host](docs/wiki/Apple.md) embeds a form in an existing application.
@@ -740,7 +740,10 @@ The following environments have been used for manual testing and validation.
   the main solution on Linux, including Android and WebAssembly. Linux tests use Xvfb.
 - [Apple hosts](.github/workflows/apple.yml) checks the separate Apple project
   and runs the [sample](examples/Apple) on macOS and an iPhone simulator.
-  Simulator checks do not cover physical devices.
+  The [first successful run](https://github.com/YD359Team/ZeppelinForms-solution/actions/runs/51554679850)
+  used macOS 15.8.3 on Intel and Xcode 26.0.1. Both hosts painted a nonempty
+  form and raised one `Closed` event for two calls to `Exit()`. This check
+  does not exercise input, compare pixels or run on a physical iPhone.
 
 
 ---
