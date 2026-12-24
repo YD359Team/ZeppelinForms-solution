@@ -23,7 +23,7 @@ wait_for_frame() {
 
 case "$target" in
     macos)
-        dotnet build AppleDemo.csproj -f net10.0-macos -r osx-$arch -c Debug
+        dotnet build AppleDemo.csproj -f net10.0-macos -p:DemoArchitecture=$arch -c Debug
         tmp=$(mktemp -d)
         TMPDIR="$tmp/" ZF_APPLE_SMOKE=1 bin/Debug/net10.0-macos/osx-$arch/AppleDemo.app/Contents/MacOS/AppleDemo &
         pid=$!
@@ -31,7 +31,7 @@ case "$target" in
         wait_for_frame "$tmp/zf-apple-ok"
         ;;
     ios)
-        dotnet build AppleDemo.csproj -f net10.0-ios -r iossimulator-$arch -c Debug
+        dotnet build AppleDemo.csproj -f net10.0-ios -p:DemoArchitecture=$arch -c Debug
         device=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
 devices = json.load(sys.stdin)["devices"]
