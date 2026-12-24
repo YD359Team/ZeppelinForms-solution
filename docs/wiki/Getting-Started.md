@@ -8,7 +8,7 @@ of its platform as well, which brings the framework with it:
 | Platform    | Package                 | Started by                                         |
 | ----------- | ----------------------- | -------------------------------------------------- |
 | Windows     | `ZeppelinForms.Windows` | `new App(new WindowsPlatform())` (`ZeppelinForms.Windows`) |
-| Linux (X11) | `ZeppelinForms.Linux`   | `new App(new X11Platform())` (`ZeppelinForms.Linux`) |
+| Linux (X11 and Wayland) | `ZeppelinForms.Linux`   | `new App(LinuxPlatform.Create())` (`ZeppelinForms.Linux`) |
 | Browser     | `ZeppelinForms.Browser` | `BrowserApp.RunAsync(…)`                           |
 | Android     | `ZeppelinForms.Android` | `AndroidApp.Run(activity, …)`                      |
 
@@ -69,14 +69,18 @@ public static class Program
 }
 ```
 
-## Linux (X11)
+## Linux (X11 and Wayland)
 
 An `Exe` project for `net10.0`:
 
 ```csharp
-App app = new(new X11Platform()) { MainForm = new MainForm() };
+App app = new(LinuxPlatform.Create()) { MainForm = new MainForm() };
 app.Run();
 ```
+
+The default tries Wayland in a Wayland session and falls back to X11.
+Use `ZF_LINUX_BACKEND=x11` or `ZF_LINUX_BACKEND=wayland` to force one backend.
+A Wayland compositor chooses window positions.
 
 ## Browser (WebAssembly)
 
@@ -103,6 +107,22 @@ AndroidApp.Run(this, () => new MainForm(), assets: ["logo.png"]);
 ```
 
 The files named in `assets` are copied out of the APK so that `Assets.Root` finds them.
+
+## macOS and iOS
+
+The [Apple host](Apple) embeds a single form in an AppKit or UIKit view.
+Use the project reference in `examples/Apple` while the host is experimental.
+
+## Headless
+
+For [tests](Testing), use `HeadlessPlatform` from the core package.
+
+```csharp
+var platform = new ZeppelinForms.Headless.HeadlessPlatform();
+var form = new MainForm();
+platform.CreateWindow(form);
+form.UpdateLayout();
+```
 
 ## The first form
 
