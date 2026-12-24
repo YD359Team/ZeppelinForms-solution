@@ -10,6 +10,19 @@ dotnet workload install macos ios
 dotnet build src/ZeppelinForms.Apple/ZeppelinForms.Apple.csproj -c Release
 ```
 
+The sample lives in `examples/Apple`. Run it interactively with
+`dotnet build examples/Apple/AppleDemo.csproj -t:Run -f net10.0-macos`,
+or choose `net10.0-ios` for the iPhone simulator.
+
+On Apple Silicon the following checks launch the sample, wait for a native
+paint with a nonempty form, then verify that closing twice raises one
+`Closed` event and removes the form from `Form.OpenForms`.
+
+```sh
+bash examples/Apple/smoke.sh macos
+bash examples/Apple/smoke.sh ios
+```
+
 Reference the project from a .NET macOS or iOS application. Create the host
 on the main thread after native startup. Keep the platform and app with the
 view controller. The following example assumes a dedicated controller with

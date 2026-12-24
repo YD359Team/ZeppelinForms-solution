@@ -10,6 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="../../README.md" LogicalName="ZeppelinForms.Readme" />
     <PackageReference Include="xunit.v3" />
 
     <!-- the generators are tested by running them on a compilation of their own -->

@@ -2,8 +2,9 @@
 
 **ZeppelinForms** (ZF) is a code-first, cross-platform UI framework for .NET 10: the
 simplicity of WinForms, a few well-chosen ideas from WPF, Avalonia and Flutter, and none
-of the legacy baggage. One UI runs on Windows, Linux (X11), in the browser (WebAssembly)
-and on Android, drawn with SkiaSharp.
+of the legacy baggage. One UI runs on Windows, Linux (X11 and Wayland), in the browser (WebAssembly)
+and on Android. [macOS and iOS](Apple) have an experimental single-form host.
+The headless platform runs tests without a native window.
 
 ```csharp
 App app = new(new WindowsPlatform()) { MainForm = new MainForm() };

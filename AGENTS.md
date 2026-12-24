@@ -9,12 +9,15 @@ the wiki, kept in `docs/wiki`.
 ZeppelinForms (ZF) is a code-first, cross-platform UI framework for .NET 10. It takes the
 simplicity of WinForms and a few ideas from WPF, Avalonia and Flutter. One UI runs on
 Windows, Linux (X11 and Wayland), the browser (WebAssembly) and Android.
+Headless drives tests. The experimental Apple project embeds one form in AppKit
+or UIKit. Its builds and native smoke checks run separately from the main solution.
 
 | Path | What it is |
 | ---- | ---------- |
 | `src/ZeppelinForms` | The framework itself: controls, layout, input, styling, themes. It knows no platform and no graphics library. |
 | `src/ZeppelinForms.Skia`, `src/ZeppelinForms.Gles` | The renderers: SkiaSharp, and OpenGL ES with a shader of its own. |
 | `src/ZeppelinForms.Windows`, `.Linux`, `.Browser`, `.Android` | The platforms: windows, input, clipboard and dialogs, each from its system. |
+| `src/ZeppelinForms.Apple`, `examples/Apple` | The macOS and iOS view host and its native sample. Keep Apple workloads optional for the main solution. |
 | `src/ZeppelinForms.Analyzers` | Source generators (styled properties, `.zfml` markup, style types) and the ZF diagnostics. |
 | `tests/ZeppelinForms.UnitTests` | The tests: xUnit v3 on Microsoft.Testing.Platform, against the headless platform. |
 | `tests/ZeppelinForms.ExternalControlTests` | Controls written against the public API alone, as another package would write them: a member they need that turns internal fails this build. |
@@ -26,7 +29,7 @@ Windows, Linux (X11 and Wayland), the browser (WebAssembly) and Android.
 ## Building and testing
 
 ```bash
-# everything; the browser and Android projects need: dotnet workload install wasm-tools android
+# Main solution. Install wasm-tools and android first.
 dotnet build "ZeppelinForms solution.slnx"
 
 # Windows without those workloads, as CI builds it
@@ -39,6 +42,20 @@ dotnet test --project tests/ZeppelinForms.UnitTests/ZeppelinForms.UnitTests.cspr
 dotnet test --project tests/ZeppelinForms.UnitTests/ZeppelinForms.UnitTests.csproj -- --filter-class ZeppelinForms.UnitTests.DockHostTests
 dotnet test --project tests/ZeppelinForms.UnitTests/ZeppelinForms.UnitTests.csproj -- --filter-method "*TabDraggedOntoTheCompass*"
 ```
+
+For browser interop, run `node --test tests/browser/clipboard.test.mjs` for clipboard
+changes. For the Apple host, use a Mac with Xcode and the .NET 10 workloads.
+The sample scripts use Apple Silicon and an installed iPhone simulator.
+
+```bash
+dotnet workload install macos ios
+dotnet build src/ZeppelinForms.Apple/ZeppelinForms.Apple.csproj -c Release
+bash examples/Apple/smoke.sh macos
+bash examples/Apple/smoke.sh ios
+```
+
+Report library builds, native launches, simulator checks and device tests separately.
+Check the jobs for the pushed commit. A skipped job provides no new evidence.
 
 The build is strict, and a change is not done until it builds clean:
 
@@ -120,6 +137,12 @@ Only `src/ZeppelinForms` tracks its public API, in `PublicAPI.Shipped.txt` and
 
 ## Docs and the changelog
 
+- Keep the root `README.md` and `docs/wiki/Controls.md` in sync with the public
+  control catalog. List each concrete core control once between the README
+  control markers. Keep sample-only types and native adapters outside the table.
+- When a platform changes, check the README status table, package and startup
+  examples, the platform wiki page and the showcase. Label experimental hosts
+  and describe limitations. Only name a NuGet package once it is published.
 - `CHANGELOG.md` has a section for the version being made (`<Version>` in
   `Directory.Build.props`).
   - *Breaking changes* come first, each with what to do instead.
@@ -146,7 +169,9 @@ Only `src/ZeppelinForms` tracks its public API, in `PublicAPI.Shipped.txt` and
 ## What not to do
 
 - With the maintainer's permission, commit and push to the agreed working branch.
-  Ask separately before tagging, opening or merging a pull request.
+  Keep changes for 0.22.0 on `DEV_0.22.0`. Track progress and remaining tests in #59.
+  Opening a draft PR, merging it and tagging a release are separate actions.
+  Ask for any missing authorization and respect permission already given for that scope.
 - Don't edit `PublicAPI.Shipped.txt`, the analyzer release files of shipped versions, or
   the snapshots, unless the task is exactly that.
 - Don't silence a warning or a diagnostic to make the build pass. Fix its cause, or add the

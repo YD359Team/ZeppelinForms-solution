@@ -13,39 +13,34 @@ development with hardware-accelerated rendering and a unified approach to buildi
 ![Example 2](https://raw.githubusercontent.com/YD359Team/ZeppelinForms-solution/master/assets/zf2.jpg)
 ![Example 3](https://raw.githubusercontent.com/YD359Team/ZeppelinForms-solution/master/assets/zf3.jpg)
 
-The project is under active development.
+[Try the showcase in your browser](https://yd359team.github.io/) ·
+[Read the wiki](https://github.com/YD359Team/ZeppelinForms-solution/wiki) ·
+[See what changed](CHANGELOG.md)
 
-The showcase — every control, the styles and the effects — runs in the browser:
-**https://yd359team.github.io/**
+The tables below describe the code on this branch. The [latest release](https://github.com/YD359Team/ZeppelinForms-solution/releases/latest)
+lists the packages and extensions available to install.
 
-The documentation is in the [wiki](https://github.com/YD359Team/ZeppelinForms-solution/wiki)
-(its source is `docs/wiki`).
+| Platform | Host | What to expect |
+| --- | --- | --- |
+| Windows | Win32 | Desktop windows, native file dialogs and embedded HWNDs |
+| Linux | X11 | Desktop windows, positioning and embedded X11 windows |
+| Linux | Wayland | Native compositor connection. The compositor chooses window positions |
+| Browser | WebAssembly | Canvas rendering, async dialogs and browser file pickers. Clipboard access depends on browser permissions |
+| Android | Activity | Touch input, on-screen keyboard and async dialogs on a shared surface |
+| macOS | AppKit | Experimental single-form view, built from source |
+| iOS | UIKit | Experimental single-form view, built from source |
+| Headless | In-process | Layout, input and drawing tests without a native window |
 
-| # | Name        | Status |
-| - | ----------- | ------ |
-| 1 | Headless    | ✅     |
-| 2 | Windows     | ✅     |
-| 3 | Linux (X11) | ✅     |
-| 4 | Linux (Wayland) | ✅     |
-| 5 | WebAssembly | ✅*    |
-| 6 | Android     | ✅     |
-| 7 | macOS       | 💡     |
-| 8 | iOS         | 💡     |
-
-\* - WebAssembly: dialogs are async-only,
-and system drag and drop is not supported — see the browser section below.
-
-Android: dialogs are async-only, and there is no file dialog yet.
+The [Apple host](docs/wiki/Apple.md) embeds a form in an existing application.
+It supports drawing, primary pointer input, timers and plain text clipboard access.
+Keyboard input, IME, accessibility and multiple windows are still pending.
+The project is outside the main solution and has no NuGet package.
 
 ### 🐥 TL;DR
 
-| Reason to choose Zeppelin Forms | WinForms | WPF | Avalonia |
-|---|:---:|:---:|:---:|
-| Cross-platform UI | ✓ | ✓ | |
-| Simple code-first UI | | ✓ | ✓ |
-| Modern controls out of the box | ✓ | ✓ | |
-
-Completely free. No registration required.
+Build a form in C# or compiled `.zfml`, style it with `.zss` and handle events
+in code. Share the form across hosts and select the platform at startup.
+The core targets .NET 10 and the renderer is a separate package.
 
 ### 🧠 Philosophy
 
@@ -90,7 +85,9 @@ If hardware acceleration is unavailable, the framework falls back to software re
 \* — F12 opens the inspector — the element under the cursor with its margin and padding, and its properties in a property grid — and the accessibility audit \
 \*\* — the API will be extended further \
 \*\*\* — some limitations and unfinished parts remain \
-\*\*\*\* - managed implementation by default; a platform may supply a system picker through `IFilePicker`, as the browser backend does
+\*\*\*\* — Windows uses system dialogs and Linux tries the XDG desktop portal.
+`FileDialogOptions.UseNative = false` selects the managed dialog on desktop.
+Use `PickedFile` and its streams when a browser cannot provide a local path.
 
 ### 🛣️ Layout
 
@@ -184,113 +181,56 @@ control writes the accessors itself, routing the setter through
 `SetValue(Property, value)` and exposing a `Write<Name>` method for the
 registration to call directly.
 
-#### Unit Controls
+#### Control catalog
 
-`UIElement` → `UnitControl`
+Find a control by task below. The [showcase source](examples/ZF%20SharedLib/Showcase)
+has runnable examples. The table lists concrete controls in the core library.
+Platform-specific views and abstract base classes are described separately.
 
-**Unit controls** are similar to `Control` in WinForms and can be thought of as regular controls. They cannot contain child controls.
+<!-- controls:start -->
+| Task | Controls |
+| --- | --- |
+| Display text | `Label`, `RichLabel`, `LinkLabel`, `HintLabel`, `MarkdownViewer` |
+| Enter values | `TextBox`, `MaskedTextBox`, `AutoCompleteBox`, `NumericUpDown` |
+| Edit formatted text, code and pages | `RichTextBox`, `CodeEdit`, `DocumentEdit` |
+| Run actions | `Button`, `PrimaryButton`, `SecondaryButton`, `DangerButton`, `SplitButton`, `ToggleButton`, `AttachButton`, `AppBarButton` |
+| Choose values | `CheckBox`, `RadioButton`, `ToggleSwitch`, `ComboBox`, `CheckedComboBox` |
+| Pick dates and colors | `Calendar`, `DateTimePicker`, `TimePicker`, `ColorPicker` |
+| Adjust ranges and show progress | `TrackBar`, `RangeSlider`, `ScrollBar`, `ProgressBar`, `CircularProgressBar`, `Loader` |
+| Work with lists and trees | `ItemsControl`, `ListBox`, `CheckedListBox`, `DragList`, `TreeView`, `TreeViewItem` |
+| Display and edit data | `Table`, `DataGridView`, `TreeDataGrid`, `PropertyGrid` |
+| Lay out children | `Panel`, `StackPanel`, `VirtualizingStackPanel`, `WrapPanel`, `Grid`, `UniformGrid`, `DockPanel`, `GridSplitter`, `SplitContainer` |
+| Adapt or wrap content | `Border`, `GradientBorder`, `GroupBox`, `Spoiler`, `LayoutBuilder`, `AdaptiveLayout`, `ZoomBox`, `GripBox` |
+| Organize a workspace | `DockHost`, `SplitView`, `TabControl`, `TabStrip`, `MenuBar`, `MenuList` |
+| Navigate | `Page`, `PageControl`, `PageIndicator`, `NavigationHost`, `NavigationBar`, `AppBar`, `Scaffold` |
+| Handle touch and insets | `SafeArea`, `RefreshContainer`, `SwipeView`, `BottomSheet` |
+| Show overlays | `ToolTip`, `FlyoutPresenter`, `Snackbar` |
+| Display images and maps | `PictureBox`, `ImageViewer`, `ImageGallery`, `SvgIcon`, `MapControl` |
+| Draw shapes | `LineShape`, `RectangleShape`, `EllipseShape`, `PolygonShape` |
+| Plot data | `BarChart`, `LineChart`, `PieChart`, `RadarChart`, `CandlestickChart` |
+<!-- controls:end -->
 
-|  № | Name                | Status |  № | Name             | Status |
-| -: | ------------------- | :----: | -: | ---------------- | :----: |
-|  1 | Label               | ✅     |  24 | AutoCompleteBox  | ✅    |
-|  2 | Button              | ✅     |  25 | BarChart         | ✅    |
-|  3 | CheckBox            | ✅     |  26 | LineChart        | ✅    |
-|  4 | PictureBox          | ✅     |  27 | PieChart         | ✅    |
-|  5 | RadioButton         | ✅     |  28 | RadarChart       | ✅    |
-|  6 | TextBox             | ✅*    |  29 | CandlestickChart | ✅    |
-|  7 | ToggleSwitch        | ✅     |  30 | RichLabel        | ✅    |
-|  8 | DateTimePicker      | ✅     |  31 | LinkLabel        | ✅    |
-|  9 | TimePicker          | ✅     |  32 | HintLabel        | ✅    |
-| 10 | ColorPicker         | ✅     |  33 | LineShape        | ✅    |
-| 11 | ScrollBar           | ✅     |  34 | RectangleShape   | ✅    |
-| 12 | SvgIcon             | ✅     |  35 | EllipseShape     | ✅    |
-| 13 | NumericUpDown       | ✅     |  36 | PolygonShape     | ✅    |
-| 14 | ProgressBar         | ✅     |  37 | CheckedComboBox  | ✅    |
-| 15 | CircularProgressBar | ✅     |  38 | ComboBox         | ✅    |
-| 16 | TrackBar            | ✅     |  39 | GridSplitter     | ✅    |
-| 17 | RangeSlider         | ✅     |  40 | MaskedTextBox    | ✅    |
-| 18 | Calendar            | ✅     |  41 | MapControl       | ✅    |
-| 19 | MenuBar             | ✅     |  42 | Loader           | ✅    |
-| 20 | MenuList            | ✅     |  43 | PageIndicator    | ✅    |
-| 21 | SplitButton         | ✅     |  44 | ImageViewer      | ✅    |
-| 22 | ToggleButton        | ✅     |  45 | DataGridView     | ✅**  |
-| 23 | TabStrip            | ✅     |     |                  |        |
+#### Choosing an editor
 
-\* — contains bugs and is missing part of its API \
-\*\* — DataGridView: no frozen columns yet
+- `TextBox` edits plain text. Use `MaskedTextBox` for a fixed input pattern.
+- `RichTextBox` keeps formatted spans in its document while exposing plain `Text` for binding.
+- `CodeEdit` adds line numbers, syntax highlighting, folding and completion.
+- `DocumentEdit` lays out pages with margins, headers and footers. `PrintRequested`
+  gives the host a snapshot to send to a printer.
 
-`Button` has the variants `PrimaryButton`, `SecondaryButton` and `DangerButton`.
+See [the three document editors](examples/ZF%20SharedLib/Showcase/EditorsPage.cs)
+for formatting commands, folding and print handling.
 
-#### Panels
+#### Trees, docking and native content
 
-`UIElement` → `PanelControl`
-
-**Panels** are controls that can contain other controls, including other panels.
-
-| # | Name                   | Status |
-| - | ---------------------- | ------ |
-| 1 | Panel                  | ✅      |
-| 2 | StackPanel             | ✅      |
-| 3 | Grid                   | ✅      |
-| 4 | DockPanel              | ✅      |
-| 5 | TabControl             | ✅      |
-| 6 | UniformGrid            | ✅      |
-| 7 | VirtualizingStackPanel | ✅      |
-| 8 | SplitContainer         | ✅      |
-| 9 | PageControl            | ✅      |
-| 10 | WrapPanel             | ✅      |
-| 11 | Table                 | ✅      |
-| 12 | AttachButton          | ✅      |
-| 13 | PropertyGrid          | ✅      |
-| 14 | SplitView             | ✅      |
-| 15 | TreeView              | ✅      |
-| 16 | ImageGallery          | ✅      |
-| 17 | MarkdownViewer        | ✅      |
-| 18 | NavigationHost        | ✅      |
-| 19 | AppBar                | ✅      |
-| 20 | NavigationBar         | ✅      |
-| 21 | Scaffold              | ✅      |
-
-##### Items Panels
-
-`UIElement` → `PanelControl` → `ItemsControl`
-
-A specialized type of panel capable of working with collections of elements.
-
-| # | Name           | Status |
-| - | -------------- | ------ |
-| 1 | ListBox | ✅ |
-| 2 | CheckedListBox | ✅ |
-| 3 | DragList | ✅ |
-
-⭐ All panels can display a scrollbar when their content overflows, and scroll by
-finger with kinetic flings and rubber-band overscroll on touch devices.
-
-#### Wrapper Controls
-
-`UIElement` → `WrapControl`
-
-**Wrapper controls** are controls that can contain a single child control. This concept is unusual in the WinForms world, but familiar from XAML-based frameworks.
-
-| # | Name           | Status |
-| - | -------------- | ------ |
-| 1 | Border         | ✅    |
-| 2 | Spoiler        | ✅    |
-| 3 | ZoomBox        | ✅    |
-| 4 | GroupBox       | ✅    |
-| 5 | LayoutBuilder  | ✅    |
-| 6 | Page           | ✅    |
-| 7 | GradientBorder | ✅    |
-| 8 | GripBox        | ✅    |
-| 9 | AdaptiveLayout | ✅    |
-| 10 | RefreshContainer | ✅  |
-| 11 | SafeArea       | ✅    |
-| 12 | SwipeView      | ✅    |
-| 13 | BottomSheet    | ✅    |
-
-⭐ A phone application's frame — a stack of pages with routes, the system's and the
-browser's back, an app bar, a navigation bar, sheets, swipes and snackbars — works the same
-on Android, in a browser and in a window. See the wiki's *Mobile and navigation*.
+- [TreeDataGrid](examples/ZF%20SharedLib/Showcase/TreePage.cs) adds columns to
+  expandable rows and sorts siblings within each parent.
+- [DockHost](docs/wiki/Docking.md) groups tools in tabs, splits and floating windows.
+  A `DockPanel` lays children along the edges of a container.
+- [NativeControlHost](examples/ZF%20SharedLib/Showcase/NativePage.cs) is the base
+  for `HwndHost` on Windows, `X11WindowHost` on X11 and `HtmlElementHost` in the browser.
+- [Mobile and navigation](docs/wiki/Mobile-and-Navigation.md) covers page stacks,
+  navigation bars, sheets, swipes and safe areas.
 
 #### Your Own Controls
 
@@ -431,9 +371,13 @@ of its platform as well, which brings the framework with it:
 | Platform    | Package                 | Started by                                   |
 | ----------- | ----------------------- | -------------------------------------------- |
 | Windows     | `ZeppelinForms.Windows` | `new App(new WindowsPlatform())` (namespace `ZeppelinForms.Windows`) |
-| Linux (X11) | `ZeppelinForms.Linux`   | `new App(new X11Platform())` (namespace `ZeppelinForms.Linux`) |
+| Linux (X11 or Wayland) | `ZeppelinForms.Linux` | `new App(LinuxPlatform.Create())` (namespace `ZeppelinForms.Linux`) |
 | Browser     | `ZeppelinForms.Browser` | `BrowserApp.RunAsync(…)`                     |
 | Android     | `ZeppelinForms.Android` | `AndroidApp.Run(activity, …)`                |
+
+For [macOS and iOS](examples/Apple), reference the `ZeppelinForms.Apple` project
+and attach `ApplePlatform.View` to the native window or controller. For tests,
+use `HeadlessPlatform` from `ZeppelinForms.Headless` in the core package.
 
 A desktop application is a `WinExe` (Windows) or `Exe` project for `net10.0`; see
 [ZF_ProcessMonitor](https://github.com/YD359Team/ZF_ProcessMonitor) for a complete one.
@@ -466,15 +410,16 @@ public class Program
 }
 ```
 
-Creating an application in Linux (X11):
+On Linux, `LinuxPlatform.Create()` tries Wayland in a Wayland session and falls
+back to X11. Set `ZF_LINUX_BACKEND=x11` or `ZF_LINUX_BACKEND=wayland` to select
+a backend explicitly.
 
 ```csharp
 public class Program
 {
     static void Main()
     {
-        X11Platform linuxPlatform = new();
-        App myApp = new(linuxPlatform)
+        App myApp = new(LinuxPlatform.Create())
         {
             MainForm = new MainForm()
         };
@@ -768,7 +713,7 @@ dotnet run --project bench/ZeppelinForms.Benchmarks -c Release -- --update-basel
 
 Run-to-run spread on a desktop machine reaches tens of percent, so a single run
 proves nothing: take the median of three, and record a baseline only from a quiet
-machine. Current numbers are in the release entry in `CHANGELOG.md`.
+machine. See the [large-document measurements](https://github.com/YD359Team/ZeppelinForms-solution/issues/54) for results and remaining costs.
 
 ### ✈️ Platform Verification
 
@@ -791,7 +736,11 @@ The following environments have been used for manual testing and validation.
 
 **Continuous Integration**
 
-- See the CI workflow configuration for the operating systems and environments used in automated builds and tests.
+- [Main CI](.github/workflows/ci.yml) builds the desktop projects on Windows and
+  the main solution on Linux, including Android and WebAssembly. Linux tests use Xvfb.
+- [Apple hosts](.github/workflows/apple.yml) checks the separate Apple project
+  and runs the [sample](examples/Apple) on macOS and an iPhone simulator.
+  Simulator checks do not cover physical devices.
 
 
 ---

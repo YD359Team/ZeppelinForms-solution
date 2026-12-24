@@ -21,8 +21,8 @@ public static class NativePage
         {
             return Demo.Page("Native controls", "A control of the platform among the framework's own.",
                 Demo.Section("Not here yet", Demo.Note(
-                    "This platform hosts no native controls yet: Wayland and Android get them in 0.19. " +
-                    "On Windows it is an HwndHost, on X11 an X11WindowHost, in the browser an HtmlElementHost.")));
+                    "This host has no native control sample. Try HwndHost on Windows, " +
+                    "X11WindowHost on X11 or HtmlElementHost in the browser.")));
         }
 
         NativeControlHost host = make();

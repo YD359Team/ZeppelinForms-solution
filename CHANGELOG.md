@@ -6,6 +6,7 @@
 
 - Embed one form in an AppKit or UIKit view with the experimental
   `ZeppelinForms.Apple` project. The native application owns the window
+- Try the same button on macOS and iOS in `examples/Apple`
 
 ### Text editing
 
