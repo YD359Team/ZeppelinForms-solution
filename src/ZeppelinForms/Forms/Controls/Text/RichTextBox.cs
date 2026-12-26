@@ -41,10 +41,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        // composition replaces the selection, as typing does
-        if (text.Length > 0 && !IsComposing && SelectionLength > 0)
-            DeleteSelectionForComposition();
-
+        // A preview can be cancelled. Only committed input replaces the selection.
         _composition = text;
         _compositionCursor = Math.Clamp(cursor, 0, text.Length);
         InvalidateVisual();
@@ -57,14 +54,6 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
         _composition = string.Empty;
         _compositionCursor = 0;
         InvalidateVisual();
-    }
-
-    private void DeleteSelectionForComposition()
-    {
-        int pos = SelectionStart;
-        int len = SelectionLength;
-        if (len <= 0) return;
-        _document.Text.DeleteSelection();
     }
 
     protected override void OnLostFocus()
@@ -217,6 +206,12 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        if (IsComposing)
+        {
+            e.Handled = true;
+            return;
+        }
+
         bool ctrl = e.Modifiers.HasFlag(KeyModifiers.Control);
         bool shift = e.Modifiers.HasFlag(KeyModifiers.Shift);
 
@@ -485,7 +480,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
             y += lineHeight;
         }
 
-        if (IsFocused && CaretVisible && SelectionLength == 0)
+        if (IsFocused && (IsComposing || (CaretVisible && SelectionLength == 0)))
             DrawCaret(g, content, font);
 
         g.Restore();
@@ -517,7 +512,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
 
     private void DrawCaret(Graphics g, Rectangle content, Font font)
     {
-        var (line, col) = _document.Text.ToPosition(CaretIndex);
+        var (line, col) = _document.Text.ToPosition(IsComposing ? SelectionStart : CaretIndex);
         float lineHeight = GetLineHeight(line, font);
         float y = content.Y - _scrollY + LineTop(line, font);
         int lineStart = _document.Text.FromPosition(line, 0);
@@ -529,6 +524,7 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
         {
             // show the uncommitted text at the caret, underlined
             float compW = TextMeasurer.Current.MeasureText(_composition, font).Width;
+            g.FillRectangle(new Rectangle(x, y, compW, lineHeight), Background);
             g.DrawText(_composition, new Point(x, y), TextColor, font);
             g.DrawRectangle(new Rectangle(x, y + lineHeight - 2, Math.Max(2, compW), 1), TextColor, 1);
             x += TextMeasurer.Current.MeasureText(

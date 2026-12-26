@@ -12,6 +12,10 @@
 
 ### Text editing
 
+- Cancel an input method composition or move focus away without losing
+  the selected text. In `RichTextBox` and `DocumentEdit`, undoing the
+  replacement brings back the formatting too
+- `TextBox` keeps both halves of an emoji typed as a UTF-16 pair
 - If the clipboard reports that it could not take the text, Cut leaves the
   selection in place in `TextBox`, `RichTextBox`, `CodeEdit` and `DocumentEdit`
 - In the browser, copying still works inside the application when the page

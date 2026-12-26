@@ -724,15 +724,7 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
 
     void ITextCompositionTarget.SetComposition(string text, int cursor)
     {
-        // the composition takes the selection's place, as typing does
-        if (text.Length > 0 && !IsComposing && _document.SelectionLength > 0)
-            _document.DeleteSelection();
-
-        // past the line's end the gap becomes text first: the composition is shown
-        // where the caret stands, and the text has no room to show it in
-        if (text.Length > 0 && !IsComposing && _virtualSpaces > 0 && TakeVirtualFill() is { Length: > 0 } fill)
-            _document.Insert(fill);
-
+        // Leave the selection and virtual space untouched until InsertAtCaret commits.
         _composition = text;
         _compositionCursor = cursor;
 
@@ -754,22 +746,26 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
         else InvalidateVisual();
     }
 
-    /// <summary>The text with the composition at the caret: what the rows are made of.</summary>
-    private string WithComposition(string text) =>
-        IsComposing && PasswordChar is null
-            ? text.Insert(Math.Min(_document.CaretIndex, text.Length), _composition)
-            : text;
+    private int CompositionPadding => VirtualSpaceActive ? _virtualSpaces : 0;
+    private int CompositionStart => _document.SelectionStart + CompositionPadding;
 
-    /// <summary>A position in the shown text — the composition in it — back in the text.</summary>
+    /// <summary>Replace only the displayed selection while the input method is composing.</summary>
+    private string WithComposition(string text)
+    {
+        if (!IsComposing || PasswordChar is not null) return text;
+
+        int start = _document.SelectionStart;
+        string preview = CompositionPadding == 0 ? _composition : new string(' ', CompositionPadding) + _composition;
+        return string.Concat(text.AsSpan(0, start), preview.AsSpan(), text.AsSpan(start + _document.SelectionLength));
+    }
+
+    /// <summary>Map a hit in the preview back to the original document.</summary>
     private int WithoutComposition(int shown)
     {
-        if (!IsComposing) return shown;
-
-        int caret = _document.CaretIndex;
-
-        if (shown <= caret) return shown;
-
-        return Math.Max(caret, shown - _composition.Length);
+        if (!IsComposing || shown <= _document.SelectionStart) return shown;
+        int end = CompositionStart + _composition.Length;
+        if (shown < end) return _document.SelectionStart;
+        return _document.SelectionStart + _document.SelectionLength + (shown - end);
     }
 
     // ===== rows =====
@@ -1067,6 +1063,7 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
     {
         base.OnLostFocus();
 
+        _pendingHighSurrogate = null;
         ClearComposition();
 
         // validate when leaving the field, not on every character:
@@ -1097,7 +1094,7 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
             if (Rune.TryCreate(high, c, out Rune rune))
             {
                 // past the line's end the gap is filled with spaces first (see TextBox.VirtualSpace)
-                InsertAtCaret(CaseInput(c.ToString()));
+                InsertAtCaret(CaseInput(rune.ToString()));
                 return;
             }
         }
@@ -1419,7 +1416,7 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
         IReadOnlyList<TextRow> rows = Rows(content.Width);
 
         // the caret stands inside the composition where the input method's cursor is
-        int shownCaret = _document.CaretIndex + (IsComposing ? _compositionCursor : 0);
+        int shownCaret = IsComposing ? CompositionStart + _compositionCursor : _document.CaretIndex;
 
         var (caretRow, caretColumn) = IsMultiline
             ? RowOf(rows, shownCaret)
@@ -1457,7 +1454,7 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
             TextLineLayout layout = RowLayout(rows, i);
             float x = content.X + RowShift(layout, content.Width) - _scrollOffset;
 
-            if (_document.SelectionLength > 0)
+            if (!IsComposing && _document.SelectionLength > 0)
                 DrawSelection(g, layout, row.Start, selectionStart, selectionEnd, x, y, lineHeight);
 
             if (row.Text.Length > 0)
@@ -1508,7 +1505,7 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
     /// text that isn't committed yet.</summary>
     private void DrawCompositionUnderline(Graphics g, TextLineLayout layout, int rowStart, float x, float y, float lineHeight)
     {
-        int start = _document.CaretIndex;
+        int start = CompositionStart;
         int end = start + _composition.Length;
 
         int from = Math.Max(start, rowStart) - rowStart;

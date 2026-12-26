@@ -1,8 +1,10 @@
 ﻿using Xunit;
+using ZeppelinForms.Core.Text;
 using ZeppelinForms.Drawing;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms;
 using ZeppelinForms.Forms.Controls;
+using ZeppelinForms.Forms.Controls.Base;
 using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Forms.Enums;
 using ZeppelinForms.Headless;
@@ -116,14 +118,121 @@ public class TextCompositionTests
     }
 
     [Fact]
-    public void TheCompositionTakesTheSelectionsPlace()
+    public void OnlyThePreviewReplacesTheSelectionUntilCommit()
     {
-        var (form, _, box, _) = Show("abc");
-        box.SelectAll();
+        var (form, _, box, other) = Show("abcd");
+        box.Select(1, 2);
+        HeadlessInput.Compose(form, "ka");
+
+        Assert.Contains("akad", Render(form).Lines);
+        Assert.Equal("abcd", box.Text);
+        Assert.Equal("bc", box.SelectedText);
+        Assert.False(box.CanUndo);
+
+        Assert.True(other.Focus());
+        Assert.Contains("abcd", Render(form).Lines);
+        Assert.True(box.Focus());
+        box.Select(1, 2);
+        HeadlessInput.Compose(form, "ki");
+        HeadlessInput.CommitComposition(form, "木");
+        Assert.Equal("a木d", box.Text);
+        box.Undo();
+        Assert.Equal("abcd", box.Text);
+    }
+
+    [Fact]
+    public void VirtualSpaceBecomesTextOnlyOnCommit()
+    {
+        var (form, _, box, _) = Show("a");
+        box.IsMultiline = true;
+        box.WordWrap = false;
+        box.AllowCaretPastLineEnd = true;
+        box.Select(1, 0);
+        HeadlessInput.PressKey(form, Key.Right);
+        HeadlessInput.Compose(form, "ka");
+        Assert.Contains("a ka", Render(form).Lines);
+        HeadlessInput.Compose(form, string.Empty);
+        Assert.Equal("a", box.Text);
+        Assert.Equal(1, box.VirtualSpaces);
+        HeadlessInput.CommitComposition(form, "か");
+        Assert.Equal("a か", box.Text);
+        box.Undo();
+        Assert.Equal("a", box.Text);
+    }
+
+    [Fact]
+    public void CommittingAnEmojiInsertsBothHalvesTogether()
+    {
+        var (form, _, box, _) = Show("ab");
+        box.Select(1, 0);
+        HeadlessInput.CommitComposition(form, "🚀");
+        Assert.Equal("a🚀b", box.Text);
+        box.Undo();
+        Assert.Equal("ab", box.Text);
+    }
+
+    [Fact]
+    public void CodeCompositionLeavesTheSelectionUntilCommit()
+    {
+        var editor = new CodeEdit { Text = "abcd" };
+        CheckComposition(editor, editor.Document);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UndoAfterCompositionRestoresTheSelectedStyle(bool paged)
+    {
+        TextInputControl editor = paged ? new DocumentEdit() : new RichTextBox();
+        RichTextDocument rich = editor is DocumentEdit page ? page.Document : ((RichTextBox)editor).Document;
+        rich.Content = "abcd";
+        rich.ApplyStyle(1, 2, RichTextStyle.Empty.WithBold());
+
+        CheckComposition(editor, rich.Text);
+
+        Assert.False(rich.GetStyleAt(0).Bold);
+        Assert.True(rich.GetStyleAt(1).Bold);
+        Assert.True(rich.GetStyleAt(2).Bold);
+        Assert.False(rich.GetStyleAt(3).Bold);
+    }
+
+    private static void CheckComposition(TextInputControl editor, TextDocument document)
+    {
+        var other = new Button();
+        editor.Size = new Size(480, 300);
+        var form = new Form
+        {
+            Size = new Size(640, 480),
+            Content = new StackPanel { Orientation = Orientation.Vertical, Children = { editor, other } },
+        };
+        new HeadlessPlatform().CreateWindow(form);
+        form.UpdateLayout();
+        Assert.True(editor.Focus());
+        document.SetCaret(3);
+        document.SetCaret(1, extendSelection: true);
+        int changes = 0;
+        document.Changed += (_, _) => changes++;
 
         HeadlessInput.Compose(form, "k");
+        HeadlessInput.Compose(form, "ka");
+        HeadlessInput.PressKey(form, Key.Backspace);
+        HeadlessInput.Compose(form, string.Empty);
+        Assert.Equal("bc", document.SelectedText);
+        Assert.Equal(1, document.CaretIndex);
 
-        Assert.Equal(string.Empty, box.Text);
+        HeadlessInput.Compose(form, "ka");
+        Assert.True(other.Focus());
+        Assert.Equal("abcd", document.Text);
+        Assert.Equal(0, changes);
+        Assert.True(editor.Focus());
+        Assert.Equal("bc", document.SelectedText);
+
+        HeadlessInput.Compose(form, "ki");
+        HeadlessInput.CommitComposition(form, "木");
+        Assert.Equal("a木d", document.Text);
+        Assert.Equal(1, changes);
+        Assert.True(document.Undo());
+        Assert.Equal("abcd", document.Text);
     }
 
     [Fact]
