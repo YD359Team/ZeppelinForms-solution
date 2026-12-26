@@ -8,6 +8,7 @@ on:
       - 'src/ZeppelinForms.Skia/SkiaTextCache.cs'
       - 'src/ZeppelinForms.Skia/SkiaFontCache.cs'
       - 'src/ZeppelinForms.Gles/Text/Layout/LineBuilder.cs'
+      - 'src/ZeppelinForms.Gles/Text/GlesTextMeasurer.cs'
       - 'src/ZeppelinForms/Drawing/TextLineLayout.cs'
   pull_request:
   workflow_dispatch:

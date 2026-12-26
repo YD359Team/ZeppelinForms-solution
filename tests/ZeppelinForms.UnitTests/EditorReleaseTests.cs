@@ -157,6 +157,27 @@ public sealed class EditorReleaseTests
         Assert.Equal(length, first.Text.Length);
     }
 
+    [Fact]
+    public void HitTestingASingleMeasuredRunDoesNotCopyItsCoordinateArrays()
+    {
+        var measurer = new GlesTextMeasurer();
+        var font = Font.Default;
+        const FlowDirection direction = FlowDirection.LeftToRight;
+        measurer.LayOutLine("warm up", font, direction);
+        string text = new('w', 4096);
+        float width = measurer.MeasureText(text, font).Width;
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var layout = measurer.LayOutLine(text, font, direction);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Single(layout.Runs);
+        Assert.Equal(width, layout.Width);
+        Assert.Equal(width, layout.CaretX(text.Length));
+        // Direction flags and headers fit below the size of one float array.
+        Assert.True(allocated < text.Length * sizeof(float), $"Layout allocated {allocated} bytes.");
+    }
+
     private sealed class TestEditor : CodeEdit
     {
         internal List<MenuItem> Commands() => GetDefaultContextMenu()!;
