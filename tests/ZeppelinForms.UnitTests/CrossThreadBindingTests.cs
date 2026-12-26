@@ -59,6 +59,18 @@ public sealed class CrossThreadBindingTests
         return platform;
     }
 
+    private static Task NotifyOnWorker(Action notify)
+    {
+        // After await, Task.Run can reuse the pool thread that opened the form.
+        // In that case the dispatcher correctly applies the change immediately.
+        int owner = Environment.CurrentManagedThreadId;
+        return Task.Factory.StartNew(() =>
+        {
+            Assert.NotEqual(owner, Environment.CurrentManagedThreadId);
+            notify();
+        }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+    }
+
     [Fact]
     public async Task AChangeToldOnAWorkerIsWrittenOnTheUIThread()
     {
@@ -69,11 +81,11 @@ public sealed class CrossThreadBindingTests
         label.Bind(Label.TextProperty, vm, m => m.Status);
         Assert.Equal("Before", label.Text);
 
-        await Task.Run(() =>
+        await NotifyOnWorker(() =>
         {
             vm.Status = "One";
             vm.Status = "Two";
-        }, TestContext.Current.CancellationToken);
+        });
 
         // not written on the worker: queued to the form's dispatcher
         Assert.Equal("Before", label.Text);
@@ -94,7 +106,7 @@ public sealed class CrossThreadBindingTests
         Assert.Equal("Ann", label.Text);
 
         var bob = new Customer { Name = "Bob" };
-        await Task.Run(() => vm.Customer = bob, TestContext.Current.CancellationToken);
+        await NotifyOnWorker(() => vm.Customer = bob);
 
         platform.PumpAll();
         Assert.Equal("Bob", label.Text);
@@ -115,7 +127,7 @@ public sealed class CrossThreadBindingTests
 
         label.Bind(Label.TextProperty, vm, m => m.Status);
 
-        await Task.Run(() => vm.Status = "After", TestContext.Current.CancellationToken);
+        await NotifyOnWorker(() => vm.Status = "After");
 
         Assert.Equal("After", label.Text);
     }
@@ -131,7 +143,7 @@ public sealed class CrossThreadBindingTests
         Assert.True(button.IsEnabled);
 
         can = false;
-        await Task.Run(command.NotifyCanExecuteChanged, TestContext.Current.CancellationToken);
+        await NotifyOnWorker(command.NotifyCanExecuteChanged);
 
         Assert.True(button.IsEnabled);
 
