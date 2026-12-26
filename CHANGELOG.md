@@ -12,6 +12,8 @@
 
 ### Text editing
 
+- Skia and GLES keep at most 1,048,576 UTF-16 units of line text each
+  per rendering thread, even when every line fits the individual limit
 - Cancel an input method composition or move focus away without losing
   the selected text. In `RichTextBox` and `DocumentEdit`, undoing the
   replacement brings back the formatting too

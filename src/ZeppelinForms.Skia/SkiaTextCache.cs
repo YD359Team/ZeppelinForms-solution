@@ -177,7 +177,7 @@ internal sealed class FallbackResult(SKTypeface? typeface)
 /// <summary>
 /// A cache with generations instead of LRU: when the hot dictionary outgrows
 /// the limit, it becomes cold as a whole, and an empty one is started for new
-/// entries. A hit in the cold dictionary moves the entry to the hot one, so what
+/// entries. A cold hit moves to the hot dictionary if it fits there, so what
 /// is used survives a generation change, while one-off lines don't. There is no
 /// usage list, so reading doesn't restructure anything and needs nothing but
 /// one lock.
@@ -192,7 +192,8 @@ internal sealed class FallbackResult(SKTypeface? typeface)
 /// If destruction is on, a requirement holds: one value must not lie in two
 /// generations at once.
 /// </remarks>
-internal sealed class GenerationalCache<TKey, TValue>(int limit, bool disposeEvicted)
+internal sealed class GenerationalCache<TKey, TValue>(
+    int limit, bool disposeEvicted, int weightLimit = int.MaxValue, Func<TKey, int>? weight = null)
     where TKey : notnull
     where TValue : class
 {
@@ -205,6 +206,10 @@ internal sealed class GenerationalCache<TKey, TValue>(int limit, bool disposeEvi
 
     private readonly System.Threading.Lock _sync = new();
     private readonly bool _disposeEvicted = disposeEvicted;
+
+    // Each generation has its own budget. The cold one can only shrink
+    // between rotations, so only the hot one needs a running total.
+    private int _hotWeight;
 
     // The capacity is set up front: the cache always grows up to the limit, and
     // growing from zero goes up a ladder of doublings, overshoots what the hint
@@ -226,6 +231,13 @@ internal sealed class GenerationalCache<TKey, TValue>(int limit, bool disposeEvi
             if (!_cold.TryGetValue(key, out value))
                 return false;
 
+            // A read must not rotate and dispose lines while drawing. Leave
+            // this hit in the cold generation if promotion would overfill it.
+            int cost = weight?.Invoke(key) ?? 0;
+            if (_hot.Count >= Limit || cost > weightLimit - _hotWeight)
+                return true;
+
+            _hotWeight += cost;
             // the entry survived a generation change — return it to the hot ones,
             // otherwise it would drop out at the very next rotation
             _hot[key] = value;
@@ -243,8 +255,27 @@ internal sealed class GenerationalCache<TKey, TValue>(int limit, bool disposeEvi
     {
         lock (_sync)
         {
-            if (_hot.Count >= Limit)
+            int cost = weight?.Invoke(key) ?? 0;
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(cost, weightLimit);
+
+            // Equal keys have the same weight. Replacing a value in place
+            // must neither count the key twice nor rotate a full generation.
+            if (_hot.TryGetValue(key, out TValue? replaced))
             {
+                if (!ReferenceEquals(replaced, value))
+                {
+                    Dispose(replaced);
+                    _hot[key] = value;
+                }
+                return;
+            }
+
+            if (_cold.Remove(key, out TValue? stale) && !ReferenceEquals(stale, value))
+                Dispose(stale);
+
+            if (_hot.Count >= Limit || cost > weightLimit - _hotWeight)
+            {
+                _hotWeight = 0;
                 Release(_cold, _disposeEvicted);
 
                 _cold = _hot;
@@ -255,14 +286,7 @@ internal sealed class GenerationalCache<TKey, TValue>(int limit, bool disposeEvi
                 _hot = new Dictionary<TKey, TValue>(Limit);
             }
 
-            // a replacement under the same key: the previous value can't be
-            // reached from anywhere anymore, release it right away
-            if (_hot.TryGetValue(key, out TValue? replaced) && !ReferenceEquals(replaced, value))
-                Dispose(replaced);
-
-            if (_cold.Remove(key, out TValue? stale) && !ReferenceEquals(stale, value))
-                Dispose(stale);
-
+            _hotWeight += cost;
             _hot[key] = value;
         }
     }
@@ -286,6 +310,7 @@ internal sealed class GenerationalCache<TKey, TValue>(int limit, bool disposeEvi
             Release(_hot, disposeValues);
             Release(_cold, disposeValues);
 
+            _hotWeight = 0;
             _hot.Clear();
             _cold.Clear();
         }

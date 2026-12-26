@@ -19,6 +19,7 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\src\ZeppelinForms\ZeppelinForms.csproj" />
+		<ProjectReference Include="..\..\src\ZeppelinForms.Gles\ZeppelinForms.Gles.csproj" />
 		<ProjectReference Include="..\..\src\ZeppelinForms.Skia\ZeppelinForms.Skia.csproj" />
 	</ItemGroup>
 

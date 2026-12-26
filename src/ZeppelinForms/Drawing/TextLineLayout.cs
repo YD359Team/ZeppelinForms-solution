@@ -33,6 +33,10 @@ public sealed class TextLineLayout
     // and minified source should not displace ordinary UI lines on every thread.
     internal const int MaxCachedLength = 8192;
 
+    // Per rendering thread, per backend. At most 8 MiB of float coordinates
+    // even if every cached line is hit-tested. Glyphs and native blobs are extra.
+    internal const int MaxCachedCodeUnits = 1024 * 1024;
+
     private readonly float[] _left;
     private readonly float[] _right;
     private readonly bool[] _rightToLeft;

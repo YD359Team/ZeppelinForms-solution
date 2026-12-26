@@ -171,7 +171,8 @@ internal static class SkiaFontCache
 
             // blobs are native objects, eviction must release them
             return _lines ??= new GenerationalCache<(string Text, Font Font, bool RightToLeft), CachedLine>(
-                4096, disposeEvicted: true);
+                4096, disposeEvicted: true, weightLimit: TextLineLayout.MaxCachedCodeUnits / 2,
+                weight: static key => key.Text.Length);
         }
     }
 

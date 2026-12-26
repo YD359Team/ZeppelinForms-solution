@@ -10,6 +10,7 @@ using ZeppelinForms.Forms.Controls;
 using ZeppelinForms.Forms.Controls.Base;
 using ZeppelinForms.Forms.Controls.Navigation;
 using ZeppelinForms.Forms.Controls.Text;
+using ZeppelinForms.Gles.Text;
 using ZeppelinForms.Headless;
 using ZeppelinForms.Input.Keyboard;
 using ZeppelinForms.Skia;
@@ -30,6 +31,9 @@ public static class Scenarios
         FontFallbackRetention(),
         TextChurn(),
         LongLineCacheRetention(),
+        LineCachePressure(gles: false),
+        LineCachePressure(gles: true),
+        LineBlobPressure(),
         AnimationFrame(),
         TypingLongDocument(),
         TypingMediumDocument(),
@@ -373,6 +377,57 @@ public static class Scenarios
         },
         Report = _ => $"cached lines {SkiaDiagnostics.LineEntries}",
     };
+
+    // Stay below the single-line cutoff. Four batches fill the aggregate
+    // budget, the remaining batches exercise eviction across several rotations.
+    private static Benchmark LineCachePressure(bool gles) => new()
+    {
+        Name = gles ? "memory.gles-line-cache" : "memory.skia-line-cache",
+        Description = "Lay out 64 distinct 4,096-unit lines per batch, including caret coordinates",
+        Iterations = 16,
+        WarmupIterations = 1,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            return new LongLineCacheState(gles ? new GlesTextMeasurer() : new SkiaTextMeasurer());
+        },
+        Body = state =>
+        {
+            var cache = (LongLineCacheState)state;
+            int batch = cache.NextBatch++;
+            for (int i = 0; i < 64; i++)
+                cache.Measurer.LayOutLine(PressureLine(batch, i), Font.Default, FlowDirection.LeftToRight);
+        },
+        Report = _ => gles ? "GLES layout" : $"cached lines {SkiaDiagnostics.LineEntries}",
+    };
+
+    // Drawing creates native blobs without requesting caret coordinates.
+    // The working set includes managed memory and is not a native byte count.
+    private static Benchmark LineBlobPressure() => new()
+    {
+        Name = "memory.skia-line-blobs",
+        Description = "Draw 64 distinct 4,096-unit lines per batch without hit testing",
+        Iterations = 16,
+        WarmupIterations = 1,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            return new LongLineCacheState(new SkiaTextMeasurer());
+        },
+        Body = state =>
+        {
+            int batch = ((LongLineCacheState)state).NextBatch++;
+            using SKSurface surface = Scenes.CreateSurface(512, 64);
+            var graphics = new SkiaGraphics(surface.Canvas);
+            for (int i = 0; i < 64; i++)
+                graphics.DrawText(PressureLine(batch, i), new Point(0, 32), Colors.Black, Font.Default);
+            surface.Canvas.Flush();
+        },
+        Report = _ => $"cached lines {SkiaDiagnostics.LineEntries}",
+    };
+
+    private static string PressureLine(int batch, int line) =>
+        $"batch-{batch}-line-{line}".PadRight(4096, 'x');
 
     /// <summary>
     /// One frame of the frame clock with 500 animations running — a list or a grid
@@ -819,9 +874,9 @@ public static class Scenarios
 
     private sealed record GradientState(Form Form, HeadlessGraphics Graphics);
 
-    private sealed class LongLineCacheState(SkiaTextMeasurer measurer)
+    private sealed class LongLineCacheState(ITextMeasurer measurer)
     {
-        public SkiaTextMeasurer Measurer { get; } = measurer;
+        public ITextMeasurer Measurer { get; } = measurer;
         public int NextBatch { get; set; }
     }
 
