@@ -33,6 +33,8 @@ lists the packages and extensions available to install.
 
 The [Apple host](docs/wiki/Apple.md) embeds a form in an existing application.
 It supports drawing, primary pointer input, timers and plain text clipboard access.
+Forward activation and visibility changes with `SetActive` and `SetVisible`
+to cancel interrupted presses and pause animations while hidden.
 Keyboard input, IME, accessibility and multiple windows are still pending.
 The project is outside the main solution and has no NuGet package.
 
@@ -742,8 +744,10 @@ The following environments have been used for manual testing and validation.
   and runs the [sample](examples/Apple) on macOS and an iPhone simulator.
   The [first successful run](https://github.com/YD359Team/ZeppelinForms-solution/actions/runs/51554679850)
   used macOS 15.8.3 on Intel and Xcode 26.0.1. Both hosts painted a nonempty
-  form and raised one `Closed` event for two calls to `Exit()`. This check
-  does not exercise input, compare pixels or run on a physical iPhone.
+  form and raised one `Closed` event for two calls to `Exit()`. The sample now
+  also checks a simulated press across focus loss and a repaint after
+  restoring the view. Native gestures and physical devices still need
+  manual testing.
 
 
 ---

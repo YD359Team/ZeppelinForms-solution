@@ -6,6 +6,8 @@
 
 - Embed one form in an AppKit or UIKit view with the experimental
   `ZeppelinForms.Apple` project. The native application owns the window
+- Switching away cancels a press. Animations pause while the window is
+  minimized or the scene is in the background
 - Try the same button on macOS and iOS in `examples/Apple`
 
 ### Text editing

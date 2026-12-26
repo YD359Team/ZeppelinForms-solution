@@ -17,7 +17,9 @@ The sample lives in `examples/Apple`. Run it interactively with
 or choose `net10.0-ios` for the iPhone simulator.
 
 On Intel and Apple Silicon the following checks launch the sample, wait for a native
-paint with a nonempty form, then verify that closing twice raises one
+paint with a nonempty form and simulate a press interrupted by focus loss.
+They check that the next tap works, wait for a repaint after restoring the
+view, then verify that closing twice raises one
 `Closed` event and removes the form from `Form.OpenForms`.
 
 ```sh
@@ -55,6 +57,22 @@ public override void ViewDidLoad()
 
 Pin the view to the host's content area with native constraints or update
 its frame after resizing. On iOS, use the safe area for edge controls.
+
+Forward lifecycle changes on the main thread as in [AppleDemo](../../examples/Apple/Program.cs).
+The host assumes an active, visible view until told otherwise. Set the initial
+state before `Run()` if the window or scene starts inactive or hidden.
+
+| Host call | AppKit | UIKit |
+| --- | --- | --- |
+| `SetActive(false)` | DidResignKey | WillResignActive |
+| `SetActive(true)` | DidBecomeKey | DidBecomeActive |
+| `SetVisible(false)` | DidMiniaturize | DidEnterBackground |
+| `SetVisible(true)` | DidDeminiaturize | WillEnterForeground |
+
+Losing activation cancels pending presses. Visible windows keep animating.
+Hiding the view also pauses animations until it returns. Restoring visibility
+alone does not override an explicit `SetActive(false)`.
+
 Call `_platform?.Exit()` when permanently removing the host, before
 disposing its native view.
 
@@ -63,6 +81,9 @@ disposing its native view.
 - Resize the view and check that a button responds at its drawn location.
 - Drag from the button and release outside. On iOS, cancel a touch and check
   that the next press works.
+- Switch away while pressing the button. Return and check that only a new
+  press can click it. Minimize or background the app during an animation,
+  then check that it resumes without jumping ahead.
 - Close the form during animation and verify that ticks stop.
 
 The first host covers drawing, primary pointer input, timers and plain text

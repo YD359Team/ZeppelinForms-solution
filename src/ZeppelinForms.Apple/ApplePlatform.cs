@@ -24,6 +24,9 @@ public sealed class ApplePlatform : IPlatform
 {
     private HostWindow? _window;
 
+    private bool _active = true;
+    private bool _visible = true;
+
     public ApplePlatform()
     {
         SkiaGraphicsBackend.Instance.Register();
@@ -32,6 +35,24 @@ public sealed class ApplePlatform : IPlatform
     }
 
     public SKCanvasView View { get; }
+
+    /// <summary>Forward key window or scene activation changes on the main thread.
+    /// A visible but inactive view can still animate.</summary>
+    public void SetActive(bool active)
+    {
+        if (_active == active) return;
+        _active = active;
+        _window?.UpdateActivation();
+    }
+
+    /// <summary>Forward minimization or background transitions on the main thread.
+    /// A restored view repaints even if all changes happened while hidden.</summary>
+    public void SetVisible(bool visible)
+    {
+        if (_visible == visible) return;
+        _visible = visible;
+        _window?.UpdateVisibility();
+    }
 
     public IPlatformWindow CreateWindow(Form form)
     {
@@ -54,19 +75,47 @@ public sealed class ApplePlatform : IPlatform
         private bool _closed;
         private bool _enabled = true;
 
-        internal Form? Input => _enabled && !_closed ? form : null;
+        private bool Active => host._active && host._visible && !_closed;
+        internal Form? Input => _enabled && Active ? form : null;
         internal Form Content => form;
         public float Scale { get; internal set; } = 1;
         public IFrameDriver Frames => this;
         public bool IsRunning => _timer is not null;
 
-        public void Show() => RequestFrame();
+        public void Show() => UpdateVisibility();
+
+        internal void UpdateVisibility()
+        {
+            if (_closed) return;
+            form.SetWindowOutOfSight(!host._visible);
+            UpdateActivation();
+            RequestFrame();
+        }
+
+        internal void UpdateActivation()
+        {
+            if (_closed || form.IsActive == Active) return;
+            if (!Active)
+            {
+                form.OnWindowFocusLost();
+                CancelInput();
+            }
+            if (!_closed) form.OnWindowActivated(Active);
+        }
+
+        private void CancelInput()
+        {
+            form.OnCaptureLost();
+            form.OnPointerLeaveWindow();
+        }
 
         public void Close()
         {
             if (_closed) return;
             _closed = true;
             Stop();
+            if (form.IsActive) form.OnWindowFocusLost();
+            CancelInput();
             host._window = null;
             form.OnWindowClosed();
         }
@@ -76,7 +125,7 @@ public sealed class ApplePlatform : IPlatform
 
         public void RequestFrame()
         {
-            if (_closed) return;
+            if (_closed || !host._visible) return;
 #if IOS
             host.View.SetNeedsDisplay();
 #else
@@ -86,7 +135,7 @@ public sealed class ApplePlatform : IPlatform
 
         public void Start(int intervalMs)
         {
-            if (_closed || IsRunning) return;
+            if (_closed || !host._visible || IsRunning) return;
             _timer = NSTimer.CreateRepeatingScheduledTimer(TimeSpan.FromMilliseconds(Math.Max(1, intervalMs)),
                 _ => { if (!_closed) form.Tick(); });
         }
@@ -98,7 +147,12 @@ public sealed class ApplePlatform : IPlatform
             _timer = null;
         }
 
-        public void SetEnabled(bool enabled) => _enabled = enabled;
+        public void SetEnabled(bool enabled)
+        {
+            if (_closed || _enabled == enabled) return;
+            _enabled = enabled;
+            if (!enabled) CancelInput();
+        }
 
         // The native view receives the rest of a drag begun inside it.
         public void CaptureMouse() { }

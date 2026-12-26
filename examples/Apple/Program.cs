@@ -5,6 +5,7 @@ using ZeppelinForms.Apple;
 using ZeppelinForms.Forms;
 using ZeppelinForms.Forms.Controls;
 using ZeppelinForms.Forms.Enums;
+using ZeppelinForms.Headless;
 #if IOS
 using UIKit;
 #else
@@ -46,10 +47,11 @@ internal sealed class Demo
         if (Environment.GetEnvironmentVariable("ZF_APPLE_SMOKE") == "1")
         {
             bool scheduled = false;
+            bool resumed = false;
             int closed = 0;
             form.Closed += (_, _) => closed++;
             // The host subscribes before the sample. Wait for an actual paint
-            // with a laid-out form, then close outside the drawing callback.
+            // with a laid-out form, then exercise the host outside the drawing callback.
             Platform.View.PaintSurface += (_, frame) =>
             {
                 if (scheduled || frame.Info.Width <= 0 || frame.Info.Height <= 0 ||
@@ -58,6 +60,18 @@ internal sealed class Demo
                 scheduled = true;
                 DispatchQueue.MainQueue.DispatchAsync(() =>
                 {
+                    if (!resumed)
+                    {
+                        CheckActivation(form, button, () => clicks);
+                        resumed = true;
+                        scheduled = false;
+                        Platform.SetVisible(true);
+                        return;
+                    }
+
+                    if (!form.IsActive)
+                        throw new InvalidOperationException("The restored form is inactive.");
+
                     Platform.Exit();
                     Platform.Exit();
                     if (closed != 1 || Form.OpenForms.Contains(form))
@@ -68,6 +82,32 @@ internal sealed class Demo
             };
         }
         app.Run();
+    }
+
+    private void CheckActivation(Form form, Button button, Func<int> clicks)
+    {
+        Platform.SetActive(true);
+        int canceled = 0, deactivated = 0;
+        button.PointerCanceled += (_, _) => canceled++;
+        form.Deactivated += (_, _) => deactivated++;
+
+        float x = form.ClientSize.Width / 2;
+        float y = form.ClientSize.Height / 2;
+        HeadlessInput.TouchDown(form, 0, x, y);
+        Platform.SetActive(false);
+        Platform.SetActive(false);
+        HeadlessInput.TouchUp(form, 0, x, y);
+        if (form.IsActive || canceled != 1 || deactivated != 1 || clicks() != 0)
+            throw new InvalidOperationException("Focus loss did not cancel the press exactly once.");
+
+        Platform.SetActive(true);
+        HeadlessInput.Tap(form, x, y);
+        if (!form.IsActive || clicks() != 1)
+            throw new InvalidOperationException("The first tap after reactivation failed.");
+
+        Platform.SetVisible(false);
+        if (form.IsActive || deactivated != 2)
+            throw new InvalidOperationException("The hidden form stayed active.");
     }
 }
 
@@ -89,9 +129,15 @@ public sealed class SceneDelegate : UIWindowSceneDelegate
         _demo = new Demo();
         var controller = new UIViewController { View = _demo.Platform.View };
         Window = new UIWindow(windowScene) { RootViewController = controller };
+        _demo.Platform.SetActive(scene.ActivationState == UISceneActivationState.ForegroundActive);
         Window.MakeKeyAndVisible();
         _demo.Start();
     }
+
+    public override void DidBecomeActive(UIScene scene) => _demo?.Platform.SetActive(true);
+    public override void WillResignActive(UIScene scene) => _demo?.Platform.SetActive(false);
+    public override void DidEnterBackground(UIScene scene) => _demo?.Platform.SetVisible(false);
+    public override void WillEnterForeground(UIScene scene) => _demo?.Platform.SetVisible(true);
 
     public override void DidDisconnect(UIScene scene)
     {
@@ -111,15 +157,20 @@ public sealed class AppDelegate : NSApplicationDelegate
     {
         _demo = new Demo();
         _window = new NSWindow(new CGRect(100, 100, 640, 400),
-            NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Resizable,
+            NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Resizable | NSWindowStyle.Miniaturizable,
             NSBackingStore.Buffered, false)
         {
             Title = "ZeppelinForms",
             ContentView = _demo.Platform.View,
         };
+        _window.DidBecomeKey += (_, _) => _demo.Platform.SetActive(true);
+        _window.DidResignKey += (_, _) => _demo.Platform.SetActive(false);
+        _window.DidMiniaturize += (_, _) => _demo.Platform.SetVisible(false);
+        _window.DidDeminiaturize += (_, _) => _demo.Platform.SetVisible(true);
         _window.WillClose += (_, _) => _demo.Platform.Exit();
         _window.Center();
         _window.MakeKeyAndOrderFront(null);
+        _demo.Platform.SetActive(_window.IsKeyWindow);
         _demo.Start();
     }
 
