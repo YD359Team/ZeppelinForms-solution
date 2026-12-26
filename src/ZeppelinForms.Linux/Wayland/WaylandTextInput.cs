@@ -41,6 +41,8 @@ internal sealed class WaylandTextInput : IDisposable
     private Rectangle? _caret;
 
     // what the input method sent since the last done
+    private int? _pendingVersion;
+    private int? _shownVersion;
     private string? _pendingPreedit;
     private int _pendingCursorBytes;
     private string? _pendingCommit;
@@ -62,6 +64,7 @@ internal sealed class WaylandTextInput : IDisposable
 
     private void OnEnter(WlSurface? surface)
     {
+        ResetPending();
         _focus = _platform.FindWindow(surface);
         _enabled = false;
         _caret = null;
@@ -131,11 +134,26 @@ internal sealed class WaylandTextInput : IDisposable
 
     private void OnPreeditString(string? text, int cursorBegin, int cursorEnd)
     {
+        if (!_enabled) return;
+        _pendingVersion ??= _focus?.Form.TextInputVersion;
         _pendingPreedit = text;
         _pendingCursorBytes = cursorBegin;
     }
 
-    private void OnCommitString(string? text) => _pendingCommit = text;
+    private void OnCommitString(string? text)
+    {
+        if (!_enabled) return;
+        _pendingVersion ??= _focus?.Form.TextInputVersion;
+        _pendingCommit = text;
+    }
+
+    private void ResetPending()
+    {
+        _pendingVersion = null;
+        _pendingCommit = null;
+        _pendingPreedit = null;
+        _pendingCursorBytes = 0;
+    }
 
     /// <summary>Apply what came, in the protocol's order: the committed text, then the new
     /// composition — or none.</summary>
@@ -145,17 +163,21 @@ internal sealed class WaylandTextInput : IDisposable
         string preedit = _pendingPreedit ?? string.Empty;
         int cursorBytes = _pendingCursorBytes;
 
-        _pendingCommit = null;
-        _pendingPreedit = null;
-        _pendingCursorBytes = 0;
+        int? pendingVersion = _pendingVersion;
+        ResetPending();
 
-        if (_focus is not { IsAlive: true, IsInputEnabled: true } window) return;
+        if (!_enabled || _focus is not { IsAlive: true, IsInputEnabled: true } window) return;
+        int version = window.Form.TextInputVersion;
+        if (pendingVersion.HasValue && pendingVersion != version) return;
+        if (_shownVersion != version) _shownPreedit = string.Empty;
+        _shownVersion = version;
 
         if (!string.IsNullOrEmpty(commit))
         {
             // the commit ends the composition and goes in as typed characters
-            window.Form.OnCompositionCommit(commit);
             _shownPreedit = string.Empty;
+            window.Form.OnCompositionCommit(commit);
+            if (!_enabled || _focus != window || window.Form.TextInputVersion != version) return;
         }
 
         if (preedit == _shownPreedit) return;
@@ -177,9 +199,10 @@ internal sealed class WaylandTextInput : IDisposable
 
     private void EndComposition()
     {
+        ResetPending();
         if (_shownPreedit.Length == 0) return;
 
-        if (_focus is { IsAlive: true } window)
+        if (_focus is { IsAlive: true } window && window.Form.TextInputVersion == _shownVersion)
             window.Form.OnCompositionUpdate(string.Empty, 0);
 
         _shownPreedit = string.Empty;
@@ -190,6 +213,7 @@ internal sealed class WaylandTextInput : IDisposable
     {
         if (!ReferenceEquals(_focus, window)) return;
 
+        ResetPending();
         _focus = null;
         _enabled = false;
         _caret = null;

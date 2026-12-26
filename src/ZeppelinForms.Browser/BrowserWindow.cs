@@ -214,8 +214,7 @@ internal sealed partial class BrowserWindow : IPlatformWindow, ITextInputMethodW
     /// halves of a pair included — the text controls assemble it.</summary>
     internal void HandleTextInput(string text)
     {
-        foreach (char c in text)
-            _form.OnTextInput(c);
+        _form.DeliverText(text, _form.TextInputVersion);
     }
 
     /// <summary>The hidden text area follows the focused field's caret; with no field

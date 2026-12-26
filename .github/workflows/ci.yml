@@ -110,9 +110,9 @@ jobs:
         # OpenGL ES context without a window, on the CPU
         run: sudo apt-get update && sudo apt-get install -y libfontconfig1 xvfb libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri
 
-      - name: Browser clipboard fallback
+      - name: Browser input and clipboard
         if: matrix.os == 'ubuntu-latest'
-        run: node --test tests/browser/clipboard.test.mjs
+        run: node --test tests/browser/*.test.mjs
 
       - name: Установка workloads
         # Linux only: the Android and browser projects are built there, on Windows the

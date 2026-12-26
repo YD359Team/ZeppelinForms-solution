@@ -609,14 +609,19 @@ function ensureImeInput() {
         zf().OnKeyUp(e.code, modifiers(e));
     });
 
-    imeInput.addEventListener("compositionstart", () => { composing = true; });
+    imeInput.addEventListener("compositionstart", () => {
+        composing = true;
+        zf().OnCompositionStart?.();
+    });
 
     imeInput.addEventListener("compositionupdate", e => {
+        if (!composing) return;
         const text = e.data ?? "";
         zf().OnCompositionUpdate(text, text.length);
     });
 
     imeInput.addEventListener("compositionend", e => {
+        if (!composing) return;
         composing = false;
         zf().OnCompositionCommit(e.data ?? "");
         imeInput.value = "";
@@ -654,6 +659,13 @@ function ensureImeInput() {
     });
 
     imeInput.addEventListener("blur", e => {
+        // Some browsers deliver compositionend after blur. A later field
+        // must never receive the old field's pending text.
+        if (composing) {
+            composing = false;
+            imeInput.value = "";
+            zf().OnCompositionCommit("");
+        }
         if (e.relatedTarget === canvas) return;
         zf().OnFocusLost();
     });

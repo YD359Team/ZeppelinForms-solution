@@ -477,7 +477,10 @@ await runtime.runMain();
 ```
 
 `zf.js` ships with `ZeppelinForms.Browser` and has to be copied into the
-application's `wwwroot`. See `examples/ZF Wasm` for a complete project.
+application's `wwwroot`. Refresh the copy when updating the package so that
+the hidden text area reports the start of IME composition, including when
+focus changes before the first candidate appears. See `examples/ZF Wasm`
+for a complete project.
 
 On Android `AndroidApp.Run(this, () => new MainForm(), assets: ["logo.png"])` is called
 from the activity's `OnCreate`; the files named in `assets` are copied out of the APK's

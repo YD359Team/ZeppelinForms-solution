@@ -13,6 +13,10 @@
 
 ### Text editing
 
+- Switching fields during an IME commit no longer sends the rest of the
+  word to the next field. Leaving the window clears the unfinished preview
+- Android ignores edits from an old keyboard connection. Wayland drops
+  pending text when focus leaves, and the browser ignores a late composition end
 - Skia and GLES keep at most 1,048,576 UTF-16 units of line text each
   per rendering thread, even when every line fits the individual limit
 - Cancel an input method composition or move focus away without losing

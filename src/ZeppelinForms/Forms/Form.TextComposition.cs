@@ -14,6 +14,21 @@ public partial class Form
     /// <summary>The caret rectangle last told to the input method.</summary>
     private Rectangle? _textInputArea;
 
+    // A native IME can finish asynchronously, even after focus leaves a field
+    // and returns to the very same element. Identity alone cannot detect that.
+    internal int TextInputVersion { get; private set; }
+
+    private bool _hasComposition;
+
+    private void CancelTextInput()
+    {
+        TextInputVersion++;
+        if (!_hasComposition) return;
+        _hasComposition = false;
+        if (FocusedElement is ITextCompositionTarget target)
+            target.SetComposition(string.Empty, 0);
+    }
+
     /// <summary>Whether the focused element draws composed text in place. Where it
     /// doesn't, a backend that has to put something on screen while composing — the
     /// on-screen keyboards of Android — types the composition as it goes.</summary>
@@ -28,7 +43,10 @@ public partial class Form
         ArgumentNullException.ThrowIfNull(text);
 
         if (_focusDispatcher.FocusedElement is ITextCompositionTarget { AcceptsComposition: true } target)
+        {
+            _hasComposition = text.Length > 0;
             target.SetComposition(text, Math.Clamp(cursor, 0, text.Length));
+        }
     }
 
     /// <summary>The input method committed text: it ends the composition and goes in as
@@ -37,11 +55,23 @@ public partial class Form
     {
         ArgumentNullException.ThrowIfNull(text);
 
+        int version = TextInputVersion;
+        _hasComposition = false;
         if (_focusDispatcher.FocusedElement is ITextCompositionTarget target)
             target.SetComposition(string.Empty, 0);
 
+        DeliverText(text, version);
+    }
+
+    /// <summary>A single input event belongs to one focus interval. A handler
+    /// can move focus or close the form after any character.</summary>
+    internal void DeliverText(string text, int version)
+    {
         foreach (char c in text)
+        {
+            if (version != TextInputVersion) break;
             OnTextInput(c);
+        }
     }
 
     /// <summary>A text field's caret, in the window's coordinates, for the input method's

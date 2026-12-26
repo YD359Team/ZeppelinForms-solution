@@ -68,6 +68,63 @@ public class TextCompositionTests
     }
 
     [Fact]
+    public void WindowFocusLossDropsThePreviewWithoutChangingTheSelection()
+    {
+        var (form, _, box, _) = Show("abc");
+        box.Select(1, 1);
+        HeadlessInput.Compose(form, "ka");
+        Assert.Contains("akac", Render(form).Lines);
+
+        form.OnWindowFocusLost();
+
+        Assert.Contains("abc", Render(form).Lines);
+        Assert.Equal("b", box.SelectedText);
+        Assert.False(box.CanUndo);
+    }
+
+    [Fact]
+    public void ReturningToTheSameFieldCannotReviveAnOldInputBatch()
+    {
+        var (form, _, box, other) = Show();
+        int version = form.TextInputVersion;
+        Assert.True(other.Focus());
+        Assert.True(box.Focus());
+        form.DeliverText("stale", version);
+        Assert.Equal(string.Empty, box.Text);
+
+        HeadlessInput.CommitComposition(form, "東京");
+        Assert.Equal("東京", box.Text);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ACommitCannotFollowFocusIntoAnotherField(bool moveBeforeInsertion)
+    {
+        var first = new TextBox();
+        var second = new TextBox { Text = "keep" };
+        var form = new Form
+        {
+            Size = new Size(480, 200),
+            Content = new StackPanel { Children = { first, second } },
+        };
+        new HeadlessPlatform().CreateWindow(form);
+        form.UpdateLayout();
+        Assert.True(first.Focus());
+        if (moveBeforeInsertion)
+            form.TextInput += (_, _) => second.Focus();
+        else
+            first.TextChanged += (_, _) => second.Focus();
+
+        HeadlessInput.Compose(form, "tokyo");
+        HeadlessInput.CommitComposition(form, "東京");
+
+        Assert.True(second.IsFocused);
+        Assert.Equal(moveBeforeInsertion ? string.Empty : "東", first.Text);
+        Assert.Equal("keep", second.Text);
+    }
+
+    [Fact]
     public void TheCompositionIsShownButNotInTheText()
     {
         var (form, _, box, _) = Show("ab");

@@ -12,6 +12,9 @@ public partial class Form
     /// focus moved to a button or nowhere — hide it.</summary>
     private void OnFocusChangedForKeyboard(object? sender, UIElement? focused)
     {
+        TextInputVersion++;
+        _hasComposition = false;
+
         // the input method's windows follow the caret of a field; without one they
         // have nowhere to be. A field reports its caret as it draws; until then the
         // field's own box stands for it — now, while the press that focused it is
@@ -133,11 +136,12 @@ public partial class Form
 
     internal void OnTextInput(char c)
     {
+        int version = TextInputVersion;
         var args = new TextInputEventArgs(c);
 
         // the form sees the character first and may keep it from the field
         OnTextInput(args);
-        if (args.Handled) return;
+        if (args.Handled || version != TextInputVersion) return;
 
         _focusDispatcher.FocusedElement?.RaiseTextInput(c);
     }
