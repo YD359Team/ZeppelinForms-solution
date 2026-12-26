@@ -30,6 +30,8 @@
 
 ### Editor extensions
 
+- Visual Studio reports the exit code if the preview host stops before
+  connecting. Switching projects or closing the last preview cancels startup
 - In Visual Studio, point at a truncated preview status to read the full message.
   Closing the tool window releases the picture and stops its timers
 - On Linux, the language server keeps `View.zfml` and `view.zfml` separate

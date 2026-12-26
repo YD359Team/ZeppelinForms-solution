@@ -9,6 +9,7 @@ using ZeppelinForms.Forms.Controls;
 using ZeppelinForms.Forms.Controls.Base;
 using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Headless;
+using ZeppelinForms.VisualStudio;
 
 namespace ZeppelinForms.UnitTests;
 
@@ -181,6 +182,47 @@ public class PreviewerTests
         Assert.Equal("h", ((TextBox)session.Form!.Content!).Text);
     }
 
+    [Fact]
+    public async Task AHostThatExitsBeforeConnectingReportsItsExitCode()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        using var pipe = new NamedPipeServerStream($"zf-early-{Guid.NewGuid():N}",
+            PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        using var host = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("dotnet", "--version")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        })!;
+        await host.WaitForExitAsync(token);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            PreviewStartup.WaitAsync(pipe, host, TimeSpan.FromSeconds(5), token));
+        Assert.Contains($"code {host.ExitCode}", error.Message);
+    }
+
+    [Fact]
+    public async Task AReplacedStartupStopsWaitingForItsPipe()
+    {
+        using var pipe = new NamedPipeServerStream($"zf-cancel-{Guid.NewGuid():N}",
+            PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        using var host = System.Diagnostics.Process.GetCurrentProcess();
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        Task waiting = PreviewStartup.WaitAsync(pipe, host, TimeSpan.FromSeconds(5), cancel.Token);
+
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+    }
+
+    [Fact]
+    public async Task ARunningHostWithoutAConnectionTimesOut()
+    {
+        using var pipe = new NamedPipeServerStream($"zf-timeout-{Guid.NewGuid():N}",
+            PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        using var host = System.Diagnostics.Process.GetCurrentProcess();
+        await Assert.ThrowsAsync<TimeoutException>(() => PreviewStartup.WaitAsync(
+            pipe, host, TimeSpan.Zero, TestContext.Current.CancellationToken));
+    }
+
     // ===== the whole conversation =====
 
     [Fact]
@@ -197,7 +239,8 @@ public class PreviewerTests
         using var serverPipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
         using var clientPipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
 
-        Task connected = serverPipe.WaitForConnectionAsync(token);
+        using var host = System.Diagnostics.Process.GetCurrentProcess();
+        Task connected = PreviewStartup.WaitAsync(serverPipe, host, TimeSpan.FromSeconds(5), token);
         await clientPipe.ConnectAsync(5000, token);
         await connected.WaitAsync(TimeSpan.FromSeconds(5), token);
 

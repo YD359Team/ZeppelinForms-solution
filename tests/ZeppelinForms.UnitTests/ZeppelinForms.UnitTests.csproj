@@ -10,6 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../../tools/ZeppelinForms.VisualStudio/PreviewStartup.cs" Link="PreviewStartup.cs" />
     <EmbeddedResource Include="../../README.md" LogicalName="ZeppelinForms.Readme" />
     <PackageReference Include="xunit.v3" />
 
