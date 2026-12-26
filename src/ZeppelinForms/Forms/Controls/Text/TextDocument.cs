@@ -38,6 +38,7 @@ public sealed class TextDocument
         {
             int oldLength = _text.Length;
             SetText(value ?? string.Empty);
+            StyleEdit?.Invoke(null, oldLength, _text.Length, false);
             EditApplied?.Invoke(0, oldLength, _text.Length);
             CaretIndex = Math.Min(CaretIndex, _text.Length);
             SelectionAnchor = CaretIndex;
@@ -62,6 +63,10 @@ public sealed class TextDocument
 
     /// <summary>The exact splice applied to the text, including undo and redo.</summary>
     internal event Action<int, int, int>? EditApplied;
+
+    // Formatting follows the same history entry through undo and redo, including
+    // merged typing. Assigning Text has no history entry.
+    internal event Action<TextEdit?, int, int, bool>? StyleEdit;
 
     // A single deleted character is no longer in the buffer by the time a
     // consumer sees the edit. Retain just that code unit, never the removed text.
@@ -391,6 +396,7 @@ public sealed class TextDocument
                 _undo.Push(edit);
 
             _redo.Clear();   // a new edit cuts off the redo branch
+            StyleEdit?.Invoke(edit, length, insertion.Length, false);
         }
 
         EditApplied?.Invoke(position, length, insertion.Length);
@@ -408,6 +414,7 @@ public sealed class TextDocument
         try
         {
             Splice(edit.Position, edit.InsertedLength, edit.RemovedText);
+            StyleEdit?.Invoke(edit, edit.InsertedLength, edit.RemovedText.Length, true);
             EditApplied?.Invoke(edit.Position, edit.InsertedLength, edit.RemovedText.Length);
 
             CaretIndex = edit.CaretBefore;
@@ -435,6 +442,7 @@ public sealed class TextDocument
         try
         {
             Splice(edit.Position, edit.RemovedText.Length, edit.InsertedText);
+            StyleEdit?.Invoke(edit, edit.RemovedText.Length, edit.InsertedLength, true);
             EditApplied?.Invoke(edit.Position, edit.RemovedText.Length, edit.InsertedLength);
 
             CaretIndex = edit.CaretAfter;

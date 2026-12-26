@@ -29,7 +29,7 @@ public sealed class RichTextDocument
 
     public RichTextDocument()
     {
-        Text.EditApplied += NotifyEdit;
+        Text.StyleEdit += ApplyTextEdit;
         Text.Changed += OnTextChanged;
     }
 
@@ -329,6 +329,58 @@ public sealed class RichTextDocument
         return MeasureLine(start, length, baseFont, direction).Width;
     }
 
+    private void ApplyTextEdit(TextEdit? edit, int removed, int inserted, bool replay)
+    {
+        if (edit is null)
+        {
+            _spans.Clear();
+            return;
+        }
+
+        // Swap only the removed fragments. A redo also recovers formatting
+        // applied to the inserted text before the user chose Undo.
+        List<RichTextSpan>? restore = edit.RemovedSpans;
+        edit.RemovedSpans = null;
+        int start = edit.Position;
+        int end = start + removed;
+        if (removed > 0)
+        {
+            foreach (RichTextSpan span in _spans)
+            {
+                if (span.Start >= end) break;
+                if (span.End <= start) continue;
+                int from = Math.Max(start, span.Start);
+                int to = Math.Min(end, span.End);
+                (edit.RemovedSpans ??= []).Add(new RichTextSpan(from, to - from, span.Style));
+            }
+        }
+
+        if (!replay || inserted == 0)
+        {
+            NotifyEdit(start, removed, inserted);
+            return;
+        }
+
+        // Preserve both sides of a crossing run without extending its style
+        // into unformatted gaps in the restored range.
+        if (_spans.Count == 0 && restore is null) return;
+        var next = new List<RichTextSpan>(_spans.Count + (restore?.Count ?? 0));
+        foreach (RichTextSpan span in _spans)
+        {
+            if (span.Start >= start) break;
+            next.Add(new RichTextSpan(span.Start, Math.Min(start, span.End) - span.Start, span.Style));
+        }
+        if (restore is not null) next.AddRange(restore);
+        foreach (RichTextSpan span in _spans)
+        {
+            if (span.End <= end) continue;
+            int from = Math.Max(end, span.Start);
+            next.Add(new RichTextSpan(from + inserted - removed, span.End - from, span.Style));
+        }
+        _spans.Clear();
+        _spans.AddRange(MergeAdjacent(next));
+    }
+
     /// <summary>Shift spans after an insertion or deletion at <paramref name="position"/>.</summary>
     public void NotifyEdit(int position, int removedLength, int insertedLength)
     {
@@ -349,7 +401,9 @@ public sealed class RichTextDocument
             }
 
             // overlaps the edit: trim or drop
-            int newStart = Math.Min(span.Start, position);
+            // Only a run beginning before the edit can extend over the
+            // replacement. A surviving suffix starts after it.
+            int newStart = span.Start < position ? span.Start : position + insertedLength;
             int newEnd = Math.Max(span.End - removedLength, position) + insertedLength;
 
             if (span.Start >= position && span.End <= removeEnd)

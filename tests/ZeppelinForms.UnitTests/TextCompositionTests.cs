@@ -196,6 +196,33 @@ public class TextCompositionTests
         Assert.False(rich.GetStyleAt(3).Bold);
     }
 
+    [Fact]
+    public void ReplayingAReplacementKeepsTheUnstyledGapAndBothEdges()
+    {
+        var rich = new RichTextDocument { Content = "abcdef" };
+        rich.ApplyStyle(0, 2, RichTextStyle.Empty.WithBold());
+        rich.ApplyStyle(4, 2, RichTextStyle.Empty.WithItalic());
+        rich.Text.SetCaret(1);
+        rich.Text.SetCaret(5, extendSelection: true);
+        rich.Text.Insert("X");
+        rich.ApplyStyle(1, 1, new RichTextStyle { Underline = true });
+
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.True(rich.Text.Undo());
+            Assert.Equal("abcdef", rich.Content);
+            Assert.True(rich.GetStyleAt(1).Bold);
+            Assert.Equal(RichTextStyle.Empty, rich.GetStyleAt(2));
+            Assert.Equal(RichTextStyle.Empty, rich.GetStyleAt(3));
+            Assert.True(rich.GetStyleAt(4).Italic);
+            Assert.True(rich.Text.Redo());
+            Assert.Equal("aXf", rich.Content);
+            Assert.True(rich.GetStyleAt(0).Bold);
+            Assert.True(rich.GetStyleAt(1).Underline);
+            Assert.True(rich.GetStyleAt(2).Italic);
+        }
+    }
+
     private static void CheckComposition(TextInputControl editor, TextDocument document)
     {
         var other = new Button();
