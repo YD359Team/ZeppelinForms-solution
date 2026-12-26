@@ -35,7 +35,9 @@ The [Apple host](docs/wiki/Apple.md) embeds a form in an existing application.
 It supports drawing, primary pointer input, timers and plain text clipboard access.
 Forward activation and visibility changes with `SetActive` and `SetVisible`
 to cancel interrupted presses and pause animations while hidden.
-Keyboard input, IME, accessibility and multiple windows are still pending.
+AppKit forwards basic keys and text. UIKit provides on-screen input through
+`UIKeyInput`. Marked text for IME composition, accessibility and multiple
+windows are still pending.
 The project is outside the main solution and has no NuGet package.
 
 ### 🐥 TL;DR
@@ -746,7 +748,8 @@ The following environments have been used for manual testing and validation.
   used macOS 15.8.3 on Intel and Xcode 26.0.1. Both hosts painted a nonempty
   form and raised one `Closed` event for two calls to `Exit()`. The sample now
   also checks a simulated press across focus loss and a repaint after
-  restoring the view. Native gestures and physical devices still need
+  restoring the view. It checks text insertion and deletion through synthetic
+  AppKit key events and UIKit input callbacks. Native gestures and physical devices still need
   manual testing.
 
 

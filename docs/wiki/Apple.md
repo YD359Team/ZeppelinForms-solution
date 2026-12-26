@@ -19,7 +19,9 @@ or choose `net10.0-ios` for the iPhone simulator.
 On Intel and Apple Silicon the following checks launch the sample, wait for a native
 paint with a nonempty form and simulate a press interrupted by focus loss.
 They check that the next tap works, wait for a repaint after restoring the
-view, then verify that closing twice raises one
+view and check Cyrillic input, emoji deletion and input while inactive.
+The macOS check constructs key events. The iOS check calls the view's
+`UIKeyInput` methods directly. Both verify that closing twice raises one
 `Closed` event and removes the form from `Form.OpenForms`.
 
 ```sh
@@ -76,7 +78,25 @@ alone does not override an explicit `SetActive(false)`.
 Call `_platform?.Exit()` when permanently removing the host, before
 disposing its native view.
 
+## Keyboard input
+
+On macOS, make the view the first responder after showing the window with
+`window.MakeFirstResponder(platform.View)`. Clicking the view also gives
+it keyboard focus. AppKit supplies printable characters in the current
+layout. Arrow keys, Home, End, Page Up, Page Down, Tab, Return and deletion
+go through the form's keyboard handlers. Command maps to Control for
+editing shortcuts such as Select All, Copy, Paste and Undo.
+
+On iOS, focusing an editable field requests the on-screen keyboard.
+`SoftKeyboardKind` selects the keyboard layout. Moving focus to a button
+dismisses the keyboard. Set `Form.FocusOnShow = false` to wait for a tap.
+The view accepts committed text and Backspace through `UIKeyInput`.
+There is no marked-text composition or native selection interface yet.
+
 ## Smoke checks
+
+- Type in the sample field. On macOS, select all with Command+A and
+  replace the text. On iOS, tap the button and check that the keyboard hides.
 
 - Resize the view and check that a button responds at its drawn location.
 - Drag from the button and release outside. On iOS, cancel a touch and check
@@ -87,5 +107,5 @@ disposing its native view.
 - Close the form during animation and verify that ticks stop.
 
 The first host covers drawing, primary pointer input, timers and plain text
-clipboard integration. Multiple windows, keyboard input, IME, native menus,
+clipboard integration. Multiple windows, full IME support, native menus,
 drag and drop, accessibility and store packaging are still pending.

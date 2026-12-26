@@ -5,6 +5,7 @@ using ZeppelinForms.Apple;
 using ZeppelinForms.Forms;
 using ZeppelinForms.Forms.Controls;
 using ZeppelinForms.Forms.Enums;
+using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Headless;
 #if IOS
 using UIKit;
@@ -41,7 +42,13 @@ internal sealed class Demo
         var button = new Button { Text = "Click or tap", Docking = Dock.Fill };
         int clicks = 0;
         button.Click += (_, _) => button.Text = $"Clicks: {++clicks}";
-        var form = new Form { Title = "ZeppelinForms", Content = button };
+        var editor = new TextBox { Docking = Dock.Top, Watermark = "Type here" };
+        var form = new Form
+        {
+            Title = "ZeppelinForms",
+            FocusOnShow = false,
+            Content = new DockPanel { Docking = Dock.Fill, Children = { editor, button } },
+        };
         var app = new App(Platform) { MainForm = form };
 
         if (Environment.GetEnvironmentVariable("ZF_APPLE_SMOKE") == "1")
@@ -72,6 +79,7 @@ internal sealed class Demo
                     if (!form.IsActive)
                         throw new InvalidOperationException("The restored form is inactive.");
 
+                    CheckKeyboard(editor, button);
                     Platform.Exit();
                     Platform.Exit();
                     if (closed != 1 || Form.OpenForms.Contains(form))
@@ -83,6 +91,58 @@ internal sealed class Demo
         }
         app.Run();
     }
+
+    private void CheckKeyboard(TextBox editor, Button button)
+    {
+        if (!editor.Focus()) throw new InvalidOperationException("The text box did not take focus.");
+#if IOS
+        var keyboard = (IUIKeyInput)Platform.View;
+        if (!Platform.View.IsFirstResponder || keyboard.HasText)
+            throw new InvalidOperationException("The empty field did not acquire the iOS keyboard.");
+        keyboard.InsertText("Я🚀");
+        keyboard.DeleteBackward();
+#else
+        if (!Platform.View.Window!.MakeFirstResponder(Platform.View))
+            throw new InvalidOperationException("The canvas did not take keyboard focus.");
+        SendKey("Я", 6);
+        SendKey("🚀", 0);
+        SendKey("\b", 51);
+#endif
+        if (editor.Text != "Я") throw new InvalidOperationException("Backspace split a character.");
+        Platform.SetActive(false);
+#if IOS
+        keyboard.InsertText("x");
+#else
+        SendKey("x", 7);
+#endif
+        Platform.SetActive(true);
+        if (editor.Text != "Я") throw new InvalidOperationException("An inactive view accepted input.");
+#if IOS
+        keyboard.InsertText("!");
+        if (!keyboard.HasText) throw new InvalidOperationException("The keyboard did not resume.");
+#else
+        SendKey("\uF702", 123);
+        SendKey("\uF703", 124);
+        SendKey("!", 18);
+#endif
+        if (editor.Text != "Я!") throw new InvalidOperationException("Text input failed after activation.");
+        button.Focus();
+#if IOS
+        if (Platform.View.IsFirstResponder) throw new InvalidOperationException("The keyboard stayed open.");
+#endif
+    }
+
+#if !IOS
+    private void SendKey(string text, ushort code)
+    {
+        using var down = NSEvent.KeyEvent(NSEventType.KeyDown, CGPoint.Empty, 0, 0,
+            IntPtr.Zero, null, text, text, false, code);
+        using var up = NSEvent.KeyEvent(NSEventType.KeyUp, CGPoint.Empty, 0, 0,
+            IntPtr.Zero, null, text, text, false, code);
+        Platform.View.KeyDown(down);
+        Platform.View.KeyUp(up);
+    }
+#endif
 
     private void CheckActivation(Form form, Button button, Func<int> clicks)
     {
@@ -170,6 +230,7 @@ public sealed class AppDelegate : NSApplicationDelegate
         _window.WillClose += (_, _) => _demo.Platform.Exit();
         _window.Center();
         _window.MakeKeyAndOrderFront(null);
+        _window.MakeFirstResponder(_demo.Platform.View);
         _demo.Platform.SetActive(_window.IsKeyWindow);
         _demo.Start();
     }

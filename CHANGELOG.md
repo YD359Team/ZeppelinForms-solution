@@ -8,7 +8,8 @@
   `ZeppelinForms.Apple` project. The native application owns the window
 - Switching away cancels a press. Animations pause while the window is
   minimized or the scene is in the background
-- Try the same button on macOS and iOS in `examples/Apple`
+- Type in the sample text box on macOS and iOS. Use the arrow keys on macOS
+  or tap a field on iOS to bring up the on-screen keyboard
 
 ### Text editing
 

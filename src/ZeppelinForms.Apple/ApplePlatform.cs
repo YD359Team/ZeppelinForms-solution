@@ -20,7 +20,7 @@ namespace ZeppelinForms.Apple;
 
 /// <summary>Embeds one form in a native view. The application owns the
 /// AppKit or UIKit event loop and the enclosing window.</summary>
-public sealed class ApplePlatform : IPlatform
+public sealed partial class ApplePlatform : IPlatform
 {
     private HostWindow? _window;
 
@@ -69,12 +69,15 @@ public sealed class ApplePlatform : IPlatform
 
     public void Exit() => _window?.Close();
 
-    private sealed class HostWindow(ApplePlatform host, Form form) : IPlatformWindow, IFrameDriver
+    private sealed partial class HostWindow(ApplePlatform host, Form form) : IPlatformWindow, IFrameDriver
     {
         private NSTimer? _timer;
         private bool _closed;
         private bool _enabled = true;
 
+#if IOS
+        private HostView KeyboardView => (HostView)host.View;
+#endif
         private bool Active => host._active && host._visible && !_closed;
         internal Form? Input => _enabled && Active ? form : null;
         internal Form Content => form;
@@ -101,6 +104,9 @@ public sealed class ApplePlatform : IPlatform
                 CancelInput();
             }
             if (!_closed) form.OnWindowActivated(Active);
+#if IOS
+            SyncKeyboard();
+#endif
         }
 
         private void CancelInput()
@@ -114,6 +120,9 @@ public sealed class ApplePlatform : IPlatform
             if (_closed) return;
             _closed = true;
             Stop();
+#if IOS
+            HideSoftKeyboard();
+#endif
             if (form.IsActive) form.OnWindowFocusLost();
             CancelInput();
             host._window = null;
@@ -151,7 +160,14 @@ public sealed class ApplePlatform : IPlatform
         {
             if (_closed || _enabled == enabled) return;
             _enabled = enabled;
-            if (!enabled) CancelInput();
+            if (!enabled)
+            {
+                if (form.IsActive) form.OnWindowFocusLost();
+                CancelInput();
+            }
+#if IOS
+            SyncKeyboard();
+#endif
         }
 
         // The native view receives the rest of a drag begun inside it.
@@ -162,7 +178,7 @@ public sealed class ApplePlatform : IPlatform
         public void Activate() { }
     }
 
-    private sealed class HostView : SKCanvasView
+    private sealed partial class HostView : SKCanvasView
     {
         private readonly ApplePlatform _host;
 
@@ -230,7 +246,13 @@ public sealed class ApplePlatform : IPlatform
             return new Point((float)at.X, (float)(IsFlipped ? at.Y : Bounds.Height - at.Y));
         }
 
-        public override void MouseDown(NSEvent e) => _host._window?.Input?.OnPointerDown(Local(e));
+        public override void MouseDown(NSEvent e)
+        {
+            if (_host._window?.Input is not { } form) return;
+            Window?.MakeFirstResponder(this);
+            form.OnPointerDown(Local(e));
+        }
+
         public override void MouseDragged(NSEvent e) => _host._window?.Input?.OnPointerMove(Local(e));
         public override void MouseUp(NSEvent e) => _host._window?.Input?.OnPointerUp(Local(e));
 #endif
