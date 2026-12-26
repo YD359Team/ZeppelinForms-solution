@@ -384,11 +384,14 @@ public static class Scenarios
     {
         Name = gles ? "memory.gles-line-cache" : "memory.skia-line-cache",
         Description = "Lay out 64 distinct 4,096-unit lines per batch, including caret coordinates",
-        Iterations = 16,
+        // GLES clears the entire dictionary on overflow. Including warm-up,
+        // finish on batch 16 just before eviction, not on batch 17 just after.
+        Iterations = gles ? 15 : 16,
         WarmupIterations = 1,
         Setup = () =>
         {
             Scenes.EnsureServices();
+            if (gles) GlesTextMeasurer.InvalidateFonts();
             return new LongLineCacheState(gles ? new GlesTextMeasurer() : new SkiaTextMeasurer());
         },
         Body = state =>
@@ -396,9 +399,15 @@ public static class Scenarios
             var cache = (LongLineCacheState)state;
             int batch = cache.NextBatch++;
             for (int i = 0; i < 64; i++)
-                cache.Measurer.LayOutLine(PressureLine(batch, i), Font.Default, FlowDirection.LeftToRight);
+            {
+                var layout = cache.Measurer.LayOutLine(PressureLine(batch, i), Font.Default, FlowDirection.LeftToRight);
+                // Probe the first layout in each batch without keeping it alive.
+                if (gles && i == 0) cache.Probes.Add(new WeakReference<TextLineLayout>(layout));
+            }
         },
-        Report = _ => gles ? "GLES layout" : $"cached lines {SkiaDiagnostics.LineEntries}",
+        Report = state => gles
+            ? $"live batch starts {((LongLineCacheState)state).Probes.Count(probe => probe.TryGetTarget(out _))}"
+            : $"cached lines {SkiaDiagnostics.LineEntries}",
     };
 
     // Drawing creates native blobs without requesting caret coordinates.
@@ -877,6 +886,7 @@ public static class Scenarios
     private sealed class LongLineCacheState(ITextMeasurer measurer)
     {
         public ITextMeasurer Measurer { get; } = measurer;
+        public List<WeakReference<TextLineLayout>> Probes { get; } = [];
         public int NextBatch { get; set; }
     }
 
