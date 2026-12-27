@@ -1,6 +1,6 @@
 # Changes
 
-## [0.22.0] Unreleased
+## [0.22.0] Golden Gate Bridge
 
 ### macOS and iOS
 
