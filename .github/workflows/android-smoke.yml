@@ -32,8 +32,14 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           image='system-images;android-34;google_apis;x86_64'
           sdkmanager "emulator" "$image"
-          echo no | avdmanager create avd -n smoke -k "$image"
-          emulator -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect &
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd -n smoke -k "$image" -d pixel_6 -p "$ANDROID_AVD_HOME/smoke.avd" --force
+          emulator -list-avds | grep -Fx smoke
+          emulator -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader &
           pid=$!
           trap 'kill "$pid" || true' EXIT
+          sleep 5
+          kill -0 "$pid"
           timeout 420 bash tests/ZeppelinForms.Android.Smoke/smoke.sh
