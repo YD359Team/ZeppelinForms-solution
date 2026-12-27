@@ -10,15 +10,16 @@ internal sealed class OutputLog(AsyncPackage package, DTE2 dte)
 {
     private OutputWindowPane? _pane;
 
-    public void Write(string line)
-    {
-        package.JoinableTaskFactory.RunAsync(async () =>
-        {
-            await package.JoinableTaskFactory.SwitchToMainThreadAsync();
+    public void Write(string line) =>
+        package.JoinableTaskFactory.RunAsync(() => WriteAsync(line)).FileAndForget("zeppelinforms/log");
 
-            _pane ??= FindOrCreatePane();
-            _pane.OutputString($"[{DateTime.Now:HH:mm:ss}] {line}{Environment.NewLine}");
-        }).FileAndForget("zeppelinforms/log");
+    private async System.Threading.Tasks.Task WriteAsync(string line)
+    {
+        await package.JoinableTaskFactory.SwitchToMainThreadAsync();
+        if (ZeppelinFormsPackage.Instance != package) return;
+
+        _pane ??= FindOrCreatePane();
+        _pane.OutputString($"[{DateTime.Now:HH:mm:ss}] {line}{Environment.NewLine}");
     }
 
     private OutputWindowPane FindOrCreatePane()

@@ -15,11 +15,14 @@ public sealed class PreviewToolWindow : ToolWindowPane
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
+        if (!disposing)
         {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            if (Content is PreviewControl control) control.Detach();
+            base.Dispose(false);
+            return;
         }
+
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (Content is PreviewControl control) control.Detach();
 
         base.Dispose(disposing);
     }

@@ -78,13 +78,16 @@ public sealed class ZeppelinFormsPackage : AsyncPackage
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
+        if (!disposing)
         {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            Instance = null;
-            Sheets?.Dispose();
-            Designer?.Dispose();
+            base.Dispose(false);
+            return;
         }
+
+        ThreadHelper.ThrowIfNotOnUIThread();
+        Instance = null;
+        Sheets?.Dispose();
+        Designer?.Dispose();
 
         base.Dispose(disposing);
     }

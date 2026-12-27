@@ -393,12 +393,13 @@ internal sealed class PreviewControl : UserControl
 
     private void OnUi(Action action)
     {
-        if (_detached || Dispatcher.HasShutdownStarted) return;
-        _ = Dispatcher.InvokeAsync(() =>
+        if (_detached || ZeppelinFormsPackage.Instance is not { } package) return;
+        package.JoinableTaskFactory.RunAsync(async () =>
         {
+            await package.JoinableTaskFactory.SwitchToMainThreadAsync();
             // The pipe can queue work before the tool window is destroyed.
-            if (!_detached) action();
-        });
+            if (!_detached && ZeppelinFormsPackage.Instance == package) action();
+        }).FileAndForget("zeppelinforms/preview/ui");
     }
 
     // ===== the list =====
