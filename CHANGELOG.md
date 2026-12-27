@@ -30,6 +30,9 @@
 
 ### Editor extensions
 
+- Visual Studio drops completion lists and tooltips for text you have
+  already changed. Requests for other files can still run in parallel
+- Switching tabs in the same project lets the preview finish starting
 - Visual Studio reports the exit code if the preview host stops before
   connecting. Switching projects or closing the last preview cancels startup
 - In Visual Studio, point at a truncated preview status to read the full message.

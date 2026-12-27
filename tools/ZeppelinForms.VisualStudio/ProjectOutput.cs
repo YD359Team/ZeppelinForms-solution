@@ -24,17 +24,30 @@ internal static class ProjectOutput
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
-        if (Try(() => dte.ActiveDocument?.ProjectItem?.ContainingProject) is { } fromDocument && HasFile(fromDocument))
-            return fromDocument;
+        Project? document = Try(() =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return dte.ActiveDocument?.ProjectItem?.ContainingProject;
+        });
+        if (document is not null && HasFile(document)) return document;
 
-        if (Try(() => dte.ActiveSolutionProjects as Array) is { Length: > 0 } selected &&
-            selected.GetValue(0) is Project fromSelection && HasFile(fromSelection))
-            return fromSelection;
+        Project? selection = Try(() =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return dte.ActiveSolutionProjects is Array { Length: > 0 } selected
+                ? selected.GetValue(selected.GetLowerBound(0)) as Project : null;
+        });
+        if (selection is not null && HasFile(selection)) return selection;
 
-        if (Try(() => dte.Solution.SolutionBuild.StartupProjects as Array) is { Length: > 0 } startup &&
-            startup.GetValue(0) is string uniqueName &&
-            Try(() => dte.Solution.Item(uniqueName)) is { } fromStartup && HasFile(fromStartup))
-            return fromStartup;
+        Project? startup = Try(() =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (dte.Solution.SolutionBuild.StartupProjects is Array { Length: > 0 } projects &&
+                projects.GetValue(projects.GetLowerBound(0)) is string name)
+                return dte.Solution.Item(name);
+            return null;
+        });
+        if (startup is not null && HasFile(startup)) return startup;
 
         return null;
     }
@@ -44,7 +57,11 @@ internal static class ProjectOutput
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
-        string? file = Try(() => project.FullName);
+        string? file = Try(() =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return project.FullName;
+        });
         return !string.IsNullOrEmpty(file) && File.Exists(file);
     }
 
@@ -55,11 +72,27 @@ internal static class ProjectOutput
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
-        string directory = Path.GetDirectoryName(project.FullName)!;
-        string? assemblyName = Property(project.Properties, "AssemblyName");
+        // A project can unload between selection and reading the active configuration.
+        string? file = Try(() =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return project.FullName;
+        });
+        if (string.IsNullOrEmpty(file) || Path.GetDirectoryName(file) is not { Length: > 0 } directory)
+            return null;
 
-        string? outputPath = Try(() => Property(project.ConfigurationManager.ActiveConfiguration.Properties, "OutputPath"));
-        string? fileName = Property(project.Properties, "OutputFileName");
+        Properties? properties = Try(() =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return project.Properties;
+        });
+        string? assemblyName = Property(properties, "AssemblyName");
+        string? outputPath = Try(() =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return Property(project.ConfigurationManager?.ActiveConfiguration?.Properties, "OutputPath");
+        });
+        string? fileName = Property(properties, "OutputFileName");
 
         if (outputPath is not null && fileName is not null)
         {
@@ -93,7 +126,11 @@ internal static class ProjectOutput
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
-        return Try(() => properties?.Item(name)?.Value as string) is { Length: > 0 } value ? value : null;
+        return Try(() =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return properties?.Item(name)?.Value as string;
+        }) is { Length: > 0 } value ? value : null;
     }
 
     /// <summary>DTE answers a missing property or a half-loaded project with an
@@ -104,7 +141,7 @@ internal static class ProjectOutput
         {
             return read();
         }
-        catch (Exception e) when (e is COMException or ArgumentException or NotImplementedException or InvalidCastException)
+        catch (Exception e) when (e is COMException or InvalidComObjectException or ArgumentException or NotImplementedException or InvalidCastException)
         {
             return null;
         }

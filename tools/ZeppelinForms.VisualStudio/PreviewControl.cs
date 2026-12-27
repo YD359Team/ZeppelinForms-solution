@@ -229,15 +229,27 @@ internal sealed class PreviewControl : UserControl
         _rtl.SetResourceReference(StyleProperty, VsResourceKeys.CheckBoxStyleKey);
         _reload.SetResourceReference(StyleProperty, VsResourceKeys.ButtonStyleKey);
 
-        _list.SelectionChanged += (_, _) => OnPreviewChosen();
-        _theme.SelectionChanged += (_, _) => SendSettings();
-        _size.SelectionChanged += (_, _) => OnSizeChosen();
-        _zoom.SelectionChanged += (_, _) => SendSettings();
-        _textScale.SelectionChanged += (_, _) => SendSettings();
-        _culture.SelectionChanged += (_, _) => SendSettings();
-        _culture.LostKeyboardFocus += (_, _) => SendSettings();
-        _rtl.Click += (_, _) => SendSettings();
-        _reload.Click += (_, _) => _designer?.Refresh(force: true);
+        _list.SelectionChanged += (_, _) =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            OnPreviewChosen();
+        };
+        _theme.SelectionChanged += OnSettingsChanged;
+        _size.SelectionChanged += (_, _) =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            OnSizeChosen();
+        };
+        _zoom.SelectionChanged += OnSettingsChanged;
+        _textScale.SelectionChanged += OnSettingsChanged;
+        _culture.SelectionChanged += OnSettingsChanged;
+        _culture.LostKeyboardFocus += OnSettingsChanged;
+        _rtl.Click += OnSettingsChanged;
+        _reload.Click += (_, _) =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            _designer?.Refresh(force: true);
+        };
 
         _scroll.SizeChanged += (_, _) =>
         {
@@ -251,12 +263,14 @@ internal sealed class PreviewControl : UserControl
 
         _resize.Tick += (_, _) =>
         {
+            ThreadHelper.ThrowIfNotOnUIThread();
             _resize.Stop();
             SendSettings();
         };
 
         _release.Tick += (_, _) =>
         {
+            ThreadHelper.ThrowIfNotOnUIThread();
             _release.Stop();
             ReleaseHost();
         };
@@ -265,6 +279,7 @@ internal sealed class PreviewControl : UserControl
 
         IsVisibleChanged += (_, e) =>
         {
+            ThreadHelper.ThrowIfNotOnUIThread();
             if (_detached) return;
             if (e.NewValue is true) OnShown();
             else _release.Start();
@@ -354,11 +369,19 @@ internal sealed class PreviewControl : UserControl
                 break;
 
             case CatalogMessage catalog:
-                OnUi(() => ShowCatalog(catalog));
+                OnUi(() =>
+                {
+                    ThreadHelper.ThrowIfNotOnUIThread();
+                    ShowCatalog(catalog);
+                });
                 break;
 
             case PreviewErrorMessage error:
-                OnUi(() => ShowError(error.Message, error.Details));
+                OnUi(() =>
+                {
+                    ThreadHelper.ThrowIfNotOnUIThread();
+                    ShowError(error.Message, error.Details);
+                });
                 break;
 
             case HelloMessage hello when hello.ProtocolVersion != DesignerProtocol.Version:
@@ -370,12 +393,12 @@ internal sealed class PreviewControl : UserControl
 
     private void OnUi(Action action)
     {
-        ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+        if (_detached || Dispatcher.HasShutdownStarted) return;
+        _ = Dispatcher.InvokeAsync(() =>
         {
-            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             // The pipe can queue work before the tool window is destroyed.
             if (!_detached) action();
-        }).FileAndForget("zeppelinforms/preview/ui");
+        });
     }
 
     // ===== the list =====
@@ -608,6 +631,12 @@ internal sealed class PreviewControl : UserControl
     /// <summary>Only a fitted zoom is worth spelling out: a chosen one is in the list.</summary>
     private void UpdateZoomInfo() =>
         _zoomInfo.Text = IsFitZoom ? $"{_requestedZoom:P0}" : string.Empty;
+
+    private void OnSettingsChanged(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        SendSettings();
+    }
 
     private void SendSettings()
     {

@@ -69,6 +69,7 @@ internal sealed class ZfCompletionSource : IAsyncCompletionSource
 
         JToken? list = await server.CompletionAsync(path, text, line.LineNumber, triggerLocation.Position - line.Start.Position, token);
 
+        if (snapshot.TextBuffer.CurrentSnapshot != snapshot) return CompletionContext.Empty;
         if (list?["items"] is not JArray items || items.Count == 0)
             return CompletionContext.Empty;
 

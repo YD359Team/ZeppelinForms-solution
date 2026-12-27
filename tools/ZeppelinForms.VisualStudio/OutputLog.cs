@@ -6,15 +6,15 @@ namespace ZeppelinForms.VisualStudio;
 
 /// <summary>The "ZeppelinForms" pane of the Output window: what the host says, how
 /// it starts and stops. Writing is safe from any thread.</summary>
-internal sealed class OutputLog(DTE2 dte)
+internal sealed class OutputLog(AsyncPackage package, DTE2 dte)
 {
     private OutputWindowPane? _pane;
 
     public void Write(string line)
     {
-        ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+        package.JoinableTaskFactory.RunAsync(async () =>
         {
-            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            await package.JoinableTaskFactory.SwitchToMainThreadAsync();
 
             _pane ??= FindOrCreatePane();
             _pane.OutputString($"[{DateTime.Now:HH:mm:ss}] {line}{Environment.NewLine}");

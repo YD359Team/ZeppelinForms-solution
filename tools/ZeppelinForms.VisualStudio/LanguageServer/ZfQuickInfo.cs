@@ -37,6 +37,7 @@ internal sealed class ZfQuickInfoSource(ITextBuffer buffer) : IAsyncQuickInfoSou
 
         JToken? hover = await server.HoverAsync(path, snapshot.GetText(), line.LineNumber, point.Position - line.Start.Position, cancellationToken);
 
+        if (snapshot.TextBuffer.CurrentSnapshot != snapshot) return null;
         if ((string?)hover?["contents"]?["value"] is not { Length: > 0 } markdown) return null;
 
         Span span = new(point.Position, 0);

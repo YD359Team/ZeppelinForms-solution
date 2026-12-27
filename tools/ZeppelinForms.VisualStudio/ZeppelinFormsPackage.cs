@@ -53,7 +53,7 @@ public sealed class ZeppelinFormsPackage : AsyncPackage
 
         var dte = (DTE2)(await GetServiceAsync(typeof(EnvDTE.DTE)))!;
 
-        Log = new OutputLog(dte);
+        Log = new OutputLog(this, dte);
         Designer = new DesignerService(this, dte, Log);
         Sheets = new SheetChecker(this, dte, Designer);
 
@@ -80,8 +80,10 @@ public sealed class ZeppelinFormsPackage : AsyncPackage
     {
         if (disposing)
         {
-            Designer?.Dispose();
+            ThreadHelper.ThrowIfNotOnUIThread();
+            Instance = null;
             Sheets?.Dispose();
+            Designer?.Dispose();
         }
 
         base.Dispose(disposing);

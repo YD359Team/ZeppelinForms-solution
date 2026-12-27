@@ -29,11 +29,7 @@ internal sealed class ZfLanguageServer : IDisposable
 
     private readonly Process _process;
     private readonly JsonRpc _rpc;
-    private readonly Task _initialized;
-
-    /// <summary>What the server has of each document: the version and the text last sent.</summary>
-    private readonly Dictionary<string, (int Version, string Text)> _sent = new(StringComparer.OrdinalIgnoreCase);
-    private readonly SemaphoreSlim _sync = new(1, 1);
+    private readonly DocumentRequests _requests;
 
     private ZfLanguageServer(Process process)
     {
@@ -42,7 +38,7 @@ internal sealed class ZfLanguageServer : IDisposable
         _rpc = new JsonRpc(new HeaderDelimitedMessageHandler(process.StandardInput.BaseStream, process.StandardOutput.BaseStream, new JsonMessageFormatter()));
         _rpc.StartListening();
 
-        _initialized = InitializeAsync();
+        _requests = new DocumentRequests(InitializeAsync);
     }
 
     /// <summary>The server in the extension's LanguageServer folder.</summary>
@@ -109,9 +105,9 @@ internal sealed class ZfLanguageServer : IDisposable
             rootUri = (string?)null,
             capabilities = new { },
             clientInfo = new { name = "Visual Studio" },
-        });
+        }).ConfigureAwait(false);
 
-        await _rpc.NotifyWithParameterObjectAsync("initialized", new { });
+        await _rpc.NotifyWithParameterObjectAsync("initialized", new { }).ConfigureAwait(false);
     }
 
     /// <summary>The completion list at a position of a document; null — none.</summary>
@@ -122,49 +118,34 @@ internal sealed class ZfLanguageServer : IDisposable
     public Task<JToken?> HoverAsync(string path, string text, int line, int character, CancellationToken cancellationToken) =>
         RequestAsync("textDocument/hover", path, text, line, character, cancellationToken);
 
-    private async Task<JToken?> RequestAsync(string method, string path, string text, int line, int character, CancellationToken cancellationToken)
+    private Task<JToken?> RequestAsync(string method, string path, string text, int line, int character, CancellationToken cancellationToken)
     {
-        await _initialized;
-
         string uri = new Uri(path).AbsoluteUri;
 
-        // the text first: the server answers about what is in the editor, not on the disk
-        await _sync.WaitAsync(cancellationToken);
-
-        try
+        Task PublishAsync(int version)
         {
-            if (!_sent.TryGetValue(path, out var sent))
+            if (version == 1)
             {
-                await _rpc.NotifyWithParameterObjectAsync("textDocument/didOpen", new
+                string languageId = path.EndsWith(".zss", StringComparison.OrdinalIgnoreCase) ? "zss" : "zfml";
+                return _rpc.NotifyWithParameterObjectAsync("textDocument/didOpen", new
                 {
-                    textDocument = new { uri, languageId = path.EndsWith(".zss", StringComparison.OrdinalIgnoreCase) ? "zss" : "zfml", version = 1, text },
+                    textDocument = new { uri, languageId, version, text },
                 });
-
-                _sent[path] = (1, text);
             }
-            else if (!string.Equals(sent.Text, text, StringComparison.Ordinal))
+
+            return _rpc.NotifyWithParameterObjectAsync("textDocument/didChange", new
             {
-                int version = sent.Version + 1;
-
-                await _rpc.NotifyWithParameterObjectAsync("textDocument/didChange", new
-                {
-                    textDocument = new { uri, version },
-                    contentChanges = new[] { new { text } },
-                });
-
-                _sent[path] = (version, text);
-            }
-        }
-        finally
-        {
-            _sync.Release();
+                textDocument = new { uri, version },
+                contentChanges = new[] { new { text } },
+            });
         }
 
-        return await _rpc.InvokeWithParameterObjectAsync<JToken?>(method, new
-        {
-            textDocument = new { uri },
-            position = new { line, character },
-        }, cancellationToken);
+        return _requests.RequestAsync(path, text, PublishAsync,
+            token => _rpc.InvokeWithParameterObjectAsync<JToken?>(method, new
+            {
+                textDocument = new { uri },
+                position = new { line, character },
+            }, token), cancellationToken);
     }
 
     private static void Log(string line) => ZeppelinFormsPackage.Instance?.Log?.Write("language server: " + line);

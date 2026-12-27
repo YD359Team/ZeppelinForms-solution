@@ -42,7 +42,7 @@ internal sealed class DesignerService : IDisposable
     private string? _assemblyPath;
     private DateTime _assemblyStamp;
     private int _users;
-    private int _generation;
+    private volatile int _generation;
 
     public DesignerService(AsyncPackage package, DTE2 dte, OutputLog log)
     {
@@ -125,7 +125,7 @@ internal sealed class DesignerService : IDisposable
         string? path = ProjectOutput.ForActiveProject(_dte);
         DateTime stamp = path is not null && File.Exists(path) ? File.GetLastWriteTimeUtc(path) : default;
 
-        if (!force && _connection is { IsAlive: true } &&
+        if (!force && (_starting is not null || _connection is { IsAlive: true }) &&
             string.Equals(path, _assemblyPath, StringComparison.OrdinalIgnoreCase) && stamp == _assemblyStamp)
             return;
 
