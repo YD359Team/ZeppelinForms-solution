@@ -56,7 +56,7 @@ public sealed class SmokeActivity : Activity
             }
 
             Check(Form.OpenForms.Count == 1 && Form.OpenForms[0] == _main, "unexpected open forms");
-            Check(_editor.Text.Length == 0, "stale text");
+            Check(string.IsNullOrEmpty(_editor.Text), "stale text");
             using var connection = Connect(_editor);
             using var word = new Java.Lang.String("Привет🙂");
             Check(connection.CommitText(word, 1) && _editor.Text == word.ToString(), "multi-character commit");

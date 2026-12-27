@@ -55,6 +55,18 @@ bash examples/Apple/smoke.sh macos
 bash examples/Apple/smoke.sh ios
 ```
 
+For the Android lifecycle smoke test, use a disposable x86_64 emulator as the
+only adb target. The script clears logcat and the app replaces the clipboard.
+
+```bash
+dotnet workload install android
+dotnet build tests/ZeppelinForms.Android.Smoke/Smoke.csproj -c Debug
+bash tests/ZeppelinForms.Android.Smoke/smoke.sh
+```
+
+The app calls the view's input connection directly. Check the keyboard's candidate
+window and suggestions separately with a real IME.
+
 Report library builds, native launches, simulator checks and device tests separately.
 Check the jobs for the pushed commit. A skipped job provides no new evidence.
 
