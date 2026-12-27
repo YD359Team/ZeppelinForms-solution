@@ -47,6 +47,7 @@ public static class Scenarios
         TypingNestedCodeEdit(),
         FirstDocumentEdit(32),
         FirstDocumentEdit(2_000_000),
+        FirstLocalEdits(),
         DistantDocumentEdits(),
         RenderCodeEdit(100),
         RenderCodeEdit(50_000),
@@ -546,6 +547,22 @@ public static class Scenarios
             var document = new TextDocument { Text = text };
             document.SetCaret(text.Length / 2);
             document.Insert("x");
+        },
+    };
+
+    private static Benchmark FirstLocalEdits() => new()
+    {
+        Name = "text.first-local-edits",
+        Description = "Load two million characters, type 64 letters and read the word across the edit",
+        Iterations = 30,
+        WarmupIterations = 3,
+        Setup = () => new string('a', 2_000_000),
+        Body = state =>
+        {
+            var document = new TextDocument { Text = (string)state };
+            document.SetCaret(1_000_000);
+            for (int i = 0; i < 64; i++) document.Insert("x");
+            _ = document.Buffer.Slice(999_999, 66).IndexOf('x');
         },
     };
 
