@@ -1,0 +1,39 @@
+name: Android smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: [DEV_0.22.0, master]
+    paths:
+      - '.github/workflows/android-smoke.yml'
+      - 'src/ZeppelinForms.Android/**'
+      - 'tests/ZeppelinForms.Android.Smoke/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  recreate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet workload install android --skip-manifest-update
+      - run: dotnet build tests/ZeppelinForms.Android.Smoke/Smoke.csproj -c Debug
+      - name: Recreate the activity on Android 14
+        run: |
+          sudo chown "$USER" /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          image='system-images;android-34;google_apis;x86_64'
+          sdkmanager "emulator" "$image"
+          echo no | avdmanager create avd -n smoke -k "$image"
+          emulator -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          timeout 420 bash tests/ZeppelinForms.Android.Smoke/smoke.sh
