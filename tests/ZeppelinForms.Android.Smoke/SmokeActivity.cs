@@ -33,12 +33,25 @@ public sealed class SmokeActivity : Activity
         Log.Info(Tag, "Waiting for window focus");
     }
 
-    public override void OnWindowFocusChanged(bool hasFocus)
+    protected override void OnResume()
     {
-        base.OnWindowFocusChanged(hasFocus);
-        if (!hasFocus || _started) return;
+        base.OnResume();
+        Window!.DecorView.Post(WaitForFocus);
+    }
+
+    private void WaitForFocus()
+    {
+        // Android may preserve the focused window across recreation. In that
+        // case there is no focus transition for the new activity to observe.
+        if (_started || IsDestroyed || IsFinishing) return;
+        if (!HasWindowFocus)
+        {
+            Window!.DecorView.PostDelayed(WaitForFocus, 100);
+            return;
+        }
+
         _started = true;
-        Window!.DecorView.Post(RunChecks);
+        RunChecks();
     }
 
     private async void RunChecks()
