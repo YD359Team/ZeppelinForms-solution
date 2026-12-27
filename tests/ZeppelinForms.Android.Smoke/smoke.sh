@@ -20,5 +20,7 @@ for attempt in {1..60}; do
   fi
   sleep 1
 done
-adb logcat -d -v brief ZfSmoke:I AndroidRuntime:E monodroid:E DOTNET:E '*:S'
+adb logcat -d -b crash | tail -100
+adb logcat -d -v brief | grep -Ei 'ZfSmoke|zeppelinforms|AndroidRuntime|mono-rt|dotnet|ANR in|Fatal signal' | tail -100
+adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' || true
 exit 1

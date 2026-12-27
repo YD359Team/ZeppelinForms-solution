@@ -26,9 +26,11 @@ public sealed class SmokeActivity : Activity
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
+        Log.Info(Tag, "Creating activity");
         base.OnCreate(savedInstanceState);
         _platform = AndroidApp.Run(this, () => _main = new Form { Content = _editor = new TextBox() });
-        _main.Closed += (_, _) => s_mainClosed++;
+        _main.Closed += (_, _) => Log.Info(Tag, $"Main closed {++s_mainClosed}");
+        Log.Info(Tag, "Waiting for window focus");
     }
 
     public override void OnWindowFocusChanged(bool hasFocus)
@@ -57,10 +59,12 @@ public sealed class SmokeActivity : Activity
 
             Check(Form.OpenForms.Count == 1 && Form.OpenForms[0] == _main, "unexpected open forms");
             Check(string.IsNullOrEmpty(_editor.Text), "stale text");
+            Log.Info(Tag, "Connecting editor");
             using var connection = Connect(_editor);
             using var word = new Java.Lang.String("Привет🙂");
             Check(connection.CommitText(word, 1) && _editor.Text == word.ToString(), "multi-character commit");
 
+            Log.Info(Tag, "Checking clipboard");
             var clipboard = new AndroidClipboard(this);
             string marker = $"generation-{generation}";
             Check(clipboard.TrySetText(marker) && clipboard.GetText() == marker, "clipboard");
@@ -73,12 +77,14 @@ public sealed class SmokeActivity : Activity
                 return;
             }
 
+            Log.Info(Tag, "Opening dialog");
             var field = new TextBox();
             var dialog = new Form { Content = field };
-            dialog.Closed += (_, _) => s_dialogClosed++;
+            dialog.Closed += (_, _) => Log.Info(Tag, $"Dialog closed {++s_dialogClosed}");
             s_dialog = dialog.ShowDialogAsync<bool>(_main);
             Check(!s_dialog.IsCompleted && Form.OpenForms.Count == 2, "dialog did not open");
             s_oldConnection = Connect(field);
+            Log.Info(Tag, "Requesting recreation");
             Recreate();
         }
         catch (Exception error)
