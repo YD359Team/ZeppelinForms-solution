@@ -108,6 +108,11 @@ AndroidApp.Run(this, () => new MainForm(), assets: ["logo.png"]);
 
 The files named in `assets` are copied out of the APK so that `Assets.Root` finds them.
 
+Pausing the activity suspends animations in its own forms. When Android destroys
+the activity, its dialogs and main form close. Keep any state you need across
+recreation outside the form and restore it in the factory. Android can also
+kill a background process without calling `OnDestroy`.
+
 ## macOS and iOS
 
 The [Apple host](Apple) embeds a single form in an AppKit or UIKit view.

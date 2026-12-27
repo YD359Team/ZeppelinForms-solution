@@ -484,7 +484,8 @@ for a complete project.
 
 On Android `AndroidApp.Run(this, () => new MainForm(), assets: ["logo.png"])` is called
 from the activity's `OnCreate`; the files named in `assets` are copied out of the APK's
-assets so that `Assets.Root` finds them. See `examples/ZF Android`.
+assets so that `Assets.Root` finds them. When Android recreates the activity, its forms
+close and the factory creates a fresh main form. See `examples/ZF Android`.
 
 ### 📁 Files and Assets
 

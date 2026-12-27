@@ -12,6 +12,7 @@
   <ItemGroup>
     <Compile Include="../../tools/ZeppelinForms.VisualStudio/LanguageServer/DocumentRequests.cs" Link="DocumentRequests.cs" />
     <Compile Include="../../tools/ZeppelinForms.VisualStudio/PreviewStartup.cs" Link="PreviewStartup.cs" />
+    <Compile Include="../../src/ZeppelinForms.Android/ActivityLifetime.cs" Link="ActivityLifetime.cs" />
     <EmbeddedResource Include="../../README.md" LogicalName="ZeppelinForms.Readme" />
     <PackageReference Include="xunit.v3" />
 

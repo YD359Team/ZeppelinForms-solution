@@ -11,6 +11,11 @@
 - Type in the sample text box on macOS and iOS. Use the arrow keys on macOS
   or tap a field on iOS to bring up the on-screen keyboard
 
+### Android
+
+- When Android recreates an activity, its dialogs and main form close
+- Pausing one activity leaves animations in other activities running
+
 ### Text editing
 
 - Switching fields during an IME commit no longer sends the rest of the
