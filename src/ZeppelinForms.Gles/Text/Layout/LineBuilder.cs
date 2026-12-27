@@ -31,6 +31,7 @@ internal static class LineBuilder
 
     [ThreadStatic] private static Dictionary<(string Text, Font Font, bool RightToLeft), TextLine>? t_lines;
 
+    [ThreadStatic] private static int t_cachedCodeUnits;
     [ThreadStatic] private static int t_version;
     private static int s_version;
 
@@ -50,6 +51,7 @@ internal static class LineBuilder
         if (t_lines is null || t_version != version)
         {
             t_lines = [];
+            t_cachedCodeUnits = 0;
             t_version = version;
         }
 
@@ -63,7 +65,13 @@ internal static class LineBuilder
         TextLine line = Build(WithoutTabs(text), font, rightToLeft);
 
         // a field typed into makes a line a keystroke: the cache starts over when full
-        if (t_lines.Count >= CacheLimit) t_lines.Clear();
+        if (t_lines.Count >= CacheLimit || text.Length > TextLineLayout.MaxCachedCodeUnits - t_cachedCodeUnits)
+        {
+            t_lines.Clear();
+            t_cachedCodeUnits = 0;
+        }
+
+        t_cachedCodeUnits += text.Length;
 
         t_lines[key] = line;
         return line;

@@ -20,6 +20,10 @@ Every element supports padding, a margin, transparency, a box shadow, transforms
 **Text and input** — `Label`, `RichLabel`, `LinkLabel`, `HintLabel`, `TextBox`,
 `MaskedTextBox`, `AutoCompleteBox`, `NumericUpDown`, `MarkdownViewer`
 
+**Editors** — `RichTextBox` for formatted spans, `CodeEdit` for syntax highlighting,
+folding and completion, `DocumentEdit` for paginated text. Handle `PrintRequested`
+to send a snapshot of the document to a printer. See the Editors page in the showcase.
+
 **Buttons and choices** — `Button` (`PrimaryButton`, `SecondaryButton`, `DangerButton`),
 `ToggleButton`, `SplitButton`, `CheckBox`, `RadioButton`, `ToggleSwitch`, `ComboBox`,
 `CheckedComboBox`
@@ -29,21 +33,30 @@ Every element supports padding, a margin, transparency, a box shadow, transforms
 
 **Pickers** — `DateTimePicker`, `TimePicker`, `Calendar`, `ColorPicker`
 
-**Lists and data** — `ListBox`, `CheckedListBox`, `DragList`, `TreeView`,
+**Lists and data** — `ItemsControl`, `ListBox`, `CheckedListBox`, `DragList`, `TreeView`,
+`TreeViewItem`, `TreeDataGrid`,
 [`DataGridView`](DataGridView), `Table`, `PropertyGrid`
 
 **Navigation** — `MenuBar`, `MenuList`, `TabControl`, `TabStrip`, `SplitView`,
-`PageControl`, `PageIndicator`
+`PageControl`, `PageIndicator`, `Page`, `NavigationHost`, `NavigationBar`, `AppBar`,
+`AppBarButton`, `Scaffold`
+
+**Overlays and touch** — `ToolTip`, `FlyoutPresenter`, `Snackbar`, `BottomSheet`,
+`SwipeView`, `SafeArea`. See [Mobile and navigation](Mobile-and-Navigation).
 
 **Containers** — `Panel`, `StackPanel`, `WrapPanel`, `Grid`, `DockPanel`, `UniformGrid`,
 `SplitContainer`, `GridSplitter`, [`DockHost`](Docking), `Border`, `GradientBorder`, `GroupBox`, `Spoiler`,
-`ZoomBox`, `GripBox`, `AdaptiveLayout`, `LayoutBuilder`, `RefreshContainer`
+`ZoomBox`, `GripBox`, `AdaptiveLayout`, `LayoutBuilder`, `RefreshContainer`,
+`VirtualizingStackPanel`, `AttachButton`
 
 **Pictures and charts** — `PictureBox`, `ImageViewer`, `ImageGallery`, `SvgIcon`,
 `BarChart`, `LineChart`, `PieChart`, `RadarChart`, `CandlestickChart`, `MapControl`,
 the shapes (`LineShape`, `RectangleShape`, `EllipseShape`, `PolygonShape`)
 
-The [showcase](https://yd359team.github.io/) has every one of them, with its code in
+**Native content** — `NativeControlHost` is the abstract base for `HwndHost` on Windows,
+`X11WindowHost` on X11 and `HtmlElementHost` in the browser.
+
+Try the [showcase](https://yd359team.github.io/). Its code is in
 `examples/ZF SharedLib/Showcase`.
 
 ## Tooltips

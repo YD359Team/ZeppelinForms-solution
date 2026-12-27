@@ -57,6 +57,7 @@ public sealed partial class AndroidPlatform : IPlatform, ISystemMotionSettings, 
     private static readonly Color s_scrim = new(96, 0, 0, 0);
 
     private readonly Activity _activity;
+    private readonly ActivityLifetime _lifetime;
     private readonly List<AndroidWindow> _windows = [];
     private readonly FrameCallback _frameCallback;
 
@@ -81,6 +82,7 @@ public sealed partial class AndroidPlatform : IPlatform, ISystemMotionSettings, 
     private AndroidPlatform(Activity activity)
     {
         _activity = activity;
+        _lifetime = new ActivityLifetime(_windows, DetachActivity);
         _frameCallback = new FrameCallback(HandleFrame);
     }
 
@@ -130,6 +132,7 @@ public sealed partial class AndroidPlatform : IPlatform, ISystemMotionSettings, 
 
     public IPlatformWindow CreateWindow(Form form)
     {
+        ObjectDisposedException.ThrowIf(_lifetime.IsEnded, this);
         var window = new AndroidWindow(this, form);
 
         _windows.Add(window);
@@ -198,7 +201,7 @@ public sealed partial class AndroidPlatform : IPlatform, ISystemMotionSettings, 
     private sealed class LifecycleBridge(AndroidPlatform platform, Activity activity)
         : Java.Lang.Object, Application.IActivityLifecycleCallbacks
     {
-        private bool Ours(Activity other) => ReferenceEquals(other, activity);
+        private bool Ours(Activity other) => !platform._lifetime.IsEnded && ReferenceEquals(other, activity);
 
         public void OnActivityPaused(Activity other)
         {
@@ -224,16 +227,18 @@ public sealed partial class AndroidPlatform : IPlatform, ISystemMotionSettings, 
             if (Ours(other)) platform.Saving?.Invoke(platform, EventArgs.Empty);
         }
 
-        // the framework doesn't need the other lifecycle steps: creation and start
-        // happen before the platform appears, and stopping and destruction come
-        // right after the pause
+        // The system may recreate the activity. Release its windows without
+        // asking Android to finish the replacement.
+        public void OnActivityDestroyed(Activity other)
+        {
+            if (Ours(other)) platform._lifetime.End();
+        }
+
         public void OnActivityCreated(Activity other, Bundle? savedInstanceState) { }
 
         public void OnActivityStarted(Activity other) { }
 
         public void OnActivityStopped(Activity other) { }
-
-        public void OnActivityDestroyed(Activity other) { }
     }
 
     /// <summary>The animation duration scale set to zero — this is what "remove
@@ -272,7 +277,9 @@ public sealed partial class AndroidPlatform : IPlatform, ISystemMotionSettings, 
         _motionChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public void Exit()
+    public void Exit() => _lifetime.End(() => _activity.Finish());
+
+    private void DetachActivity()
     {
         if (_lifecycle is not null)
         {
@@ -281,10 +288,13 @@ public sealed partial class AndroidPlatform : IPlatform, ISystemMotionSettings, 
             _lifecycle = null;
         }
 
-        for (int i = _windows.Count - 1; i >= 0; i--)
-            _windows[i].Close();
+        if (_frameScheduled)
+            Choreographer.Instance?.RemoveFrameCallback(_frameCallback);
 
-        _activity.Finish();
+        _frameScheduled = false;
+        _paintPending = false;
+        Accessibility = null;
+        _view = null;
     }
 
     internal void BringToFront(AndroidWindow window)
@@ -527,7 +537,7 @@ public sealed partial class AndroidPlatform : IPlatform, ISystemMotionSettings, 
     {
         // Choreographer accepts the same callback repeatedly,
         // and then two frames would come instead of one
-        if (_frameScheduled) return;
+        if (_lifetime.IsEnded || _frameScheduled) return;
 
         _frameScheduled = true;
         Choreographer.Instance?.PostFrameCallback(_frameCallback);

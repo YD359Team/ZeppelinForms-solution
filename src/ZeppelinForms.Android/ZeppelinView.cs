@@ -40,8 +40,13 @@ public sealed class ZeppelinView : SKCanvasView
 
         AndroidWindow? target = _platform.InputTarget();
 
+        InputConnectionVersion++;
         return target is null ? null : new ZeppelinInputConnection(this, target.Form);
     }
+
+    internal int InputConnectionVersion { get; private set; }
+
+    internal bool IsInputTarget(Forms.Form form) => _platform.InputTarget()?.Form == form;
 
     public override bool OnCheckIsTextEditor() => true;
 

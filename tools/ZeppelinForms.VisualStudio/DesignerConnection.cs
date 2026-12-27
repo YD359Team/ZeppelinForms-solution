@@ -40,17 +40,16 @@ internal sealed class DesignerConnection : IDisposable
     public static string HostPath =>
         Path.Combine(Path.GetDirectoryName(typeof(DesignerConnection).Assembly.Location)!, "Designer", "ZeppelinForms.Designer.dll");
 
-    /// <summary>Start a host and wait for it to connect. Blocks: call it off the UI thread.</summary>
-    public static DesignerConnection Start(Action<string> log)
+    /// <summary>Start a host off the UI thread and wait for it to connect.</summary>
+    public static async Task<DesignerConnection> StartAsync(Action<string> log, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         string host = HostPath;
 
         if (!File.Exists(host))
             throw new FileNotFoundException("The previewer's host is missing from the extension.", host);
 
         string name = "zeppelinforms-preview-" + Guid.NewGuid().ToString("N");
-        var pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-
         var start = new ProcessStartInfo("dotnet", $"\"{host}\" --pipe {name}")
         {
             UseShellExecute = false,
@@ -60,44 +59,43 @@ internal sealed class DesignerConnection : IDisposable
             WorkingDirectory = Path.GetDirectoryName(host),
         };
 
-        Process process;
-
+        var pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        Process? process = null;
         try
         {
-            process = Process.Start(start) ?? throw new InvalidOperationException("dotnet did not start.");
+            try
+            {
+                process = Process.Start(start) ?? throw new InvalidOperationException("dotnet did not start.");
+            }
+            catch (System.ComponentModel.Win32Exception e)
+            {
+                throw new InvalidOperationException(
+                    "The previewer needs the .NET 10 runtime, and 'dotnet' is not on the PATH: " + e.Message, e);
+            }
+
+            process.ErrorDataReceived += (_, e) => { if (e.Data is { Length: > 0 } line) log("host: " + line); };
+            process.OutputDataReceived += (_, e) => { if (e.Data is { Length: > 0 } line) log("host: " + line); };
+            process.BeginErrorReadLine();
+            process.BeginOutputReadLine();
+
+            await PreviewStartup.WaitAsync(pipe, process, ConnectTimeout, token).ConfigureAwait(false);
+            log($"Previewer host started, process {process.Id}.");
+            return new DesignerConnection(pipe, process, log);
         }
-        catch (System.ComponentModel.Win32Exception e)
+        catch
         {
             pipe.Dispose();
-            throw new InvalidOperationException(
-                "The previewer needs the .NET 10 runtime, and 'dotnet' is not on the PATH: " + e.Message, e);
+            if (process is not null)
+            {
+                TryKill(process);
+                process.Dispose();
+            }
+            throw;
         }
-
-        process.ErrorDataReceived += (_, e) => { if (e.Data is { Length: > 0 } line) log("host: " + line); };
-        process.OutputDataReceived += (_, e) => { if (e.Data is { Length: > 0 } line) log("host: " + line); };
-        process.BeginErrorReadLine();
-        process.BeginOutputReadLine();
-
-        Task connecting = pipe.WaitForConnectionAsync();
-
-        if (!connecting.Wait(ConnectTimeout))
-        {
-            TryKill(process);
-            pipe.Dispose();
-
-            throw new TimeoutException(process.HasExited
-                ? $"The previewer's host exited with code {process.ExitCode} before connecting; see the ZeppelinForms output pane."
-                : "The previewer's host did not connect in time.");
-        }
-
-        var connection = new DesignerConnection(pipe, process, log);
-        connection.StartReading();
-
-        log($"Previewer host started, process {process.Id}.");
-        return connection;
     }
 
-    private void StartReading()
+    // Subscribe before reading so even an immediate disconnect reaches Closed.
+    internal void StartReading()
     {
         var reader = new Thread(() =>
         {

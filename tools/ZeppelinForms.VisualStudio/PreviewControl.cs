@@ -131,6 +131,7 @@ internal sealed class PreviewControl : UserControl
 
     private DesignerService? _designer;
     private bool _holdsHost;
+    private volatile bool _detached;
 
     private IList<PreviewInfo> _previews = [];
     private string? _selectedId;
@@ -172,6 +173,9 @@ internal sealed class PreviewControl : UserControl
         _zoom.SelectedIndex = 0;
         _textScale.SelectedIndex = 0;
 
+        _list.ToolTip = "Choose a preview";
+        _reload.ToolTip = "Reload previews from the project assembly";
+        System.Windows.Automation.AutomationProperties.SetName(_list, "Preview");
         _theme.ToolTip = "Theme";
         _size.ToolTip = "The size the preview is laid out at";
         _zoom.ToolTip = "Zoom: the picture only, the layout stays";
@@ -225,20 +229,32 @@ internal sealed class PreviewControl : UserControl
         _rtl.SetResourceReference(StyleProperty, VsResourceKeys.CheckBoxStyleKey);
         _reload.SetResourceReference(StyleProperty, VsResourceKeys.ButtonStyleKey);
 
-        _list.SelectionChanged += (_, _) => OnPreviewChosen();
-        _theme.SelectionChanged += (_, _) => SendSettings();
-        _size.SelectionChanged += (_, _) => OnSizeChosen();
-        _zoom.SelectionChanged += (_, _) => SendSettings();
-        _textScale.SelectionChanged += (_, _) => SendSettings();
-        _culture.SelectionChanged += (_, _) => SendSettings();
-        _culture.LostKeyboardFocus += (_, _) => SendSettings();
-        _rtl.Click += (_, _) => SendSettings();
-        _reload.Click += (_, _) => _designer?.Refresh(force: true);
+        _list.SelectionChanged += (_, _) =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            OnPreviewChosen();
+        };
+        _theme.SelectionChanged += OnSettingsChanged;
+        _size.SelectionChanged += (_, _) =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            OnSizeChosen();
+        };
+        _zoom.SelectionChanged += OnSettingsChanged;
+        _textScale.SelectionChanged += OnSettingsChanged;
+        _culture.SelectionChanged += OnSettingsChanged;
+        _culture.LostKeyboardFocus += OnSettingsChanged;
+        _rtl.Click += OnSettingsChanged;
+        _reload.Click += (_, _) =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            _designer?.Refresh(force: true);
+        };
 
         _scroll.SizeChanged += (_, _) =>
         {
             // the window decides the layout when it is filled, the zoom when it is fitted
-            if (IsFillMode || IsFitZoom)
+            if (!_detached && (IsFillMode || IsFitZoom))
             {
                 _resize.Stop();
                 _resize.Start();
@@ -247,12 +263,14 @@ internal sealed class PreviewControl : UserControl
 
         _resize.Tick += (_, _) =>
         {
+            ThreadHelper.ThrowIfNotOnUIThread();
             _resize.Stop();
             SendSettings();
         };
 
         _release.Tick += (_, _) =>
         {
+            ThreadHelper.ThrowIfNotOnUIThread();
             _release.Stop();
             ReleaseHost();
         };
@@ -261,6 +279,8 @@ internal sealed class PreviewControl : UserControl
 
         IsVisibleChanged += (_, e) =>
         {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (_detached) return;
             if (e.NewValue is true) OnShown();
             else _release.Start();
         };
@@ -308,6 +328,13 @@ internal sealed class PreviewControl : UserControl
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
+        if (_detached) return;
+        _detached = true;
+        _resize.Stop();
+        _release.Stop();
+        Interlocked.Exchange(ref _pendingFrame, null);
+        _image.Source = null;
+        _bitmap = null;
         ReleaseHost();
 
         if (_designer is null) return;
@@ -329,6 +356,7 @@ internal sealed class PreviewControl : UserControl
 
     private void OnReceived(DesignerMessage message)
     {
+        if (_detached) return;
         switch (message)
         {
             case FrameMessage frame:
@@ -341,11 +369,19 @@ internal sealed class PreviewControl : UserControl
                 break;
 
             case CatalogMessage catalog:
-                OnUi(() => ShowCatalog(catalog));
+                OnUi(() =>
+                {
+                    ThreadHelper.ThrowIfNotOnUIThread();
+                    ShowCatalog(catalog);
+                });
                 break;
 
             case PreviewErrorMessage error:
-                OnUi(() => ShowError(error.Message, error.Details));
+                OnUi(() =>
+                {
+                    ThreadHelper.ThrowIfNotOnUIThread();
+                    ShowError(error.Message, error.Details);
+                });
                 break;
 
             case HelloMessage hello when hello.ProtocolVersion != DesignerProtocol.Version:
@@ -357,10 +393,12 @@ internal sealed class PreviewControl : UserControl
 
     private void OnUi(Action action)
     {
-        ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+        if (_detached || ZeppelinFormsPackage.Instance is not { } package) return;
+        package.JoinableTaskFactory.RunAsync(async () =>
         {
-            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-            action();
+            await package.JoinableTaskFactory.SwitchToMainThreadAsync();
+            // The pipe can queue work before the tool window is destroyed.
+            if (!_detached && ZeppelinFormsPackage.Instance == package) action();
         }).FileAndForget("zeppelinforms/preview/ui");
     }
 
@@ -595,6 +633,12 @@ internal sealed class PreviewControl : UserControl
     private void UpdateZoomInfo() =>
         _zoomInfo.Text = IsFitZoom ? $"{_requestedZoom:P0}" : string.Empty;
 
+    private void OnSettingsChanged(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        SendSettings();
+    }
+
     private void SendSettings()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
@@ -662,7 +706,11 @@ internal sealed class PreviewControl : UserControl
         _error.Visibility = Visibility.Visible;
     }
 
-    private void SetStatus(string text) => _status.Text = text;
+    private void SetStatus(string text)
+    {
+        _status.Text = text;
+        _status.ToolTip = text;
+    }
 
     // ===== input =====
 

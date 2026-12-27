@@ -40,6 +40,9 @@ public sealed class TextEdit
 
     internal int InsertedLength => _mergedInsertedText?.Length ?? _initialInsertedText.Length;
 
+    // Only rich documents retain the styled fragments on the other side of this edit.
+    internal List<RichTextSpan>? RemovedSpans { get; set; }
+
     public int CaretBefore { get; }
     public int AnchorBefore { get; }
     public int CaretAfter { get; private set; }

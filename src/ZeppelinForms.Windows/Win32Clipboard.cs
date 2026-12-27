@@ -2,7 +2,7 @@
 
 namespace ZeppelinForms.Windows;
 
-public sealed class Win32Clipboard : IClipboard
+public sealed class Win32Clipboard : IClipboard, IClipboardWriter
 {
     public static void Register() => Clipboard.Current = new Win32Clipboard();
 
@@ -38,43 +38,50 @@ public sealed class Win32Clipboard : IClipboard
         }
     }
 
-    public void SetText(string text)
+    public void SetText(string text) => TrySetText(text);
+
+    public bool TrySetText(string text)
     {
-        if (!TryOpen()) return;
+        // Allocate and fill the replacement before giving up the old contents.
+        // CF_UNICODETEXT cannot represent embedded nulls.
+        if (text.Contains('\0')) return false;
+        nuint bytes = ((nuint)text.Length + 1) * sizeof(char);
+        nint memory = NativeMethods.GlobalAlloc(NativeConstants.GMEM_MOVEABLE, bytes);
+        if (memory == 0) return false;
 
         try
         {
-            NativeMethods.EmptyClipboard();
-
-            nuint bytes = (nuint)((text.Length + 1) * 2);
-            nint hMem = NativeMethods.GlobalAlloc(NativeConstants.GMEM_MOVEABLE, bytes);
-            if (hMem == 0) return;
-
-            nint pointer = NativeMethods.GlobalLock(hMem);
-            if (pointer == 0)
-            {
-                NativeMethods.GlobalFree(hMem);
-                return;
-            }
-
+            nint pointer = NativeMethods.GlobalLock(memory);
+            if (pointer == 0) return false;
             try
             {
                 Marshal.Copy(text.ToCharArray(), 0, pointer, text.Length);
-                Marshal.WriteInt16(pointer, text.Length * 2, 0);   // the terminating zero
+                Marshal.WriteInt16(pointer, checked(text.Length * sizeof(char)), 0);
             }
             finally
             {
-                NativeMethods.GlobalUnlock(hMem);
+                NativeMethods.GlobalUnlock(memory);
             }
 
-            // after a successful SetClipboardData the memory belongs to the system —
-            // freeing it ourselves is not allowed
-            if (NativeMethods.SetClipboardData(NativeConstants.CF_UNICODETEXT, hMem) == 0)
-                NativeMethods.GlobalFree(hMem);
+            if (!TryOpen()) return false;
+            try
+            {
+                if (!NativeMethods.EmptyClipboard() ||
+                    NativeMethods.SetClipboardData(NativeConstants.CF_UNICODETEXT, memory) == 0)
+                    return false;
+
+                // Only a successful transfer gives the system ownership.
+                memory = 0;
+                return true;
+            }
+            finally
+            {
+                NativeMethods.CloseClipboard();
+            }
         }
         finally
         {
-            NativeMethods.CloseClipboard();
+            if (memory != 0) NativeMethods.GlobalFree(memory);
         }
     }
 
@@ -82,7 +89,7 @@ public sealed class Win32Clipboard : IClipboard
     {
         for (int attempt = 0; attempt < 5; attempt++)
         {
-            if (NativeMethods.OpenClipboard(0))
+            if (NativeMethods.OpenClipboard(NativeMethods.GetFocus()))
                 return true;
 
             Thread.Sleep(10);

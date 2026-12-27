@@ -126,6 +126,58 @@ public sealed class EditorReleaseTests
         Assert.Same(cached, measurer.LayOutLine(normal, font, direction));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FullLengthLinesExhaustTheTextBudgetBeforeTheEntryLimit(bool gles)
+    {
+        ITextMeasurer measurer = gles ? new GlesTextMeasurer() : new SkiaTextMeasurer();
+        const int length = TextLineLayout.MaxCachedLength;
+        const int capacity = TextLineLayout.MaxCachedCodeUnits / length;
+        TextLineLayout Layout(int index) => measurer.LayOutLine(
+            index.ToString("D4", System.Globalization.CultureInfo.InvariantCulture).PadRight(length, 'x'),
+            Font.Default, FlowDirection.LeftToRight);
+
+        var first = Layout(0);
+        for (int i = 1; i < capacity; i++) Layout(i);
+        var latest = Layout(capacity);
+
+        Assert.Same(latest, Layout(capacity));
+        if (!gles)
+        {
+            // Touch one more line than a full hot generation can hold.
+            // A cold hit must not let the next rotation keep 65 old lines.
+            for (int i = capacity; i >= capacity / 2; i--)
+                Layout(i);
+            Layout(capacity + 1);
+            Assert.InRange(SkiaDiagnostics.LineEntries, 1, capacity / 2 + 1);
+        }
+
+        Assert.NotSame(first, Layout(0));
+        Assert.Equal(length, first.Text.Length);
+    }
+
+    [Fact]
+    public void HitTestingASingleMeasuredRunDoesNotCopyItsCoordinateArrays()
+    {
+        var measurer = new GlesTextMeasurer();
+        var font = Font.Default;
+        const FlowDirection direction = FlowDirection.LeftToRight;
+        measurer.LayOutLine("warm up", font, direction);
+        string text = new('w', 4096);
+        float width = measurer.MeasureText(text, font).Width;
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var layout = measurer.LayOutLine(text, font, direction);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Single(layout.Runs);
+        Assert.Equal(width, layout.Width);
+        Assert.Equal(width, layout.CaretX(text.Length));
+        // Direction flags and headers fit below the size of one float array.
+        Assert.True(allocated < text.Length * sizeof(float), $"Layout allocated {allocated} bytes.");
+    }
+
     private sealed class TestEditor : CodeEdit
     {
         internal List<MenuItem> Commands() => GetDefaultContextMenu()!;

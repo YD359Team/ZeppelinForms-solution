@@ -481,6 +481,7 @@ public partial class Form : IDisposable
         // on X11 Close() may come both from us and from WM_DELETE_WINDOW
         if (_isClosed) return;
         _isClosed = true;
+        CancelTextInput();
 
         s_openForms.Remove(this);
 
@@ -522,9 +523,11 @@ public partial class Form : IDisposable
 
     /// <summary>The window lost focus: we won't learn about key releases
     /// anymore, so we assume nothing is pressed.</summary>
-    [SuppressMessage("Performance", "CA1822:Mark members as static",
-        Justification = "Each platform calls it on the form of the window that lost the focus.")]
-    internal void OnWindowFocusLost() => Keyboard.Reset();
+    internal void OnWindowFocusLost()
+    {
+        Keyboard.Reset();
+        CancelTextInput();
+    }
 
     /// <summary>The window became the active one, or stopped being it. Called by
     /// the platform; Deactivated comes together with the focus loss.</summary>

@@ -27,7 +27,7 @@ internal static class Problems
             // markup's line its #line points to
             string hint = Path.GetFileName(path) + ".g.cs";
 
-            foreach (SyntaxTree tree in snapshot.Output.SyntaxTrees.Where(t => t.FilePath.EndsWith(hint, StringComparison.OrdinalIgnoreCase)))
+            foreach (SyntaxTree tree in snapshot.Output.SyntaxTrees.Where(t => t.FilePath.EndsWith(hint, Documents.PathComparison)))
             {
                 foreach (Diagnostic diagnostic in snapshot.Output.GetSemanticModel(tree).GetDiagnostics())
                 {
@@ -62,7 +62,7 @@ internal static class Problems
 
     private static bool IsAt(FileLinePositionSpan span, string path) =>
         span.IsValid && span.Path is { Length: > 0 } where &&
-        string.Equals(Path.GetFullPath(where), path, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        string.Equals(Path.GetFullPath(where), path, Documents.PathComparison);
 
     private static JsonObject ToJson(Diagnostic diagnostic, FileLinePositionSpan span)
     {

@@ -1,0 +1,67 @@
+name: Apple hosts
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Mac runner image
+        type: choice
+        options: [macos-latest, macos-15, macos-15-intel]
+        default: macos-latest
+  push:
+    branches: [DEV_0.22.0, master]
+    paths:
+      - 'src/ZeppelinForms.Apple/**'
+      - 'examples/Apple/**'
+      - '.github/workflows/apple.yml'
+  pull_request:
+    paths:
+      - 'src/ZeppelinForms.Apple/**'
+      - 'examples/Apple/**'
+      - 'src/ZeppelinForms/**'
+      - 'src/ZeppelinForms.Skia/**'
+      - 'Directory.*.props'
+      - '.github/workflows/apple.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Select Xcode for the .NET 10 Apple workloads
+        run: |
+          ls -d /Applications/Xcode*.app
+          # Native build tasks pass an absolute SDK path to xcrun. Resolve
+          # the Xcode alias first so the tool and SDK use the same bundle.
+          developer=$(cd /Applications/Xcode_26.0.app/Contents/Developer && pwd -P)
+          sudo xcode-select -s "$developer"
+          export DEVELOPER_DIR="$developer"
+          echo "DEVELOPER_DIR=$developer" >> "$GITHUB_ENV"
+          xcrun --kill-cache
+          xcodebuild -version
+          xcodebuild -showsdks
+          sdk=$(xcrun --sdk macosx --show-sdk-path)
+          xcodebuild -sdk "$sdk" -find install_name_tool
+          xcrun --sdk "$sdk" --find install_name_tool
+          xcrun simctl list runtimes
+      - run: dotnet workload install macos ios --skip-manifest-update
+      - id: library
+        run: dotnet build src/ZeppelinForms.Apple/ZeppelinForms.Apple.csproj -c Release
+      - name: Run the macOS sample
+        timeout-minutes: 8
+        run: bash examples/Apple/smoke.sh macos
+      - name: Run the iPhone simulator sample
+        if: always() && !cancelled() && steps.library.outcome == 'success'
+        timeout-minutes: 12
+        run: bash examples/Apple/smoke.sh ios

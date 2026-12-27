@@ -30,12 +30,23 @@ internal sealed class Server(JsonRpc rpc, TextWriter log)
     private static readonly TimeSpan ProblemsDelay = TimeSpan.FromMilliseconds(400);
 
     private readonly Documents _documents = new();
-    private readonly Dictionary<string, CancellationTokenSource> _pendingProblems = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Lock _problemsSync = new();
+    private readonly PendingDiagnostics _pending = new();
 
     private bool _shutdown;
 
     public async Task<int> RunAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await ReadMessagesAsync(cancellationToken);
+        }
+        finally
+        {
+            _pending.CancelAll();
+        }
+    }
+
+    private async Task<int> ReadMessagesAsync(CancellationToken cancellationToken)
     {
         while (await rpc.ReadAsync(cancellationToken) is { } message)
         {
@@ -115,7 +126,7 @@ internal sealed class Server(JsonRpc rpc, TextWriter log)
                 {
                     string path = PathOf(parameters!["textDocument"]!);
                     _documents.Close(path);
-                    CancelProblems(path);
+                    _pending.Cancel(path);
 
                     // a closed document shows no problems: the build's are in the Error List
                     rpc.Notify("textDocument/publishDiagnostics", new JsonObject
@@ -239,13 +250,7 @@ internal sealed class Server(JsonRpc rpc, TextWriter log)
         if (!path.EndsWith(".zfml", StringComparison.OrdinalIgnoreCase) && !path.EndsWith(".zss", StringComparison.OrdinalIgnoreCase))
             return;
 
-        CancellationTokenSource cancel;
-
-        lock (_problemsSync)
-        {
-            if (_pendingProblems.Remove(path, out CancellationTokenSource? previous)) previous.Cancel();
-            _pendingProblems[path] = cancel = new CancellationTokenSource();
-        }
+        CancellationTokenSource cancel = _pending.Begin(path);
 
         _ = Task.Run(async () =>
         {
@@ -258,13 +263,11 @@ internal sealed class Server(JsonRpc rpc, TextWriter log)
                 ProjectSnapshot snapshot = project.Snapshot(_documents, cancel.Token);
                 JsonArray problems = Problems.Of(path, text, snapshot);
 
-                cancel.Token.ThrowIfCancellationRequested();
-
-                rpc.Notify("textDocument/publishDiagnostics", new JsonObject
+                _pending.Publish(path, cancel, () => rpc.Notify("textDocument/publishDiagnostics", new JsonObject
                 {
                     ["uri"] = Documents.UriOf(path),
                     ["diagnostics"] = problems,
-                });
+                }));
             }
             catch (OperationCanceledException)
             {
@@ -274,13 +277,11 @@ internal sealed class Server(JsonRpc rpc, TextWriter log)
             {
                 log.WriteLine($"[zf-ls] problems of {path} failed: {exception}");
             }
+            finally
+            {
+                _pending.Finish(path, cancel);
+            }
         });
-    }
-
-    private void CancelProblems(string path)
-    {
-        lock (_problemsSync)
-            if (_pendingProblems.Remove(path, out CancellationTokenSource? pending)) pending.Cancel();
     }
 
     private static string PathOf(JsonNode textDocument) => Documents.PathOf((string)textDocument["uri"]!);

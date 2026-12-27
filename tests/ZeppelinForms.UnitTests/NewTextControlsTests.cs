@@ -233,6 +233,56 @@ public sealed class NewTextEditorTests
                 Texts.Add(text);
         }
 
+        private sealed class BusyClipboard : IClipboard, IClipboardWriter
+        {
+            public string? GetText() => null;
+            public void SetText(string text) => throw new InvalidOperationException();
+            public bool TrySetText(string text) => false;
+        }
+
+        [Fact]
+        public void ARejectedCutPreservesTextAndSelectionInEveryEditor()
+        {
+            var previous = Clipboard.Current;
+            Clipboard.Current = new BusyClipboard();
+            try
+            {
+                var plain = new TextBox { Text = "abc" };
+                plain.SelectAll();
+                plain.Cut();
+                Assert.Equal("abc", plain.SelectedText);
+
+                var rich = new RichTextBox { Text = "abc" };
+                rich.SelectAll();
+                rich.Cut();
+                Assert.Equal("abc", rich.SelectedText);
+
+                var code = new CodeEdit { Text = "abc", Size = new Size(400, 200) };
+                var page = new DocumentEdit { Text = "abc", Size = new Size(400, 200) };
+                CheckCut(code, code.Document);
+                CheckCut(page, page.Document.Text);
+            }
+            finally
+            {
+                Clipboard.Current = previous;
+            }
+
+            static void CheckCut(UIElement editor, TextDocument document)
+            {
+                Form form = Show(editor);
+                Point origin = editor.GetAbsolutePosition();
+                HeadlessInput.Click(form, origin.X + 100, origin.Y + 100);
+                document.SelectAll();
+                HeadlessInput.PressKey(form, Key.X, KeyModifiers.Control);
+                Assert.Equal("abc", document.SelectedText);
+                Clipboard.Current = new MemoryClipboard();
+                HeadlessInput.PressKey(form, Key.X, KeyModifiers.Control);
+                Assert.Equal(string.Empty, document.Text);
+                Assert.Equal("abc", Clipboard.Current.GetText());
+                Clipboard.Current = new BusyClipboard();
+            }
+        }
+
         private sealed class MemoryClipboard : ZeppelinForms.IClipboard
         {
             public string? Text { get; private set; }

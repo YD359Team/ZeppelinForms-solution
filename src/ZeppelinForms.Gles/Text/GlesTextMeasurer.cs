@@ -107,6 +107,16 @@ public sealed class GlesTextMeasurer : ITextMeasurer
     private static TextLineLayout BuildLayout(TextLine line, bool rightToLeft)
     {
         string text = line.Text;
+
+        // A single run starts at the line origin. Its boxes already have
+        // line coordinates, including the mirrored positions of RTL glyphs.
+        // Neither the renderer nor the layout mutates them after shaping.
+        if (line.Runs is [{ Start: 0 } only] && only.Length == text.Length)
+        {
+            TextLineRun run = new(0, text.Length, only.IsRightToLeft, 0, only.Width);
+            return new TextLineLayout(text, rightToLeft, [run], only.CharacterLefts, only.CharacterRights);
+        }
+
         var lefts = new float[text.Length];
         var rights = new float[text.Length];
         var runs = new TextLineRun[line.Runs.Length];

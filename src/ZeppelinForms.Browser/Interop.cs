@@ -296,14 +296,42 @@ internal static partial class Interop
     internal static void OnKeyUp(string code, int modifiers) =>
         App.RunGuarded(() => Platform?.InputTarget()?.HandleKeyUp(code, modifiers));
 
+    // One hidden textarea serves every field, including dialogs. Its DOM
+    // focus need not change when the user clicks a different editor.
+    private static WeakReference<BrowserWindow>? s_composingWindow;
+    private static int s_composingVersion;
+
+    [JSExport]
+    internal static void OnCompositionStart()
+    {
+        BrowserWindow? window = Platform?.InputTarget();
+        s_composingWindow = window is null ? null : new WeakReference<BrowserWindow>(window);
+        s_composingVersion = window?.Form.TextInputVersion ?? 0;
+    }
+
+    private static BrowserWindow? CompositionTarget()
+    {
+        // Older applications copied zf.js before it forwarded compositionstart.
+        // Capture their first update so an existing site can still type.
+        if (s_composingWindow is null) OnCompositionStart();
+        if (s_composingWindow is null || !s_composingWindow.TryGetTarget(out var window)) return null;
+        return window == Platform?.InputTarget() && window.Form.TextInputVersion == s_composingVersion
+            ? window : null;
+    }
+
     /// <summary>The input method's composition so far, from the hidden text area.</summary>
     [JSExport]
     internal static void OnCompositionUpdate(string text, int cursor) =>
-        App.RunGuarded(() => Platform?.InputTarget()?.HandleCompositionUpdate(text, cursor));
+        App.RunGuarded(() => CompositionTarget()?.HandleCompositionUpdate(text, cursor));
 
     [JSExport]
     internal static void OnCompositionCommit(string text) =>
-        App.RunGuarded(() => Platform?.InputTarget()?.HandleCompositionCommit(text));
+        App.RunGuarded(() =>
+        {
+            BrowserWindow? target = CompositionTarget();
+            s_composingWindow = null;
+            target?.HandleCompositionCommit(text);
+        });
 
     /// <summary>Text typed on a phone's keyboard: it comes without a key to read.</summary>
     [JSExport]

@@ -10,6 +10,7 @@ using ZeppelinForms.Forms.Controls;
 using ZeppelinForms.Forms.Controls.Base;
 using ZeppelinForms.Forms.Controls.Navigation;
 using ZeppelinForms.Forms.Controls.Text;
+using ZeppelinForms.Gles.Text;
 using ZeppelinForms.Headless;
 using ZeppelinForms.Input.Keyboard;
 using ZeppelinForms.Skia;
@@ -30,6 +31,9 @@ public static class Scenarios
         FontFallbackRetention(),
         TextChurn(),
         LongLineCacheRetention(),
+        LineCachePressure(gles: false),
+        LineCachePressure(gles: true),
+        LineBlobPressure(),
         AnimationFrame(),
         TypingLongDocument(),
         TypingMediumDocument(),
@@ -43,7 +47,10 @@ public static class Scenarios
         TypingNestedCodeEdit(),
         FirstDocumentEdit(32),
         FirstDocumentEdit(2_000_000),
+        FirstLocalEdits(),
         DistantDocumentEdits(),
+        DistantDocumentEdits(keepFirstEdit: true),
+        FirstDistantEdit(),
         RenderCodeEdit(100),
         RenderCodeEdit(50_000),
         ShiftSyntaxTokens(100),
@@ -374,6 +381,66 @@ public static class Scenarios
         Report = _ => $"cached lines {SkiaDiagnostics.LineEntries}",
     };
 
+    // Stay below the single-line cutoff. Four batches fill the aggregate
+    // budget, the remaining batches exercise eviction across several rotations.
+    private static Benchmark LineCachePressure(bool gles) => new()
+    {
+        Name = gles ? "memory.gles-line-cache" : "memory.skia-line-cache",
+        Description = "Lay out 64 distinct 4,096-unit lines per batch, including caret coordinates",
+        // GLES clears the entire dictionary on overflow. Including warm-up,
+        // finish on batch 16 just before eviction, not on batch 17 just after.
+        Iterations = gles ? 15 : 16,
+        WarmupIterations = 1,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            if (gles) GlesTextMeasurer.InvalidateFonts();
+            return new LongLineCacheState(gles ? new GlesTextMeasurer() : new SkiaTextMeasurer());
+        },
+        Body = state =>
+        {
+            var cache = (LongLineCacheState)state;
+            int batch = cache.NextBatch++;
+            for (int i = 0; i < 64; i++)
+            {
+                var layout = cache.Measurer.LayOutLine(PressureLine(batch, i), Font.Default, FlowDirection.LeftToRight);
+                // Probe the first layout in each batch without keeping it alive.
+                if (gles && i == 0) cache.Probes.Add(new WeakReference<TextLineLayout>(layout));
+            }
+        },
+        Report = state => gles
+            ? $"live batch starts {((LongLineCacheState)state).Probes.Count(probe => probe.TryGetTarget(out _))}"
+            : $"cached lines {SkiaDiagnostics.LineEntries}",
+    };
+
+    // Drawing creates native blobs without requesting caret coordinates.
+    // The working set includes managed memory and is not a native byte count.
+    private static Benchmark LineBlobPressure() => new()
+    {
+        Name = "memory.skia-line-blobs",
+        Description = "Draw 64 distinct 4,096-unit lines per batch without hit testing",
+        Iterations = 16,
+        WarmupIterations = 1,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            return new LongLineCacheState(new SkiaTextMeasurer());
+        },
+        Body = state =>
+        {
+            int batch = ((LongLineCacheState)state).NextBatch++;
+            using SKSurface surface = Scenes.CreateSurface(512, 64);
+            var graphics = new SkiaGraphics(surface.Canvas);
+            for (int i = 0; i < 64; i++)
+                graphics.DrawText(PressureLine(batch, i), new Point(0, 32), Colors.Black, Font.Default);
+            surface.Canvas.Flush();
+        },
+        Report = _ => $"cached lines {SkiaDiagnostics.LineEntries}",
+    };
+
+    private static string PressureLine(int batch, int line) =>
+        $"batch-{batch}-line-{line}".PadRight(4096, 'x');
+
     /// <summary>
     /// One frame of the frame clock with 500 animations running — a list or a grid
     /// whose rows all fade in at once. Guards 0.18.1: the frame used to copy the list
@@ -485,13 +552,59 @@ public static class Scenarios
         },
     };
 
-    private static Benchmark DistantDocumentEdits() => new()
+    private static Benchmark FirstLocalEdits() => new()
     {
-        Name = "text.distant-edits",
-        Description = "Insert and erase at each end of a two-million-character document",
+        Name = "text.first-local-edits",
+        Description = "Load two million characters, type 64 letters and read the word across the edit",
+        Iterations = 30,
+        WarmupIterations = 3,
+        Setup = () => new string('a', 2_000_000),
+        Body = state =>
+        {
+            var document = new TextDocument { Text = (string)state };
+            document.SetCaret(1_000_000);
+            for (int i = 0; i < 64; i++) document.Insert("x");
+            _ = document.Buffer.Slice(999_999, 66).IndexOf('x');
+        },
+    };
+
+    private static Benchmark FirstDistantEdit() => new()
+    {
+        Name = "text.first-distant-edit",
+        Description = "Keep the first insertion and make a second edit at the other end of a fresh document",
+        Iterations = 30,
+        WarmupIterations = 3,
+        Setup = () => new string('a', 2_000_000),
+        Body = state =>
+        {
+            var document = new TextDocument { Text = (string)state };
+            document.SetCaret(1);
+            document.Insert("x");
+            document.SetCaret(document.Buffer.Length - 1);
+            document.Insert("y");
+        },
+    };
+
+    private static Benchmark DistantDocumentEdits(bool keepFirstEdit = false) => new()
+    {
+        Name = keepFirstEdit ? "text.distant-edits-modified" : "text.distant-edits",
+        Description = keepFirstEdit
+            ? "Alternate ends after two persistent edits have opened a full gap buffer"
+            : "Insert and erase at each end of a two-million-character document",
         Iterations = 60,
         WarmupIterations = 5,
-        Setup = () => new TextDocument { Text = new string('a', 2_000_000) },
+        Setup = () =>
+        {
+            var document = new TextDocument { Text = new string('a', 2_000_000) };
+            if (keepFirstEdit)
+            {
+                document.Insert("x");
+                document.SetCaret(document.Buffer.Length);
+                document.Insert("b");
+                document.ClearHistory();
+            }
+            return document;
+        },
         Body = state =>
         {
             var document = (TextDocument)state;
@@ -819,9 +932,10 @@ public static class Scenarios
 
     private sealed record GradientState(Form Form, HeadlessGraphics Graphics);
 
-    private sealed class LongLineCacheState(SkiaTextMeasurer measurer)
+    private sealed class LongLineCacheState(ITextMeasurer measurer)
     {
-        public SkiaTextMeasurer Measurer { get; } = measurer;
+        public ITextMeasurer Measurer { get; } = measurer;
+        public List<WeakReference<TextLineLayout>> Probes { get; } = [];
         public int NextBatch { get; set; }
     }
 

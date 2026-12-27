@@ -38,10 +38,11 @@ internal sealed class DesignerService : IDisposable
     private readonly WindowEvents _windowEvents;
 
     private DesignerConnection? _connection;
+    private CancellationTokenSource? _starting;
     private string? _assemblyPath;
     private DateTime _assemblyStamp;
     private int _users;
-    private int _generation;
+    private volatile int _generation;
 
     public DesignerService(AsyncPackage package, DTE2 dte, OutputLog log)
     {
@@ -124,7 +125,7 @@ internal sealed class DesignerService : IDisposable
         string? path = ProjectOutput.ForActiveProject(_dte);
         DateTime stamp = path is not null && File.Exists(path) ? File.GetLastWriteTimeUtc(path) : default;
 
-        if (!force && _connection is { IsAlive: true } &&
+        if (!force && (_starting is not null || _connection is { IsAlive: true }) &&
             string.Equals(path, _assemblyPath, StringComparison.OrdinalIgnoreCase) && stamp == _assemblyStamp)
             return;
 
@@ -138,32 +139,43 @@ internal sealed class DesignerService : IDisposable
     {
         Stop();
 
-        int generation = ++_generation;
+        int generation = _generation;
+        var startup = new CancellationTokenSource();
+        _starting = startup;
 
         // starting waits for the process to connect: off the UI thread
         _package.JoinableTaskFactory.RunAsync(async () =>
         {
             await TaskScheduler.Default;
 
-            DesignerConnection connection;
-
+            DesignerConnection? connection = null;
+            Exception? failure = null;
             try
             {
-                connection = DesignerConnection.Start(_log.Write);
+                connection = await DesignerConnection.StartAsync(_log.Write, startup.Token).ConfigureAwait(false);
             }
             catch (Exception e)
             {
-                _log.Write(e.Message);
-                HostFailed?.Invoke(e.Message);
-                return;
+                failure = e;
             }
 
             await _package.JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (_starting == startup) _starting = null;
+            startup.Dispose();
 
-            // a newer start has begun meanwhile: this one is not wanted any more
+            // A rebuild or the last Release retires both successes and errors.
             if (generation != _generation || _users == 0)
             {
-                connection.Dispose();
+                if (connection is not null)
+                    _ = System.Threading.Tasks.Task.Run(connection.Dispose);
+                return;
+            }
+
+            if (connection is null)
+            {
+                string message = failure!.Message;
+                _log.Write(message);
+                HostFailed?.Invoke(message);
                 return;
             }
 
@@ -171,6 +183,7 @@ internal sealed class DesignerService : IDisposable
 
             connection.Received += message =>
             {
+                if (generation != _generation) return;
                 if (message is LogMessage log) _log.Write(log.Text);
                 Received?.Invoke(message);
             };
@@ -181,6 +194,7 @@ internal sealed class DesignerService : IDisposable
                     HostFailed?.Invoke("The previewer's host has stopped; see the ZeppelinForms output pane.");
             };
 
+            connection.StartReading();
             connection.Send(new HelloMessage(DesignerProtocol.Version, string.Empty));
 
             bool loading = assemblyPath is not null && File.Exists(assemblyPath);
@@ -208,6 +222,9 @@ internal sealed class DesignerService : IDisposable
 
     private void Stop()
     {
+        _generation++;
+        _starting?.Cancel();
+        _starting = null;
         DesignerConnection? old = _connection;
         _connection = null;
 
@@ -259,7 +276,6 @@ internal sealed class DesignerService : IDisposable
         _windowEvents.WindowActivated -= OnWindowActivated;
 
         _users = 0;
-        _connection?.Dispose();
-        _connection = null;
+        Stop();
     }
 }

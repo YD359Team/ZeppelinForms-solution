@@ -30,7 +30,7 @@ namespace ZeppelinForms.LanguageServer.Workspace;
 internal sealed partial class ProjectContext
 {
     private readonly Lock _sync = new();
-    private readonly Dictionary<string, (DateTime Stamp, string? Open, SyntaxTree Tree)> _trees = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (DateTime Stamp, string? Open, SyntaxTree Tree)> _trees = new(Documents.PathComparer);
 
     private ImmutableArray<MetadataReference> _references;
     private DateTime _referencesStamp;
@@ -56,7 +56,7 @@ internal sealed partial class ProjectContext
 
     private bool ImplicitUsings { get; }
 
-    private static readonly Dictionary<string, ProjectContext> Projects = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, ProjectContext> Projects = new(Documents.PathComparer);
 
     /// <summary>The project a file belongs to: the nearest .csproj above it. Null — none.</summary>
     public static ProjectContext? For(string file)
@@ -114,7 +114,7 @@ internal sealed partial class ProjectContext
         // a document open but not saved yet, so not on the disk
         foreach ((string path, string text) in documents.Under(Directory))
         {
-            if (additional.Any(a => a.Path.Equals(path, StringComparison.OrdinalIgnoreCase))) continue;
+            if (additional.Any(a => a.Path.Equals(path, Documents.PathComparison))) continue;
             if (path.EndsWith(".zfml", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".zss", StringComparison.OrdinalIgnoreCase))
                 additional.Add(new TextFile(path, text));
         }
@@ -136,7 +136,7 @@ internal sealed partial class ProjectContext
 
         lock (_sync)
         {
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seen = new HashSet<string>(Documents.PathComparer);
 
             foreach (string file in ProjectFiles("*.cs"))
             {

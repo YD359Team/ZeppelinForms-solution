@@ -1,0 +1,111 @@
+# macOS and iOS
+
+The experimental `ZeppelinForms.Apple` project embeds one form in an AppKit
+or UIKit view. The application owns the native window and event loop.
+
+The macOS deployment target is 15.0. The [native CI run](https://github.com/YD359Team/ZeppelinForms-solution/actions/runs/51554679850)
+used Xcode 26.0.1 on an Intel Mac for the desktop and iPhone simulator checks.
+On a Mac with Xcode and the .NET 10 SDK, build both targets from the repository root.
+
+```sh
+dotnet workload install macos ios
+dotnet build src/ZeppelinForms.Apple/ZeppelinForms.Apple.csproj -c Release
+```
+
+The sample lives in `examples/Apple`. Run it interactively with
+`dotnet build examples/Apple/AppleDemo.csproj -t:Run -f net10.0-macos`,
+or choose `net10.0-ios` for the iPhone simulator.
+
+On Intel and Apple Silicon the following checks launch the sample, wait for a native
+paint with a nonempty form and simulate a press interrupted by focus loss.
+They check that the next tap works, wait for a repaint after restoring the
+view and check Cyrillic input, emoji deletion and input while inactive.
+The macOS check constructs key events. The iOS check calls the view's
+`UIKeyInput` methods directly. Both verify that closing twice raises one
+`Closed` event and removes the form from `Form.OpenForms`.
+
+```sh
+bash examples/Apple/smoke.sh macos
+bash examples/Apple/smoke.sh ios
+```
+
+Reference the project from a .NET macOS or iOS application. Create the host
+on the main thread after native startup. Keep the platform and app with the
+view controller. The following example assumes a dedicated controller with
+no other content.
+
+```csharp
+using ZeppelinForms;
+using ZeppelinForms.Apple;
+using ZeppelinForms.Forms;
+using ZeppelinForms.Forms.Controls;
+
+private ApplePlatform? _platform;
+private App? _app;
+
+public override void ViewDidLoad()
+{
+    base.ViewDidLoad();
+    _platform = new ApplePlatform();
+    _app = new App(_platform)
+    {
+        MainForm = new Form { Content = new Button { Text = "Hello" } }
+    };
+    _platform.View.Frame = View.Bounds;
+    View.AddSubview(_platform.View);
+    _app.Run();
+}
+```
+
+Pin the view to the host's content area with native constraints or update
+its frame after resizing. On iOS, use the safe area for edge controls.
+
+Forward lifecycle changes on the main thread as in [AppleDemo](../../examples/Apple/Program.cs).
+The host assumes an active, visible view until told otherwise. Set the initial
+state before `Run()` if the window or scene starts inactive or hidden.
+
+| Host call | AppKit | UIKit |
+| --- | --- | --- |
+| `SetActive(false)` | DidResignKey | WillResignActive |
+| `SetActive(true)` | DidBecomeKey | DidBecomeActive |
+| `SetVisible(false)` | DidMiniaturize | DidEnterBackground |
+| `SetVisible(true)` | DidDeminiaturize | WillEnterForeground |
+
+Losing activation cancels pending presses. Visible windows keep animating.
+Hiding the view also pauses animations until it returns. Restoring visibility
+alone does not override an explicit `SetActive(false)`.
+
+Call `_platform?.Exit()` when permanently removing the host, before
+disposing its native view.
+
+## Keyboard input
+
+On macOS, make the view the first responder after showing the window with
+`window.MakeFirstResponder(platform.View)`. Clicking the view also gives
+it keyboard focus. AppKit supplies printable characters in the current
+layout. Arrow keys, Home, End, Page Up, Page Down, Tab, Return and deletion
+go through the form's keyboard handlers. Command maps to Control for
+editing shortcuts such as Select All, Copy, Paste and Undo.
+
+On iOS, focusing an editable field requests the on-screen keyboard.
+`SoftKeyboardKind` selects the keyboard layout. Moving focus to a button
+dismisses the keyboard. Set `Form.FocusOnShow = false` to wait for a tap.
+The view accepts committed text and Backspace through `UIKeyInput`.
+There is no marked-text composition or native selection interface yet.
+
+## Smoke checks
+
+- Type in the sample field. On macOS, select all with Command+A and
+  replace the text. On iOS, tap the button and check that the keyboard hides.
+
+- Resize the view and check that a button responds at its drawn location.
+- Drag from the button and release outside. On iOS, cancel a touch and check
+  that the next press works.
+- Switch away while pressing the button. Return and check that only a new
+  press can click it. Minimize or background the app during an animation,
+  then check that it resumes without jumping ahead.
+- Close the form during animation and verify that ticks stop.
+
+The first host covers drawing, primary pointer input, timers and plain text
+clipboard integration. Multiple windows, full IME support, native menus,
+drag and drop, accessibility and store packaging are still pending.

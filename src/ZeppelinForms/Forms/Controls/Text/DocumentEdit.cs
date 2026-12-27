@@ -87,10 +87,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        // composition replaces the selection, as typing does
-        if (text.Length > 0 && !IsComposing && SelectionLength > 0)
-            DeleteSelectionForComposition();
-
+        // A preview can be cancelled. Only committed input replaces the selection.
         _composition = text;
         _compositionCursor = Math.Clamp(cursor, 0, text.Length);
         InvalidateVisual();
@@ -103,15 +100,6 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         _composition = string.Empty;
         _compositionCursor = 0;
         InvalidateVisual();
-    }
-
-    private void DeleteSelectionForComposition()
-    {
-        int pos = SelectionStart;
-        int len = SelectionLength;
-        if (len <= 0) return;
-        _document.Text.DeleteSelection();
-        _layoutDirty = true;
     }
 
     protected override void OnLostFocus()
@@ -431,6 +419,12 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        if (IsComposing)
+        {
+            e.Handled = true;
+            return;
+        }
+
         bool ctrl = e.Modifiers.HasFlag(KeyModifiers.Control);
         bool shift = e.Modifiers.HasFlag(KeyModifiers.Shift);
 
@@ -467,19 +461,13 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
             case Key.A when ctrl:
                 _document.Text.SelectAll(); e.Handled = true; break;
             case Key.C when ctrl:
-                if (SelectionLength > 0) Clipboard.Current.SetText(_document.Text.SelectedText);
+                CopySelection();
                 e.Handled = true; break;
             case Key.X when ctrl && !IsReadOnly:
                 CutSelection();
                 e.Handled = true; break;
             case Key.V when ctrl && !IsReadOnly:
-                if (Clipboard.Current.GetText() is { Length: > 0 } paste)
-                {
-                    int pos = SelectionStart;
-                    int removed = SelectionLength;
-                    _document.Text.Insert(paste);
-                    _layoutDirty = true;
-                }
+                PasteText();
                 e.Handled = true; break;
             case Key.B when ctrl && !IsReadOnly:
                 ApplyStyle(_document.GetStyleAt(SelectionStart).WithBold());
@@ -709,7 +697,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
 
             g.Restore();
 
-            if (IsFocused && CaretVisible && SelectionLength == 0)
+            if (IsFocused && (IsComposing || (CaretVisible && SelectionLength == 0)))
                 DrawCaretOnPage(g, page, pageRect, contentX, contentY, font, lineHeight, visualStart, visualEnd);
 
             g.Restore();
@@ -766,7 +754,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         float contentX, float contentY, Font font, float lineHeight,
         int visualStart, int visualEnd)
     {
-        int caret = CaretIndex;
+        int caret = IsComposing ? SelectionStart : CaretIndex;
         if (caret < page.TextStart || caret > page.TextEnd) return;
 
         float y = contentY;
@@ -795,6 +783,7 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
         if (IsComposing)
         {
             float compW = TextMeasurer.Current.MeasureText(_composition, font).Width;
+            g.FillRectangle(new Rectangle(x, y, compW, caretLineHeight), PageBackground);
             g.DrawText(_composition, new Point(x, y), TextColor, font);
             g.DrawRectangle(new Rectangle(x, y + caretLineHeight - 2, Math.Max(2, compW), 1), TextColor, 1);
             x += TextMeasurer.Current.MeasureText(
@@ -888,8 +877,8 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
     private void CutSelection()
     {
         if (IsReadOnly || SelectionLength == 0) return;
-        Clipboard.Current.SetText(_document.Text.SelectedText);
-        _document.Text.DeleteSelection();
+        if (Clipboard.TrySetText(_document.Text.SelectedText))
+            _document.Text.DeleteSelection();
     }
 
     private void PasteText()

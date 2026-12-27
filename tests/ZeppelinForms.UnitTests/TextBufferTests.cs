@@ -11,6 +11,100 @@ namespace ZeppelinForms.UnitTests;
 public sealed class TextBufferTests
 {
     [Fact]
+    public void UndoRestoresTheSourceAndLetsTheNextEditMoveToTheOtherEnd()
+    {
+        string source = new('a', 100_000);
+        var document = new TextDocument { Text = source };
+        document.SetCaret(1);
+        document.SetCaret(4, extendSelection: true);
+        document.Insert("new");
+        string changed = document.Text;
+        document.Undo();
+        Assert.Same(source, document.Text);
+        Assert.Equal("anewa", changed[..5]);
+
+        document.SetCaret(source.Length - 1);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        document.Insert("!");
+        document.Backspace();
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(bytes < 85_000, $"Moving after undo allocated {bytes} bytes.");
+        Assert.Same(source, document.Text);
+    }
+
+    [Fact]
+    public void LocalTypingAndReadingAcrossAnEditDoNotCopyTheWholeDocument()
+    {
+        string source = new('a', 2_000_000);
+        var document = new TextDocument { Text = source };
+        document.SetCaret(1_000_000);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        document.Insert("x");
+        document.Insert("y");
+        document.Backspace();
+        string word = document.Buffer.Slice(999_998, 5).ToString();
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal("aaxaa", word);
+        Assert.True(allocated < 85_000, $"Local edits allocated {allocated} bytes.");
+        Assert.Equal(source.Insert(1_000_000, "x"), document.Text);
+    }
+
+    [Fact]
+    public void ReplacingAcrossBothEdgesKeepsBreaksAndSnapshotsUntilADistantEdit()
+    {
+        const int center = 50_000;
+        string source = new string('a', center) + "\nold\n" + new string('b', center);
+        var buffer = new GapTextBuffer(source);
+        buffer.Replace(center + 1, 3, "x\ny");
+        string first = buffer.Snapshot;
+        Assert.Same(first, buffer.Snapshot);
+        buffer.Replace(center + 2, 1, "👍🏽");
+        Assert.Equal(center, buffer.Previous(center + 1));
+        Assert.Equal(center + 2, buffer.Previous(center + 6));
+        Assert.Equal(center + 6, buffer.Next(center + 2));
+        Assert.Equal("\nx👍🏽y\n", buffer.Substring(center, 8));
+        Assert.Equal(2, buffer.BreakCount);
+        Assert.Equal(center + 7, buffer.IndexOf('\n', center + 1));
+        Assert.Equal(center, buffer.LastBreakBefore(center + 7));
+
+        buffer.Replace(center - 1, 10, "p\nq");
+        Assert.Equal(1, buffer.BreakCount);
+        Assert.Equal(center, buffer.IndexOf('\n'));
+        Assert.Equal(center, buffer.LastBreakBefore(buffer.Length));
+        Assert.Equal("ap\nqb", buffer.Slice(center - 2, 5).ToString());
+        buffer.Replace(1, 1, "start");
+        buffer.Replace(buffer.Length - 1, 1, "end");
+        Assert.Equal("astart" + new string('a', center - 3) + "p\nq" + new string('b', center - 2) + "end",
+            buffer.Snapshot);
+        Assert.Equal(source.Replace("old", "x\ny", StringComparison.Ordinal), first);
+    }
+
+    [Fact]
+    public void LocalEditsMatchAStringWhenTheEditOutgrowsItsBuffer()
+    {
+        var random = new Random(57);
+        string expected = new('a', 100_000);
+        var buffer = new GapTextBuffer(expected);
+        int position = 50_000;
+        for (int i = 0; i < 400; i++)
+        {
+            int start = position - random.Next(4);
+            int removed = random.Next(4);
+            string insertion = i % 3 == 0 ? "\nabc\n" : "123456";
+            buffer.Replace(start, removed, insertion);
+            expected = expected.Remove(start, removed).Insert(start, insertion);
+            position = start + insertion.Length;
+            Assert.Equal(expected.Length, buffer.Length);
+            Assert.Equal(expected.Substring(start - 10, 25), buffer.Slice(start - 10, 25).ToString());
+            Assert.Equal(expected.IndexOf('\n', start), buffer.IndexOf('\n', start));
+            Assert.Equal(expected.LastIndexOf('\n', position - 1), buffer.LastBreakBefore(position));
+            Assert.Equal(expected[position], buffer[position]);
+        }
+        Assert.Equal(expected, buffer.Snapshot);
+    }
+
+    [Fact]
     public void RandomEditsKeepLinesAndSnapshotsConsistent()
     {
         var random = new Random(57);

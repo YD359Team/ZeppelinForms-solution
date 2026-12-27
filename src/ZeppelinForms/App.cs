@@ -295,7 +295,7 @@ public partial class App
         new ZfSynchronizationContext(window));
 
         if (_platform is IAppLifecycle lifecycle)
-            AttachLifecycle(lifecycle);
+            AttachLifecycle(_platform, lifecycle);
 
         this.MainForm.Show();
 
@@ -313,18 +313,20 @@ public partial class App
         }
     }
 
-    private static void AttachLifecycle(IAppLifecycle lifecycle)
+    internal static void AttachLifecycle(IPlatform platform, IAppLifecycle lifecycle)
     {
         lifecycle.Paused += (_, _) =>
         {
             foreach (Form form in Form.OpenForms)
-                form.SuspendFrames();
+                if (ReferenceEquals(form.Platform, platform))
+                    form.SuspendFrames();
         };
 
         lifecycle.Resumed += (_, _) =>
         {
             foreach (Form form in Form.OpenForms)
-                form.ResumeFrames();
+                if (ReferenceEquals(form.Platform, platform))
+                    form.ResumeFrames();
         };
     }
 }

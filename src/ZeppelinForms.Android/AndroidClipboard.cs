@@ -12,7 +12,7 @@ namespace ZeppelinForms.Android;
 /// activity's: this object lives in the static Clipboard.Current, and holding
 /// the activity there kept every recreated activity alive for good.
 /// </remarks>
-public sealed class AndroidClipboard(Context context) : IClipboard
+public sealed class AndroidClipboard(Context context) : IClipboard, IClipboardWriter
 {
     private readonly Context _context = context.ApplicationContext ?? context;
 
@@ -30,12 +30,23 @@ public sealed class AndroidClipboard(Context context) : IClipboard
         return clip.GetItemAt(0)?.CoerceToText(_context);
     }
 
-    public void SetText(string text)
+    public void SetText(string text) => TrySetText(text);
+
+    public bool TrySetText(string text)
     {
-        if (Manager is not { } manager) return;
+        if (Manager is not { } manager) return false;
 
         // the label is visible in the system clipboard hints, so it's
         // a meaningful word rather than an empty string
-        manager.PrimaryClip = ClipData.NewPlainText("text", text);
+        try
+        {
+            manager.PrimaryClip = ClipData.NewPlainText("text", text);
+            return true;
+        }
+        catch (Java.Lang.SecurityException)
+        {
+            // A managed device may disallow writes across profiles.
+            return false;
+        }
     }
 }

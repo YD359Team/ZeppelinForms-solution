@@ -1,5 +1,4 @@
 ﻿using System.Globalization;
-using Android.Views;
 using Android.Views.InputMethods;
 using Java.Lang;
 using ZeppelinForms.Forms;
@@ -22,11 +21,11 @@ namespace ZeppelinForms.Android;
 /// </para>
 /// <para>
 /// Each call from the IME is one step of the UI loop, guarded by App.RunGuarded.
-/// Every one of them answers true either way: the IME only learns whether the
-/// connection is alive, and it is.
+/// RestartInput can leave callbacks queued for the previous field. A stale
+/// connection must never finish a word or delete text in its successor.
 /// </para>
 /// </remarks>
-internal sealed class ZeppelinInputConnection(View view, Form form)
+internal sealed class ZeppelinInputConnection(ZeppelinView view, Form form)
     : BaseInputConnection(view, fullEditor: false)
 {
     /// <summary>How many visible characters of composing text stand in the field
@@ -34,12 +33,19 @@ internal sealed class ZeppelinInputConnection(View view, Form form)
     /// before the next version goes in.</summary>
     private int _composing;
 
+    private readonly int _version = form.TextInputVersion;
+    private readonly ZeppelinView _view = view;
+    private readonly int _connectionVersion = view.InputConnectionVersion;
+    private bool IsCurrent => form.TextInputVersion == _version &&
+        _view.InputConnectionVersion == _connectionVersion && _view.IsInputTarget(form);
+
     /// <summary>The composition the form shows, for FinishComposingText to commit.</summary>
     private string _composingText = string.Empty;
 
     /// <summary>The final text: it replaces whatever is still being composed.</summary>
     public override bool CommitText(ICharSequence? text, int newCursorPosition)
     {
+        if (!IsCurrent) return false;
         string value = text?.ToString() ?? string.Empty;
 
         App.RunGuarded(() =>
@@ -73,6 +79,7 @@ internal sealed class ZeppelinInputConnection(View view, Form form)
     /// </remarks>
     public override bool SetComposingText(ICharSequence? text, int newCursorPosition)
     {
+        if (!IsCurrent) return false;
         string value = text?.ToString() ?? string.Empty;
 
         App.RunGuarded(() =>
@@ -95,6 +102,7 @@ internal sealed class ZeppelinInputConnection(View view, Form form)
     /// Shown as a composition, it is committed into the text now.</summary>
     public override bool FinishComposingText()
     {
+        if (!IsCurrent) return false;
         App.RunGuarded(() =>
         {
             if (_composingText.Length > 0 && form.FocusedAcceptsComposition)
@@ -111,6 +119,7 @@ internal sealed class ZeppelinInputConnection(View view, Form form)
     /// insert this": the erasing must be done, otherwise the word doubles.</summary>
     public override bool DeleteSurroundingText(int beforeLength, int afterLength)
     {
+        if (!IsCurrent) return false;
         App.RunGuarded(() =>
         {
             Press(Key.Backspace, beforeLength);
@@ -126,13 +135,12 @@ internal sealed class ZeppelinInputConnection(View view, Form form)
         // exactly the unit _composing is counted in
         Press(Key.Backspace, _composing);
 
-        foreach (char c in text)
-            form.OnTextInput(c);
+        if (IsCurrent) form.DeliverText(text, _version);
     }
 
     private void Press(Key key, int count)
     {
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < count && IsCurrent; i++)
         {
             form.OnKeyDown(key, KeyModifiers.None, false);
             form.OnKeyUp(key, KeyModifiers.None);

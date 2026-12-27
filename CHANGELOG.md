@@ -1,5 +1,55 @@
 # Changes
 
+## [0.22.0] Golden Gate Bridge
+
+### macOS and iOS
+
+- Embed one form in an AppKit or UIKit view with the experimental
+  `ZeppelinForms.Apple` project. The native application owns the window
+- Switching away cancels a press. Animations pause while the window is
+  minimized or the scene is in the background
+- Type in the sample text box on macOS and iOS. Use the arrow keys on macOS
+  or tap a field on iOS to bring up the on-screen keyboard
+
+### Android
+
+- When Android recreates an activity, its dialogs and main form close
+- Pausing one activity leaves animations in other activities running
+
+### Text editing
+
+- Typing the first few words in a large document no longer copies the
+  entire text into a writable buffer. Undoing those edits lets the next
+  change reuse the original text anywhere in the document
+- Switching fields during an IME commit no longer sends the rest of the
+  word to the next field. Leaving the window clears the unfinished preview
+- Android ignores edits from an old keyboard connection. Wayland drops
+  pending text when focus leaves, and the browser ignores a late composition end
+- Skia and GLES keep at most 1,048,576 UTF-16 units of line text each
+  per rendering thread, even when every line fits the individual limit
+- Cancel an input method composition or move focus away without losing
+  the selected text. In `RichTextBox` and `DocumentEdit`, undoing the
+  replacement brings back the formatting too
+- `TextBox` keeps both halves of an emoji typed as a UTF-16 pair
+- If the clipboard reports that it could not take the text, Cut leaves the
+  selection in place in `TextBox`, `RichTextBox`, `CodeEdit` and `DocumentEdit`
+- In the browser, copying still works inside the application when the page
+  has no access to the system clipboard
+
+### Editor extensions
+
+- Visual Studio drops completion lists and tooltips for text you have
+  already changed. Requests for other files can still run in parallel
+- Switching tabs in the same project lets the preview finish starting
+- Visual Studio reports the exit code if the preview host stops before
+  connecting. Switching projects or closing the last preview cancels startup
+- In Visual Studio, point at a truncated preview status to read the full message.
+  Closing the tool window releases the picture and stops its timers
+- On Linux, the language server keeps `View.zfml` and `view.zfml` separate
+  while you edit them
+- Closing a markup or style sheet file clears its diagnostics. A background
+  check that finishes later can no longer put old errors back in the list
+
 ## [0.21.1] Quality and regression fixes
 
 ### CodeEdit
