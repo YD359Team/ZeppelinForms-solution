@@ -26,8 +26,15 @@ internal sealed class GapTextBuffer(string initial)
 
         internal int Length => Start + Count + (Source.Length - End);
 
+        internal bool MatchesSource => Count == End - Start &&
+            Text.AsSpan(0, Count).SequenceEqual(Source.AsSpan(Start, Count));
+
         internal bool TryReplace(int start, int removed, string insertion, int length)
         {
+            // Undo or Backspace can restore the original string. In that case
+            // the same small buffer can serve the next edit anywhere.
+            if (Count == 0 && Start == End) Start = End = start;
+
             if (start > Start + Count || start + removed < Start || length < Source.Length / 2)
                 return false;
 
@@ -205,7 +212,14 @@ internal sealed class GapTextBuffer(string initial)
 
         if (_local?.TryReplace(start, removed, insertion, length) == true)
         {
-            _snapshot = null;
+            if (_local.MatchesSource)
+            {
+                _snapshot = _local.Source;
+                _local.Count = 0;
+                _local.End = _local.Start;
+            }
+            else
+                _snapshot = null;
             return;
         }
 

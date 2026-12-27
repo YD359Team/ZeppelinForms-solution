@@ -11,6 +11,28 @@ namespace ZeppelinForms.UnitTests;
 public sealed class TextBufferTests
 {
     [Fact]
+    public void UndoRestoresTheSourceAndLetsTheNextEditMoveToTheOtherEnd()
+    {
+        string source = new('a', 100_000);
+        var document = new TextDocument { Text = source };
+        document.SetCaret(1);
+        document.SetCaret(4, extendSelection: true);
+        document.Insert("new");
+        string changed = document.Text;
+        document.Undo();
+        Assert.Same(source, document.Text);
+        Assert.Equal("anewa", changed[..5]);
+
+        document.SetCaret(source.Length - 1);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        document.Insert("!");
+        document.Backspace();
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(bytes < 85_000, $"Moving after undo allocated {bytes} bytes.");
+        Assert.Same(source, document.Text);
+    }
+
+    [Fact]
     public void LocalTypingAndReadingAcrossAnEditDoNotCopyTheWholeDocument()
     {
         string source = new('a', 2_000_000);

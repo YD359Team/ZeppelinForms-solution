@@ -19,7 +19,8 @@
 ### Text editing
 
 - Typing the first few words in a large document no longer copies the
-  entire text into a writable buffer
+  entire text into a writable buffer. Undoing those edits lets the next
+  change reuse the original text anywhere in the document
 - Switching fields during an IME commit no longer sends the rest of the
   word to the next field. Leaving the window clears the unfinished preview
 - Android ignores edits from an old keyboard connection. Wayland drops

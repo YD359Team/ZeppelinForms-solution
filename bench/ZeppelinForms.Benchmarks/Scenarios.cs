@@ -49,6 +49,8 @@ public static class Scenarios
         FirstDocumentEdit(2_000_000),
         FirstLocalEdits(),
         DistantDocumentEdits(),
+        DistantDocumentEdits(keepFirstEdit: true),
+        FirstDistantEdit(),
         RenderCodeEdit(100),
         RenderCodeEdit(50_000),
         ShiftSyntaxTokens(100),
@@ -566,13 +568,43 @@ public static class Scenarios
         },
     };
 
-    private static Benchmark DistantDocumentEdits() => new()
+    private static Benchmark FirstDistantEdit() => new()
     {
-        Name = "text.distant-edits",
-        Description = "Insert and erase at each end of a two-million-character document",
+        Name = "text.first-distant-edit",
+        Description = "Keep the first insertion and make a second edit at the other end of a fresh document",
+        Iterations = 30,
+        WarmupIterations = 3,
+        Setup = () => new string('a', 2_000_000),
+        Body = state =>
+        {
+            var document = new TextDocument { Text = (string)state };
+            document.SetCaret(1);
+            document.Insert("x");
+            document.SetCaret(document.Buffer.Length - 1);
+            document.Insert("y");
+        },
+    };
+
+    private static Benchmark DistantDocumentEdits(bool keepFirstEdit = false) => new()
+    {
+        Name = keepFirstEdit ? "text.distant-edits-modified" : "text.distant-edits",
+        Description = keepFirstEdit
+            ? "Alternate ends after two persistent edits have opened a full gap buffer"
+            : "Insert and erase at each end of a two-million-character document",
         Iterations = 60,
         WarmupIterations = 5,
-        Setup = () => new TextDocument { Text = new string('a', 2_000_000) },
+        Setup = () =>
+        {
+            var document = new TextDocument { Text = new string('a', 2_000_000) };
+            if (keepFirstEdit)
+            {
+                document.Insert("x");
+                document.SetCaret(document.Buffer.Length);
+                document.Insert("b");
+                document.ClearHistory();
+            }
+            return document;
+        },
         Body = state =>
         {
             var document = (TextDocument)state;
