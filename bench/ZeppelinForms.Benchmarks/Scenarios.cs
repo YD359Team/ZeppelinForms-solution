@@ -28,6 +28,8 @@ public static class Scenarios
         RenderTextHeavy(),
         Wireframe(false),
         Wireframe(true),
+        VertexMarkers(false),
+        VertexMarkers(true),
         MeasureText(),
         ImageRetention(),
         FontFallbackRetention(),
@@ -294,6 +296,32 @@ public static class Scenarios
             else
                 for (int i = 0; i < points.Length; i += 2)
                     scene.Graphics.DrawLine(points[i], points[i + 1], Colors.Black, 1);
+            scene.Surface.Canvas.Flush();
+        },
+    };
+
+    private static Benchmark VertexMarkers(bool batched) => new()
+    {
+        Name = batched ? "render.markers.batch" : "render.markers.scalar",
+        Description = "Draw 4097 round vertex markers on a projected grid",
+        Iterations = 100,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            SKSurface surface = Scenes.CreateSurface(1024, 1024);
+            var points = new Point[4097];
+            for (int i = 0; i < points.Length; i++)
+                points[i] = new Point(4 + i % 64 * 16, 4 + i / 64 * 15);
+            return new WireframeState(surface, new SkiaGraphics(surface.Canvas), points);
+        },
+        Body = state =>
+        {
+            var scene = (WireframeState)state;
+            if (batched)
+                scene.Graphics.DrawPoints(scene.Points, Colors.Black, 4);
+            else
+                foreach (Point point in scene.Points)
+                    scene.Graphics.FillEllipse(new Rectangle(point.X - 2, point.Y - 2, 4, 4), Colors.Black);
             scene.Surface.Canvas.Flush();
         },
     };

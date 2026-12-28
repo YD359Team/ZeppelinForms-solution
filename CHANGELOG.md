@@ -4,6 +4,8 @@
 
 ### Drawing
 
+- Draw vertex markers, lists of rectangles and indexed 2D faces with
+  `DrawPoints`, `FillRectangles` and `FillTriangles`
 - Draw a wireframe or grid with `Graphics.DrawLines`. Each pair of points
   draws a separate segment. Skia groups up to 64 lines per native call
 

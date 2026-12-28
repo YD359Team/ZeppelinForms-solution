@@ -19,6 +19,22 @@ An empty span is valid. An odd count throws before drawing anything.
 Skia submits groups of 64 segments together. Other renderers inherit a loop
 over `DrawLine` unless they supply their own implementation.
 
+## Vertices and faces
+
+```csharp
+ReadOnlySpan<Point> vertices = [new(10, 10), new(90, 10), new(90, 80), new(10, 80)];
+g.FillTriangles(vertices, [0, 1, 2, 0, 2, 3], fill);
+g.DrawPoints(vertices, Colors.Black, 5);
+g.FillRectangles([new Rectangle(8, 8, 4, 4), new Rectangle(88, 78, 4, 4)], selection);
+```
+
+The last argument to `DrawPoints` is the diameter of a round marker. Skia
+submits blocks of 128 markers and reuses a single paint for a rectangle list.
+`FillTriangles` validates every index before filling each triangle separately
+with `FillPolygon`. It preserves draw order and uses the caller's projected 2D
+positions. Adjacent antialiased triangles can show seams. Use a single polygon
+for a continuous flat shape.
+
 ## Drawing in a control
 
 ```csharp

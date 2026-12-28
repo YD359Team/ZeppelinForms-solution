@@ -225,6 +225,15 @@ public sealed class SkiaGraphics : Graphics
     public override void Clear(Color color) =>
     _canvas.Clear(new SKColor(color.R, color.G, color.B, color.A));
 
+    public override void FillRectangles(ReadOnlySpan<Rectangle> rectangles, Color color)
+    {
+        if (rectangles.IsEmpty) return;
+
+        SKPaint paint = FillPaint(color);
+        foreach (Rectangle rect in rectangles)
+            _canvas.DrawRect(new SKRect(rect.X, rect.Y, rect.Right, rect.Bottom), paint);
+    }
+
     public override void FillRectangle(Rectangle rect, Color color)
     {
         SKPaint paint = FillPaint(color);
@@ -361,6 +370,23 @@ public sealed class SkiaGraphics : Graphics
         if (points.IsEmpty) return;
 
         SKPaint paint = StrokePaint(color, width, SKStrokeCap.Round);
+        DrawBlocks(ref points, SKPointMode.Lines, paint);
+        for (int i = 0; i < points.Length; i += 2)
+            _canvas.DrawLine(points[i].X, points[i].Y, points[i + 1].X, points[i + 1].Y, paint);
+    }
+
+    public override void DrawPoints(ReadOnlySpan<Point> points, Color color, float diameter)
+    {
+        if (points.IsEmpty || !(diameter > 0)) return;
+
+        SKPaint paint = StrokePaint(color, diameter, SKStrokeCap.Round);
+        DrawBlocks(ref points, SKPointMode.Points, paint);
+        foreach (Point point in points)
+            _canvas.DrawPoint(point.X, point.Y, paint);
+    }
+
+    private void DrawBlocks(ref ReadOnlySpan<Point> points, SKPointMode mode, SKPaint paint)
+    {
         const int block = 128;
         while (points.Length >= block)
         {
@@ -368,12 +394,9 @@ public sealed class SkiaGraphics : Graphics
             for (int i = 0; i < block; i++)
                 batch[i] = new SKPoint(points[i].X, points[i].Y);
 
-            _canvas.DrawPoints(SKPointMode.Lines, batch, paint);
+            _canvas.DrawPoints(mode, batch, paint);
             points = points[block..];
         }
-
-        for (int i = 0; i < points.Length; i += 2)
-            _canvas.DrawLine(points[i].X, points[i].Y, points[i + 1].X, points[i + 1].Y, paint);
     }
 
     public override void DrawPolyline(ReadOnlySpan<Point> points, Color color, float width)

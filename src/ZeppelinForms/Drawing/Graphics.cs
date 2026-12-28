@@ -121,6 +121,47 @@ public abstract class Graphics
             DrawLine(points[i], points[i + 1], color, width);
     }
 
+    /// <summary>Draws round markers centered on the supplied points.
+    /// A nonpositive diameter draws nothing.</summary>
+    public virtual void DrawPoints(ReadOnlySpan<Point> points, Color color, float diameter)
+    {
+        if (!(diameter > 0)) return;
+
+        float radius = diameter / 2;
+        foreach (Point point in points)
+            FillEllipse(new Rectangle(point.X - radius, point.Y - radius, diameter, diameter), color);
+    }
+
+    /// <summary>Fills rectangles in order, preserving overlap for translucent colors.</summary>
+    public virtual void FillRectangles(ReadOnlySpan<Rectangle> rectangles, Color color)
+    {
+        foreach (Rectangle rect in rectangles)
+            FillRectangle(rect, color);
+    }
+
+    /// <summary>Draws independent triangles in index order. Each group of three
+    /// zero-based indices refers to points in the same vertex span.</summary>
+    /// <exception cref="ArgumentException">An incomplete triangle or an invalid vertex index.</exception>
+    public virtual void FillTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<int> indices, Color color)
+    {
+        if (indices.Length % 3 != 0)
+            throw new ArgumentException("Each triangle needs three indices.", nameof(indices));
+
+        // Validate the entire mesh before drawing, even when the last face is invalid.
+        foreach (int index in indices)
+            if ((uint)index >= (uint)vertices.Length)
+                throw new ArgumentException("An index is outside the vertex span.", nameof(indices));
+
+        Span<Point> triangle = stackalloc Point[3];
+        for (int i = 0; i < indices.Length; i += 3)
+        {
+            triangle[0] = vertices[indices[i]];
+            triangle[1] = vertices[indices[i + 1]];
+            triangle[2] = vertices[indices[i + 2]];
+            FillPolygon(triangle, color);
+        }
+    }
+
     public abstract void DrawPolyline(ReadOnlySpan<Point> points, Color color, float width);
 
     /// <summary>A cubic Bézier curve from <paramref name="start"/> to <paramref name="end"/>,
