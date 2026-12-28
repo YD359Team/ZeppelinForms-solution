@@ -26,6 +26,8 @@ public static class Scenarios
         ScrollVirtualized(),
         RenderBusinessForm(),
         RenderTextHeavy(),
+        SplitCanvas(false),
+        SplitCanvas(true),
         Wireframe(false),
         Wireframe(true),
         VertexMarkers(false),
@@ -266,6 +268,52 @@ public static class Scenarios
             images.Surface.Canvas.Flush();
         },
         Report = _ => $"uploads {SkiaDiagnostics.ImagesUploaded}",
+    };
+
+    private static Benchmark SplitCanvas(bool clipped) => new()
+    {
+        Name = clipped ? "render.split-canvas.clipped" : "render.split-canvas.full",
+        Description = "Two 1024-vertex views with only the second view changing",
+        Iterations = 100,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            var points = new Point[1024];
+            for (int i = 0; i < points.Length; i++)
+                points[i] = new Point(6 + i % 32 * 14, 6 + i / 32 * 14);
+            var left = new DrawingCanvas();
+            var right = new DrawingCanvas();
+            left.Paint += (_, e) => e.Graphics.DrawPoints(points, Colors.Black, 5);
+            int phase = 0;
+            right.Paint += (_, e) =>
+            {
+                phase = (phase + 1) % 32;
+                e.Graphics.Translate(phase, 0);
+                e.Graphics.DrawPoints(points, Colors.Black, 5);
+            };
+            var split = new SplitContainer { First = left, Second = right };
+            var form = new Form { Size = new Size(1024, 512), Content = split };
+            new HeadlessPlatform(registerServices: false).CreateWindow(form);
+            form.UpdateLayout();
+            var scene = new Scene
+            {
+                Form = form, Surface = Scenes.CreateSurface(1024, 512),
+                Width = 1024, Height = 512, ElementCount = 3,
+            };
+            FormRenderer.Render(form, new SkiaGraphics(scene.Canvas));
+            form.TakeDirtyRegion();
+            return scene;
+        },
+        Body = state =>
+        {
+            var scene = (Scene)state;
+            var split = (SplitContainer)scene.Form.Content!;
+            var right = (DrawingCanvas)split.Second!;
+            right.RequestRedraw(right.ContentBounds);
+            Rectangle? dirty = scene.Form.TakeDirtyRegion();
+            FormRenderer.Render(scene.Form, new SkiaGraphics(scene.Canvas), clip: clipped ? dirty : null);
+            scene.Canvas.Flush();
+        },
     };
 
     private sealed record WireframeState(SKSurface Surface, SkiaGraphics Graphics, Point[] Points);

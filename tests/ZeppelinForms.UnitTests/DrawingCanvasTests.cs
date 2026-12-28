@@ -96,6 +96,35 @@ public class DrawingCanvasTests
         finally { form.PlatformWindow!.Close(); }
     }
 
+    [Fact]
+    public void RepaintingTheSecondViewportDoesNotDrawTheFirst()
+    {
+        var left = new DrawingCanvas();
+        var right = new DrawingCanvas();
+        var split = new SplitContainer { First = left, Second = right };
+        var form = new Form { Size = new Size(800, 360), Content = split };
+        var window = new HeadlessPlatform().CreateWindow(form);
+        try
+        {
+            var g = new HeadlessGraphics();
+            FormRenderer.Render(form, g);
+            form.TakeDirtyRegion();
+            int leftPaints = 0, rightPaints = 0;
+            left.Paint += (_, _) => leftPaints++;
+            right.Paint += (_, _) => rightPaints++;
+            right.RequestRedraw(right.ContentBounds);
+            Rectangle? region = form.TakeDirtyRegion();
+            Assert.NotNull(region);
+            FormRenderer.Render(form, g, clip: region);
+            Assert.Equal(0, leftPaints);
+            Assert.Equal(1, rightPaints);
+            FormRenderer.Render(form, g);
+            Assert.Equal(1, leftPaints);
+            Assert.Equal(2, rightPaints);
+        }
+        finally { window.Close(); }
+    }
+
     private sealed class Recorder : HeadlessGraphics
     {
         public int Depth { get; private set; }
