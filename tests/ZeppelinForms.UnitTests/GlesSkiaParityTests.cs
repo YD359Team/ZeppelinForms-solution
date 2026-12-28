@@ -218,6 +218,29 @@ public sealed class GlesSkiaParityTests : IClassFixture<SnapshotFixture>, IClass
     }
 
     [Fact]
+    public void UpdatingATexturePreservesEarlierDrawsInTheSameBatch()
+    {
+        var bitmap = new WritableBitmap(4, 4);
+        byte[] white = new byte[64];
+        Array.Fill(white, byte.MaxValue);
+        bitmap.UpdatePixels(white);
+        Image frame = _gl.Render(8, 4, g =>
+        {
+            g.DrawImage(new Rectangle(0, 0, 4, 4), bitmap.Image);
+            bitmap.UpdatePixels(1, 1, 1, 2, [255, 0, 0, 255, 0, 255, 0, 255]);
+            g.DrawImage(new Rectangle(4, 0, 4, 4), bitmap.Image);
+        });
+
+        static byte[] Pixel(Image image, int x, int y) =>
+            image.Pixels.AsSpan((y * image.Width + x) * 4, 4).ToArray();
+
+        Assert.Equal(new byte[] { 255, 255, 255, 255 }, Pixel(frame, 1, 1));
+        Assert.Equal(new byte[] { 255, 0, 0, 255 }, Pixel(frame, 5, 1));
+        Assert.Equal(new byte[] { 0, 255, 0, 255 }, Pixel(frame, 5, 2));
+        Assert.Equal(new byte[] { 255, 255, 255, 255 }, Pixel(frame, 6, 2));
+    }
+
+    [Fact]
     public void TextMatches()
     {
         Font big = Inter.WithSize(24);

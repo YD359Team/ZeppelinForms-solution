@@ -1,4 +1,11 @@
 #nullable enable
+ZeppelinForms.Drawing.Imaging.WritableBitmap
+ZeppelinForms.Drawing.Imaging.WritableBitmap.Height.get -> int
+ZeppelinForms.Drawing.Imaging.WritableBitmap.Image.get -> ZeppelinForms.Drawing.Imaging.Image!
+ZeppelinForms.Drawing.Imaging.WritableBitmap.UpdatePixels(System.ReadOnlySpan<byte> pixels) -> void
+ZeppelinForms.Drawing.Imaging.WritableBitmap.UpdatePixels(int x, int y, int width, int height, System.ReadOnlySpan<byte> pixels, int stride = 0) -> void
+ZeppelinForms.Drawing.Imaging.WritableBitmap.Width.get -> int
+ZeppelinForms.Drawing.Imaging.WritableBitmap.WritableBitmap(int width, int height) -> void
 ZeppelinForms.Forms.Controls.Text.CodeEdit.CollapseAllFolds() -> void
 override ZeppelinForms.Forms.Controls.Text.CodeEdit.OnMouseExit(ZeppelinForms.Input.Mouse.MouseMoveEventArgs! e) -> void
 override ZeppelinForms.Forms.Controls.Text.CodeEdit.OnPointerCanceled(ZeppelinForms.Input.Pointer.PointerCancelEventArgs! e) -> void

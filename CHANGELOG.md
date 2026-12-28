@@ -4,6 +4,8 @@
 
 ### Drawing
 
+- Update an image or a rectangular tile through `WritableBitmap.UpdatePixels`.
+  Keep the same `Image` assigned while the pixels change
 - Draw vertex markers, lists of rectangles and indexed 2D faces with
   `DrawPoints`, `FillRectangles` and `FillTriangles`
 - Draw a wireframe or grid with `Graphics.DrawLines`. Each pair of points

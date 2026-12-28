@@ -708,7 +708,32 @@ internal sealed unsafe class GlesRenderer : IDisposable
     /// so a picture drawn small stays smooth. It lives as long as the picture does.</summary>
     public ImageTexture Texture(Image image)
     {
-        if (_images.TryGetValue(image, out ImageTexture? cached)) return cached;
+        if (_images.TryGetValue(image, out ImageTexture? cached))
+        {
+            if (image.SourceBitmap is { } bitmap && cached.Version != bitmap.Version)
+            {
+                // Earlier quads in this batch must sample the old pixels.
+                Flush();
+                PixelPatch patch = bitmap.ChangesSince(cached.Version);
+                _gl.ActiveTexture(Gl.GL_TEXTURE0);
+                _gl.BindTexture(Gl.GL_TEXTURE_2D, cached.Id);
+                _appliedValid = false;
+                _gl.PixelStorei(Gl.GL_UNPACK_ROW_LENGTH, image.Width);
+                try
+                {
+                    fixed (byte* pixels = image.Pixels)
+                        _gl.TexSubImage2D(Gl.GL_TEXTURE_2D, 0, patch.X, patch.Y, patch.Width, patch.Height,
+                            Gl.GL_RGBA, Gl.GL_UNSIGNED_BYTE, pixels + (patch.Y * image.Width + patch.X) * 4);
+                }
+                finally
+                {
+                    _gl.PixelStorei(Gl.GL_UNPACK_ROW_LENGTH, 0);
+                }
+                _gl.GenerateMipmap(Gl.GL_TEXTURE_2D);
+                cached.Version = bitmap.Version;
+            }
+            return cached;
+        }
 
         uint id = _gl.GenTexture();
 
@@ -721,7 +746,7 @@ internal sealed unsafe class GlesRenderer : IDisposable
         _gl.GenerateMipmap(Gl.GL_TEXTURE_2D);
         SetFiltering(Gl.GL_LINEAR_MIPMAP_LINEAR, Gl.GL_LINEAR, Gl.GL_CLAMP_TO_EDGE);
 
-        var texture = new ImageTexture(id, image.Width, image.Height, _orphans);
+        var texture = new ImageTexture(id, image.Width, image.Height, _orphans) { Version = image.SourceBitmap?.Version ?? 0 };
         _images.AddOrUpdate(image, texture);
 
         // the batch's picture binding is stale now
@@ -1056,6 +1081,8 @@ internal sealed class ImageTexture(uint id, int width, int height, ConcurrentQue
     public uint Id { get; } = id;
     public int Width { get; } = width;
     public int Height { get; } = height;
+
+    public long Version { get; set; }
 
     ~ImageTexture() => orphans.Enqueue(Id);
 }

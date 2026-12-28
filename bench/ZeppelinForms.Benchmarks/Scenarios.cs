@@ -31,6 +31,8 @@ public static class Scenarios
         VertexMarkers(false),
         VertexMarkers(true),
         MeasureText(),
+        BitmapUpdates(false),
+        BitmapUpdates(true),
         ImageRetention(),
         FontFallbackRetention(),
         TextChurn(),
@@ -322,6 +324,35 @@ public static class Scenarios
             else
                 foreach (Point point in scene.Points)
                     scene.Graphics.FillEllipse(new Rectangle(point.X - 2, point.Y - 2, 4, 4), Colors.Black);
+            scene.Surface.Canvas.Flush();
+        },
+    };
+
+    private sealed record BitmapState(SKSurface Surface, SkiaGraphics Graphics, WritableBitmap Bitmap, byte[] Data);
+
+    private static Benchmark BitmapUpdates(bool partialUpdate) => new()
+    {
+        Name = partialUpdate ? "render.bitmap.patch" : "render.bitmap.full",
+        Description = "Change a 64 by 64 square and draw a 1024 by 1024 image",
+        Iterations = 100,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            SKSurface surface = Scenes.CreateSurface(1024, 1024);
+            var data = new byte[partialUpdate ? 64 * 64 * 4 : 1024 * 1024 * 4];
+            return new BitmapState(surface, new SkiaGraphics(surface.Canvas), new WritableBitmap(1024, 1024), data);
+        },
+        Body = state =>
+        {
+            var scene = (BitmapState)state;
+            int stride = partialUpdate ? 256 : 4096;
+            for (int row = 0; row < 64; row++)
+                scene.Data.AsSpan(row * stride, 256).Fill((byte)(255 - scene.Data[row * stride]));
+            if (partialUpdate)
+                scene.Bitmap.UpdatePixels(0, 0, 64, 64, scene.Data);
+            else
+                scene.Bitmap.UpdatePixels(scene.Data);
+            scene.Graphics.DrawImage(new Rectangle(0, 0, 1024, 1024), scene.Bitmap.Image);
             scene.Surface.Canvas.Flush();
         },
     };

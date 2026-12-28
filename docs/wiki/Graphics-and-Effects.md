@@ -35,6 +35,35 @@ with `FillPolygon`. It preserves draw order and uses the caller's projected 2D
 positions. Adjacent antialiased triangles can show seams. Use a single polygon
 for a continuous flat shape.
 
+## Updating pixels
+
+Keep a `WritableBitmap` from `ZeppelinForms.Drawing.Imaging` in a field.
+Its `Image` stays the same when pixels change. The initial contents are transparent.
+
+```csharp
+private readonly WritableBitmap _preview = new(640, 480);
+
+public void UpdateTile(ReadOnlySpan<byte> rgba, int stride)
+{
+    _preview.UpdatePixels(16, 8, 32, 32, rgba, stride);
+    InvalidateVisual();
+}
+
+protected override void DrawContent(Graphics g) =>
+    g.DrawImage(ContentBounds, _preview.Image);
+```
+
+Supply premultiplied RGBA bytes, top row first. The first source pixel goes
+to the specified destination coordinates. Stride counts bytes between rows.
+Omit it for tightly packed tiles. Use `_preview.UpdatePixels(rgba)` for a
+complete tightly packed frame. Perform updates on the drawing thread and
+request a repaint afterwards. Writing directly to `Image.Pixels` bypasses
+cache tracking.
+
+Skia and GLES track changes independently. The next draw can upload one tile.
+If several updates accumulated since the last draw, that renderer refreshes
+the whole image. GLES regenerates the mipmaps after a change.
+
 ## Drawing in a control
 
 ```csharp

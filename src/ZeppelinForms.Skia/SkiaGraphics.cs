@@ -131,8 +131,84 @@ public sealed class SkiaGraphics : Graphics
     /// </remarks>
     public SKCanvas Canvas => _canvas;
 
+    // Mutable snapshots belong to the drawing thread. Replacing a snapshot
+    // must not dispose an image another window is using on a different thread.
+    [ThreadStatic]
+    private static System.Runtime.CompilerServices.ConditionalWeakTable<Image, BitmapCache>? _bitmaps;
+
+    private sealed class BitmapCache
+    {
+        private SKImage? _snapshot;
+        private SKSurface? _surface;
+        private long _version;
+
+        public SKImage Get(WritableBitmap bitmap)
+        {
+            if (_snapshot is not null && _version == bitmap.Version) return _snapshot;
+
+            Image image = bitmap.Image;
+            PixelPatch patch = bitmap.ChangesSince(_version);
+            var info = new SKImageInfo(image.Width, image.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
+            if (_snapshot is null || (patch.Width == image.Width && patch.Height == image.Height))
+            {
+                SKImage next = SKImage.FromPixelCopy(info, image.Pixels, info.RowBytes)
+                    ?? throw new InvalidOperationException("Could not upload the bitmap.");
+                _snapshot?.Dispose();
+                _surface?.Dispose();
+                _surface = null;
+                _snapshot = next;
+            }
+            else
+            {
+                using var paint = new SKPaint { BlendMode = SKBlendMode.Src };
+                using SKImage tile = CopyPatch(image, patch);
+                if (_surface is null)
+                {
+                    _surface = SKSurface.Create(info)
+                        ?? throw new InvalidOperationException("Could not create the bitmap surface.");
+                    _surface.Canvas.DrawImage(_snapshot, new SKRect(0, 0, image.Width, image.Height),
+                        SKSamplingOptions.Default, paint);
+                }
+
+                // Release our reference before writing so Skia can reuse the
+                // raster storage. Src also replaces pixels that became transparent.
+                _snapshot.Dispose();
+                _snapshot = null;
+                var target = new SKRect(patch.X, patch.Y, patch.X + patch.Width, patch.Y + patch.Height);
+                _surface.Canvas.DrawImage(tile, target, SKSamplingOptions.Default, paint);
+                _snapshot = _surface.Snapshot() ?? throw new InvalidOperationException("Could not snapshot the bitmap.");
+            }
+
+            _version = bitmap.Version;
+            Interlocked.Increment(ref _imagesUploaded);
+            return _snapshot;
+        }
+
+        private static SKImage CopyPatch(Image image, PixelPatch patch)
+        {
+            var info = new SKImageInfo(patch.Width, patch.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
+            byte[] buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(info.RowBytes * patch.Height);
+            try
+            {
+                for (int row = 0; row < patch.Height; row++)
+                    Buffer.BlockCopy(image.Pixels, ((patch.Y + row) * image.Width + patch.X) * 4,
+                        buffer, row * info.RowBytes, info.RowBytes);
+
+                return SKImage.FromPixelCopy(info, buffer, info.RowBytes)
+                    ?? throw new InvalidOperationException("Could not upload the bitmap patch.");
+            }
+            finally
+            {
+                System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
+            }
+        }
+    }
+
     private static SKImage GetOrCreate(Image image)
     {
+        if (image.SourceBitmap is { } bitmap)
+            return (_bitmaps ??= new()).GetValue(image, static _ => new BitmapCache()).Get(bitmap);
+
         if (!ImageCache.TryGetValue(image, out SKImage? cached))
         {
             var info = new SKImageInfo(image.Width, image.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
