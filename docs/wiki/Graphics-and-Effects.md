@@ -35,6 +35,25 @@ with `FillPolygon`. It preserves draw order and uses the caller's projected 2D
 positions. Adjacent antialiased triangles can show seams. Use a single polygon
 for a continuous flat shape.
 
+## Local coordinates
+
+`PushTransform` accepts a `System.Numerics.Matrix3x2`. Inner transforms
+apply first. A using block restores both the previous matrix and clip on exit.
+
+```csharp
+var view = Matrix3x2.CreateScale(zoom) * Matrix3x2.CreateTranslation(panX, panY);
+using (g.PushTransform(view))
+{
+    g.DrawLines(edges, Colors.Black, 1);
+    g.DrawPoints(vertices, Colors.Black, 3);
+}
+```
+
+For picking, invert the same view matrix. If `Matrix3x2.Invert(view, out var inverse)`
+succeeds, `Vector2.Transform(pointer, inverse)` maps a point from the parent
+drawing coordinates back into the scene. The drawing scope does not change
+control layout or pointer events.
+
 ## Updating pixels
 
 Keep a `WritableBitmap` from `ZeppelinForms.Drawing.Imaging` in a field.

@@ -1,4 +1,5 @@
 #nullable enable
+ZeppelinForms.Drawing.Graphics.PushTransform(System.Numerics.Matrix3x2 matrix) -> ZeppelinForms.Drawing.TransformScope
 ZeppelinForms.Drawing.Imaging.WritableBitmap
 ZeppelinForms.Drawing.Imaging.WritableBitmap.Height.get -> int
 ZeppelinForms.Drawing.Imaging.WritableBitmap.Image.get -> ZeppelinForms.Drawing.Imaging.Image!
@@ -6,11 +7,15 @@ ZeppelinForms.Drawing.Imaging.WritableBitmap.UpdatePixels(System.ReadOnlySpan<by
 ZeppelinForms.Drawing.Imaging.WritableBitmap.UpdatePixels(int x, int y, int width, int height, System.ReadOnlySpan<byte> pixels, int stride = 0) -> void
 ZeppelinForms.Drawing.Imaging.WritableBitmap.Width.get -> int
 ZeppelinForms.Drawing.Imaging.WritableBitmap.WritableBitmap(int width, int height) -> void
+ZeppelinForms.Drawing.TransformScope
+ZeppelinForms.Drawing.TransformScope.Dispose() -> void
+ZeppelinForms.Drawing.TransformScope.TransformScope() -> void
 ZeppelinForms.Forms.Controls.Text.CodeEdit.CollapseAllFolds() -> void
 override ZeppelinForms.Forms.Controls.Text.CodeEdit.OnMouseExit(ZeppelinForms.Input.Mouse.MouseMoveEventArgs! e) -> void
 override ZeppelinForms.Forms.Controls.Text.CodeEdit.OnPointerCanceled(ZeppelinForms.Input.Pointer.PointerCancelEventArgs! e) -> void
 override ZeppelinForms.Forms.Controls.Text.DocumentEdit.OnPointerCanceled(ZeppelinForms.Input.Pointer.PointerCancelEventArgs! e) -> void
 override ZeppelinForms.Forms.Controls.Text.RichTextBox.OnPointerCanceled(ZeppelinForms.Input.Pointer.PointerCancelEventArgs! e) -> void
+virtual ZeppelinForms.Drawing.Graphics.ApplyTransform(System.Numerics.Matrix3x2 matrix) -> void
 virtual ZeppelinForms.Drawing.Graphics.DrawLines(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> points, ZeppelinForms.Drawing.Primitives.Color color, float width) -> void
 virtual ZeppelinForms.Drawing.Graphics.DrawPoints(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> points, ZeppelinForms.Drawing.Primitives.Color color, float diameter) -> void
 virtual ZeppelinForms.Drawing.Graphics.FillRectangles(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Rectangle> rectangles, ZeppelinForms.Drawing.Primitives.Color color) -> void

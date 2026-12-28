@@ -241,6 +241,23 @@ public sealed class GlesSkiaParityTests : IClassFixture<SnapshotFixture>, IClass
     }
 
     [Fact]
+    public void NestedLocalMatricesAgreeAcrossRenderers()
+    {
+        Form form = Form(new Scene(g =>
+        {
+            using (g.PushTransform(System.Numerics.Matrix3x2.CreateTranslation(60, 10)))
+            {
+                using (g.PushTransform(new System.Numerics.Matrix3x2(0, 2, -1, 0, 0, 0)))
+                    g.FillRectangle(new Rectangle(0, 0, 10, 20), Ink);
+                g.FillRectangle(new Rectangle(4, 4, 12, 12), Ink);
+            }
+            g.FillRectangle(new Rectangle(4, 4, 10, 10), Ink);
+        }), 100, 50);
+
+        AssertParity(form, "local-transform", maxVisibleRatio: 0.002f);
+    }
+
+    [Fact]
     public void TextMatches()
     {
         Font big = Inter.WithSize(24);

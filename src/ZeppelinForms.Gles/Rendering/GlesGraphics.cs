@@ -144,6 +144,10 @@ internal sealed partial class GlesGraphics : Graphics
         if (layer is not null) EndLayer(layer);
     }
 
+    protected override void ApplyTransform(System.Numerics.Matrix3x2 matrix) =>
+        _state.Matrix = _state.Matrix.Then(new Affine(
+            matrix.M11, matrix.M12, matrix.M21, matrix.M22, matrix.M31, matrix.M32));
+
     public override void Translate(float dx, float dy) =>
         _state.Matrix = _state.Matrix.Then(Affine.Translation(dx, dy));
 

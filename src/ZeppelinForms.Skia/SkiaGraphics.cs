@@ -160,7 +160,9 @@ public sealed class SkiaGraphics : Graphics
             }
             else
             {
-                using var paint = new SKPaint { BlendMode = SKBlendMode.Src };
+                SKPaint paint = FillPaint(Colors.White);
+                paint.IsAntialias = false;
+                paint.BlendMode = SKBlendMode.Src;
                 using SKImage tile = CopyPatch(image, patch);
                 if (_surface is null)
                 {
@@ -333,6 +335,12 @@ public sealed class SkiaGraphics : Graphics
         SKPaint paint = StrokePaint(color, width);
         _canvas.DrawOval(new SKRect(rect.X, rect.Y, rect.X + rect.Width, rect.Y + rect.Height), paint);
     }
+
+    protected override void ApplyTransform(System.Numerics.Matrix3x2 matrix) =>
+        _canvas.Concat(new SKMatrix(
+            matrix.M11, matrix.M21, matrix.M31,
+            matrix.M12, matrix.M22, matrix.M32,
+            0, 0, 1));
 
     public override void Save() => _canvas.Save();
     public override void ClipRect(Rectangle rect) => _canvas.ClipRect(new SKRect(rect.X, rect.Y, rect.Right, rect.Bottom));
