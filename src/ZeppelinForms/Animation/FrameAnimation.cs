@@ -17,6 +17,20 @@ internal sealed class FrameAnimation(object target, string key, Func<TimeSpan, b
     public object Target { get; } = target;
     public string Key { get; } = key;
 
+    // Only the canvas uses a rate limit. Keep the fractional remainder so
+    // a 30 Hz request on a 16 ms clock does not drift down to 21 Hz.
+    internal int RequestedRate { get; init; }
+    private long _credit;
+
+    internal bool IsDue(TimeSpan elapsed)
+    {
+        if (RequestedRate == 0) return true;
+        _credit += elapsed.Ticks * RequestedRate;
+        if (_credit < TimeSpan.TicksPerSecond) return false;
+        _credit %= TimeSpan.TicksPerSecond;
+        return true;
+    }
+
     public bool Advance(TimeSpan elapsed) => frame(elapsed);
 
     /// <summary>The loop has no final value; removal simply stops it.</summary>

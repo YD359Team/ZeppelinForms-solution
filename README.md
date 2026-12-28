@@ -210,6 +210,7 @@ Platform-specific views and abstract base classes are described separately.
 | Navigate | `Page`, `PageControl`, `PageIndicator`, `NavigationHost`, `NavigationBar`, `AppBar`, `Scaffold` |
 | Handle touch and insets | `SafeArea`, `RefreshContainer`, `SwipeView`, `BottomSheet` |
 | Show overlays | `ToolTip`, `FlyoutPresenter`, `Snackbar` |
+| Draw custom graphics | `DrawingCanvas` |
 | Display images and maps | `PictureBox`, `ImageViewer`, `ImageGallery`, `SvgIcon`, `MapControl` |
 | Draw shapes | `LineShape`, `RectangleShape`, `EllipseShape`, `PolygonShape` |
 | Plot data | `BarChart`, `LineChart`, `PieChart`, `RadarChart`, `CandlestickChart` |

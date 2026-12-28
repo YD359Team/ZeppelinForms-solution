@@ -36,7 +36,10 @@ public static class FormRenderer
         // the single point all platforms draw through — this is where the deferred
         // layout is completed. Drawing with stale geometry is not allowed, and there
         // is no point for every backend to know about the deferral
+        var profiler = form.Profiler;
+        var sample = profiler is null ? default : ZeppelinForms.Diagnostics.FrameProfiler.Begin();
         form.EnsureLayout();
+        long layoutEnd = profiler is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
 
         g.Save();
 
@@ -101,6 +104,7 @@ public static class FormRenderer
         // and the endless animations know whether they are in view: a scroll brings a
         // spinner back without a layout pass, and its frames must come back with it
         form.ReviewFrames();
+        if (profiler is not null) sample.Complete(profiler, layoutEnd);
     }
 
     private static void DrawInspector(Form form, Graphics g)

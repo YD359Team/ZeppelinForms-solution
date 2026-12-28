@@ -1,0 +1,50 @@
+# Drawing canvas and frame profiling
+
+`DrawingCanvas` is an interactive leaf control. It fills its slot and accepts
+the usual focus, mouse, capture and pointer events. Use the **Drawing canvas**
+page in the showcase to compare automatic updates and manual steps.
+
+```csharp
+var canvas = new DrawingCanvas { Profiler = new FrameProfiler() };
+canvas.Paint += (_, e) =>
+{
+    var area = e.Bounds;
+    e.Graphics.DrawLine(area.Position, new Point(area.Right, area.Bottom), Colors.Black, 2);
+};
+canvas.RequestRedraw();
+```
+
+Import `ZeppelinForms.Forms.Controls`, `ZeppelinForms.Drawing.Primitives`
+and `ZeppelinForms.Diagnostics`. Coordinates are local to the control.
+The graphics object is valid only inside the callback. Drawing is clipped
+to the content rectangle. Balance any extra Save and Restore calls.
+
+## Scheduling
+
+The default `FramesPerSecond = 0` requests no recurring updates.
+Set it to 30 for a live preview. The form clock limits the actual rate
+and suspends updates when the canvas is hidden or scrolled out of view.
+An exposure, resize or another control's repaint can also call Paint.
+Use elapsed time for simulation, since the number of paints varies.
+
+Call `RequestRedraw(region)` with a rectangle in local coordinates for small
+edits. This skips layout. Include both old and new bounds of moving content.
+A transform or effect in the parent chain falls back to a full form repaint.
+The platform decides how much of the surface to present.
+
+## Measurements
+
+Assign a separate `FrameProfiler` to each canvas or to `form.Profiler`.
+Read the last completed sample and use `Reset()` to start over.
+Set the property to null to disable measurement.
+
+- `LastLayoutTime` measures layout performed inside the form renderer.
+  It is zero on a canvas and excludes layout already done for input or ticks.
+- `LastRenderTime` measures drawing on the calling thread, including the
+  drawing callback. GPU completion and presentation are outside the sample.
+- `LastAllocatedBytes` counts managed bytes on the drawing thread.
+- `FrameCount` counts completed draws. `FramesPerSecond` averages intervals
+  between completed draws over at least half a second and holds the last
+  reading while idle.
+
+See [Graphics and effects](Graphics-and-Effects) for images, meshes and transforms.

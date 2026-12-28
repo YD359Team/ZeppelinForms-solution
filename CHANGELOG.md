@@ -11,6 +11,10 @@
 
 ### Drawing
 
+- Paint custom graphics on a `DrawingCanvas`. Request local updates or set a
+  target rate. Hidden canvases pause with their form
+- Attach a `FrameProfiler` to a canvas or form for drawing times, managed
+  allocations and the observed frame rate
 - Use `Graphics.PushTransform` with a `Matrix3x2` in a `using` block to draw
   in local coordinates and restore the previous transform and clip on exit
 - Update an image or a rectangular tile through `WritableBitmap.UpdatePixels`.

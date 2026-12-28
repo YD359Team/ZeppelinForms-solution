@@ -13,6 +13,9 @@ public partial class Form
     /// animations and deferred work doesn't need it.</summary>
     internal FrameClock Clock => _clock ??= new FrameClock(this);
 
+    /// <summary>Optional measurements of layout and drawing during FormRenderer.Render.</summary>
+    public ZeppelinForms.Diagnostics.FrameProfiler? Profiler { get; set; }
+
     public int FrameIntervalMs { get; set; } = 16;   // ~60 frames per second
 
     internal void AddAnimation(IAnimation animation) => Clock.Add(animation);
