@@ -75,6 +75,7 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
     private int _physicalWidth;
     private int _physicalHeight;
     private bool _initialized;
+    private readonly BrowserDamage _damage = new();
     private bool _paintPending;
 
     private BrowserPlatform(string canvasId, IGraphicsBackend graphics)
@@ -258,6 +259,8 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
 
         // synchronous on purpose, unlike everything else: resizing a canvas clears
         // it, and waiting for the next frame would flash an empty canvas
+        _damage.Add(null);
+        _paintPending = false;
         Paint();
     }
 
@@ -287,12 +290,12 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
         window.Form.PerformLayout();
     }
 
-    /// <summary>Mark the canvas stale. Drawing right here is not allowed:
-    /// one user action brings dozens of Invalidates — from layout, from an image
-    /// loading, from every control — and a browser frame is a full one, copying
-    /// the whole buffer into ImageData. So they are accumulated and drawn once in rAF.</summary>
-    internal void Invalidate()
+    internal void Invalidate() => Invalidate(null);
+
+    internal void Invalidate(Rectangle? bounds)
     {
+        // Several controls can change before the scheduled callback runs.
+        _damage.Add(bounds);
         if (_paintPending) return;
 
         _paintPending = true;
@@ -301,7 +304,26 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
 
     private void Paint()
     {
-        if (_surface.BeginFrame() is not { } g) return;
+        PixelRegion? region = _damage.Take(_physicalWidth, _physicalHeight, Scale, _windows.Count);
+        try
+        {
+            PaintLayers(region);
+        }
+        catch
+        {
+            // A failed frame may leave the backing store only partly updated.
+            _damage.Add(null);
+            throw;
+        }
+    }
+
+    private void PaintLayers(PixelRegion? region)
+    {
+        if (_surface.BeginFrame() is not { } g)
+        {
+            _damage.Add(null);
+            return;
+        }
 
         for (int i = 0; i < _windows.Count; i++)
         {
@@ -315,14 +337,14 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
                 window.Form,
                 g,
                 Scale,
-                clip: null,
+                clip: region?.LogicalClip(Scale),
                 clearBackground: isRoot,
                 origin: window.Origin);
 
             window.Form.TakeDirtyRegion();
         }
 
-        _surface.EndFrame();
+        _surface.EndFrame(region);
 
         // after the frame: layout is done, and the bounds are the drawn ones
         AriaMirror?.AfterPaint(_windows);

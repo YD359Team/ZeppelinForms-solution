@@ -3,12 +3,15 @@ import test from "node:test";
 
 test("present writes into the same canvas buffer until its size changes", async () => {
     const frames = [];
+    const clips = [];
+    const sizes = [];
     const context = {
         createImageData(width, height) {
             const data = new Uint8ClampedArray(new ArrayBuffer(width * height * 4 + 8), 4, width * height * 4);
             return { width, height, data };
         },
-        putImageData(frame, x, y) {
+        putImageData(frame, x, y, ...clip) {
+            clips.push(clip);
             assert.deepEqual([x, y], [0, 0]);
             frames.push(frame);
         }
@@ -36,7 +39,7 @@ test("present writes into the same canvas buffer until its size changes", async 
         }
     });
     globalThis.zfExports = {
-        OnResize() {},
+        OnResize(...args) { sizes.push(args); },
         OnSafeArea() {},
     };
 
@@ -52,7 +55,7 @@ test("present writes into the same canvas buffer until its size changes", async 
                 bytes.fill(value);
             }
         }, width, height);
-        assert.equal(frames.length, views.length);
+        assert.equal(frames.length, clips.length);
         const data = frames.at(-1).data;
         assert.equal(data.buffer, views.at(-1).buffer);
         assert.ok(data.every(byte => byte === value));
@@ -65,4 +68,25 @@ test("present writes into the same canvas buffer until its size changes", async 
     assert.notEqual(views[1], views[2]);
     assert.deepEqual([frames[2].width, frames[2].height], [50, 100]);
     assert.equal(frames[0].data[0], 42);
+
+    host.presentBand({
+        copyTo(bytes) {
+            assert.equal(bytes.length, 2 * 50 * 4);
+            bytes.fill(81);
+        }
+    }, 7, 98, 11, 2);
+    assert.equal(frames[2], frames[3]);
+    assert.deepEqual(clips[3], [7, 98, 11, 2]);
+    assert.equal(frames[3].data[98 * 50 * 4 - 1], 17);
+    assert.equal(frames[3].data[98 * 50 * 4], 81);
+    assert.equal(frames[3].data.at(-1), 81);
+
+    // Zoom can change CSS layout without changing the backing dimensions.
+    window.devicePixelRatio = 2;
+    canvas.getBoundingClientRect = () => ({ width: 50, height: 25, left: 0, top: 0 });
+    window.dispatchEvent(new Event("resize"));
+    window.dispatchEvent(new Event("resize"));
+    assert.deepEqual(sizes, [[100, 50, 1], [100, 50, 2]]);
+    render(100, 50, 64);
+    assert.deepEqual(clips.at(-1), []);
 });

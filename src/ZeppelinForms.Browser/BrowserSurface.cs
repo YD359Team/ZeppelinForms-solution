@@ -5,10 +5,8 @@ using ZeppelinForms.Drawing;
 namespace ZeppelinForms.Browser;
 
 /// <summary>
-/// A frame is drawn by the graphics backend into an unmanaged buffer, then goes onto the canvas
-/// whole through putImageData. Partial redraw is not supported: ImageData in
-/// a browser is transferred as a full frame anyway, and the gain would be only
-/// on putImageData itself, not on the transfer.
+/// The unmanaged raster surface keeps the previous frame. For a clipped repaint
+/// the browser receives one contiguous band, including the stride between rows.
 /// </summary>
 internal sealed class BrowserSurface(IGraphicsBackend graphics) : IDisposable
 {
@@ -17,8 +15,6 @@ internal sealed class BrowserSurface(IGraphicsBackend graphics) : IDisposable
 
     private int _width;
     private int _height;
-
-    public bool SupportsPartialRedraw => false;
 
     /// <summary>The size is physical: canvas.width, not the CSS width.</summary>
     public void Resize(int width, int height)
@@ -45,14 +41,17 @@ internal sealed class BrowserSurface(IGraphicsBackend graphics) : IDisposable
 
     public Graphics? BeginFrame() => _surface?.BeginFrame();
 
-    public unsafe void EndFrame()
+    public unsafe void EndFrame(PixelRegion? region)
     {
         if (_surface is null || _pixels == 0) return;
 
         _surface.EndFrame();
 
         var pixels = new Span<byte>((void*)_pixels, _width * 4 * _height);
-        Interop.Present(pixels, _width, _height);
+        if (region is { } dirty)
+            Interop.PresentBand(dirty.Rows(pixels, _width * 4), dirty.X, dirty.Y, dirty.Width, dirty.Height);
+        else
+            Interop.Present(pixels, _width, _height);
     }
 
     private void Release()

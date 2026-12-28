@@ -710,6 +710,8 @@ export function clearTextInputArea() {
     }
 }
 
+let canvasScale = 0;
+
 function resize() {
     // a turned phone moves its notch: the insets change with the size, or alone
     readSafeArea();
@@ -720,13 +722,14 @@ function resize() {
     const width = Math.max(1, Math.round(rect.width * dpr));
     const height = Math.max(1, Math.round(rect.height * dpr));
 
-    if (canvas.width === width && canvas.height === height) {
+    if (canvas.width === width && canvas.height === height && canvasScale === dpr) {
         return;
     }
 
     canvas.width = width;
     canvas.height = height;
-    // Wait for the first frame so a resize burst allocates only its final size.
+    canvasScale = dpr;
+    // OnResize synchronously supplies a complete replacement frame.
     imageData = imageBytes = null;
 
     zf().OnResize(width, height, dpr);
@@ -739,6 +742,14 @@ export function present(pixels, width, height) {
 
     pixels.copyTo(imageBytes);
     ctx.putImageData(imageData, 0, 0);
+}
+
+export function presentBand(rows, x, y, width, height) {
+    // A resize always presents the full frame first. Copy whole rows in one
+    // interop call, but submit only the clipped rectangle to the canvas.
+    const stride = imageData.width * 4;
+    rows.copyTo(imageBytes.subarray(y * stride, (y + height) * stride));
+    ctx.putImageData(imageData, 0, 0, x, y, width, height);
 }
 
 export function requestFrame() {

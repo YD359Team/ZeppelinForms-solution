@@ -70,6 +70,11 @@ internal static partial class Interop
         int width,
         int height);
 
+    [JSImport("presentBand", ModuleName)]
+    internal static partial void PresentBand(
+        [JSMarshalAs<JSType.MemoryView>] Span<byte> rows,
+        int x, int y, int width, int height);
+
     // ==== the page's history ====
 
     /// <summary>A new entry of the page's history, with the location after the #.</summary>

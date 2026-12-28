@@ -59,10 +59,7 @@ internal sealed partial class BrowserWindow : IPlatformWindow, ITextInputMethodW
         _form.OnWindowClosed();
     }
 
-    /// <summary>The area is ignored: the frame goes onto the canvas whole anyway,
-    /// and the layers above would have to be redrawn with it. The drawing itself
-    /// is deferred until the next frame — see BrowserPlatform.Invalidate.</summary>
-    public void Invalidate(Rectangle? rect) => _platform.Invalidate();
+    public void Invalidate(Rectangle? rect) => _platform.Invalidate(rect);
 
     public void Invoke(Action action) => _platform.Enqueue(action);
 

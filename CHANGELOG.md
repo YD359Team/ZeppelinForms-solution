@@ -9,6 +9,10 @@
 
 ### Browser
 
+- Repaint small changes on a single form without copying the entire canvas.
+  Update the application's `zf.js` alongside the browser assembly
+- Recalculate layout when zoom changes the display scale even if the canvas
+  keeps the same pixel dimensions
 - Present frames without creating a temporary copy of the pixel buffer.
   Resizing waits for the next frame before allocating canvas image data
 

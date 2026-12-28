@@ -7,9 +7,11 @@ for (const [width, height] of [[1280, 720], [1920, 1080], [3840, 2160]]) {
     const source = new Uint8Array(width * height * 4).fill(127);
     const data = new Uint8ClampedArray(source.length);
     const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    const band = source.subarray(0, 64 * width * 4);
     const runs = [
         { name: "slice + set", copy: () => data.set(source.slice()), times: [] },
-        { name: "shared view", copy: () => bytes.set(source), times: [] }
+        { name: "shared view", copy: () => bytes.set(source), times: [] },
+        { name: "64 rows", copy: () => bytes.subarray(0, band.length).set(band), times: [] }
     ];
     for (let i = 0; i < 36; i++) {
         source[i] = i;
