@@ -343,7 +343,7 @@ export function announce(text, assertive) {
     setTimeout(() => { region.textContent = text; }, 50);
 }
 
-export function init(canvasId) {
+export function init(canvasId, webGl = false) {
     canvas = document.getElementById(canvasId);
     if (!canvas) {
         throw new Error(`canvas #${canvasId} was not found`);
@@ -351,7 +351,22 @@ export function init(canvasId) {
 
     // alpha: false — the frame is always opaque, and the browser doesn't spend
     // a pass blending the canvas with the page
-    ctx = canvas.getContext("2d", { alpha: false });
+    if (webGl) {
+        webGlLost = false;
+        canvas.addEventListener("webglcontextlost", event => {
+            event.preventDefault();
+            webGlLost = true;
+            zf().OnWebGlLost();
+        });
+        canvas.addEventListener("webglcontextrestored", () => {
+            if (!webGlLost) return;
+            webGlLost = false;
+            canvasScale = 0;
+            resize();
+        });
+    } else {
+        ctx = canvas.getContext("2d", { alpha: false });
+    }
 
     // without tabIndex the canvas doesn't get focus, and so no keyboard events
     if (!canvas.hasAttribute("tabindex")) {
@@ -711,8 +726,10 @@ export function clearTextInputArea() {
 }
 
 let canvasScale = 0;
+let webGlLost = false;
 
 function resize() {
+    if (webGlLost) return;
     // a turned phone moves its notch: the insets change with the size, or alone
     readSafeArea();
 

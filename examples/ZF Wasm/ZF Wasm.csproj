@@ -12,6 +12,7 @@
 		<!-- нативный Skia перелинковывается в модуль приложения;
          требует workload wasm-tools и Emscripten -->
 		<WasmBuildNative>true</WasmBuildNative>
+        <EmccExtraLDFlags>$(EmccExtraLDFlags) -sMAX_WEBGL_VERSION=2</EmccExtraLDFlags>
 		<!-- index.html gets the import map and main.js its fingerprint at publish:
 		     index.html, main.js, zf.js and _framework/dotnet.js kept their names from one
 		     deployment to the next, and a browser holding them in its cache (GitHub Pages
@@ -20,7 +21,9 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\..\src\ZeppelinForms.Browser\ZeppelinForms.Browser.csproj" />
+		<NativeFileReference Include="zf_webgl.c" />
+        <ProjectReference Include="..\..\src\ZeppelinForms.Gles\ZeppelinForms.Gles.csproj" />
+        <ProjectReference Include="..\..\src\ZeppelinForms.Browser\ZeppelinForms.Browser.csproj" />
 		<ProjectReference Include="..\ZF SharedLib\ZF SharedLib.csproj" />
 	</ItemGroup>
 

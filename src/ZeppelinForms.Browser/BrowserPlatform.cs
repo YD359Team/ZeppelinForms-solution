@@ -78,11 +78,11 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
     private readonly BrowserDamage _damage = new();
     private bool _paintPending;
 
-    private BrowserPlatform(string canvasId, IGraphicsBackend graphics)
+    private BrowserPlatform(string canvasId, IGraphicsBackend graphics, Func<int, int, GlTarget>? target)
     {
         _canvasId = canvasId;
         Graphics = graphics;
-        _surface = new BrowserSurface(graphics);
+        _surface = new BrowserSurface(graphics, target);
     }
 
     /// <summary>What the canvas is drawn with.</summary>
@@ -93,7 +93,24 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
 
     /// <summary>The platform drawing with <paramref name="graphics"/>: its services are
     /// registered here, and the canvas is drawn through its surface.</summary>
-    public static BrowserPlatform Create(IGraphicsBackend graphics, string canvasId = "zf-canvas")
+    public static BrowserPlatform Create(IGraphicsBackend graphics, string canvasId = "zf-canvas") =>
+        CreateCore(graphics, canvasId, null);
+
+    /// <summary>Use an existing WebGL2 context. The caller supplies the GLES
+    /// entry points and a callback that makes this canvas current.</summary>
+    public static BrowserPlatform CreateWebGl(IGraphicsBackend graphics, Func<string, nint> getProcAddress,
+        Action makeCurrent, string canvasId = "zf-canvas")
+    {
+        ArgumentNullException.ThrowIfNull(getProcAddress);
+        ArgumentNullException.ThrowIfNull(makeCurrent);
+        return CreateCore(graphics, canvasId, (w, h) => new GlTarget
+        {
+            Width = w, Height = h, Framebuffer = 0, IsGles = true,
+            StencilBits = 8, SampleCount = 0, GetProcAddress = getProcAddress, MakeCurrent = makeCurrent,
+        });
+    }
+
+    private static BrowserPlatform CreateCore(IGraphicsBackend graphics, string canvasId, Func<int, int, GlTarget>? target)
     {
         ArgumentNullException.ThrowIfNull(graphics);
 
@@ -102,7 +119,7 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
       
         Displays.Current = new BrowserDisplayProvider();
 
-        var platform = new BrowserPlatform(canvasId, graphics);
+        var platform = new BrowserPlatform(canvasId, graphics, target);
         Current = platform;
 
         platform._reducedMotion = Interop.PrefersReducedMotion();
@@ -183,7 +200,7 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
 
             // init calls resize itself, and that calls HandleResize: the canvas size
             // is unknown until then, there is nothing to lay out
-            Interop.Init(_canvasId);
+            Interop.Init(_canvasId, _surface.UsesWebGl);
             Interop.SetTitle(form.Title ?? string.Empty);
             if (form.Icon is { } icon)
             {
@@ -238,6 +255,8 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
     }
 
     // ==== the surface ====
+
+    internal void ContextLost() => _surface.LoseContext();
 
     internal void HandleResize(int physicalWidth, int physicalHeight, float scale)
     {
@@ -305,6 +324,8 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
     private void Paint()
     {
         PixelRegion? region = _damage.Take(_physicalWidth, _physicalHeight, Scale, _windows.Count);
+        // The default WebGL framebuffer is discarded after presentation.
+        if (_surface.UsesWebGl) region = null;
         try
         {
             PaintLayers(region);

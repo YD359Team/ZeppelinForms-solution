@@ -60,7 +60,7 @@ internal static partial class Interop
 
     /// <summary>Bind to the canvas and hang the event handlers.</summary>
     [JSImport("init", ModuleName)]
-    internal static partial void Init(string canvasId);
+    internal static partial void Init(string canvasId, bool webGl);
 
     /// <summary>Copy a finished frame onto the canvas. The Span arrives in JS
     /// as a view right onto the WASM memory, with no copy on this side.</summary>
@@ -247,6 +247,9 @@ internal static partial class Interop
     [JSExport]
     internal static void OnAccessibilityAction(string id, string action) =>
         App.RunGuarded(() => Platform?.AriaMirror?.Act(id, action));
+
+    [JSExport]
+    internal static void OnWebGlLost() => App.RunGuarded(() => Platform?.ContextLost());
 
     [JSExport]
     internal static void OnResize(int physicalWidth, int physicalHeight, double scale) =>
