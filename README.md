@@ -32,7 +32,8 @@ lists the packages and extensions available to install.
 | Headless | In-process | Layout, input and drawing tests without a native window |
 
 The [Apple host](docs/wiki/Apple.md) embeds a form in an existing application.
-It supports drawing, primary pointer input, timers and plain text clipboard access.
+AppKit forwards hover, three mouse buttons and two-axis scrolling.
+UIKit tracks simultaneous touches. Both hosts support drawing, timers and plain text clipboard access.
 Forward activation and visibility changes with `SetActive` and `SetVisible`
 to cancel interrupted presses and pause animations while hidden.
 AppKit forwards basic keys and text. UIKit provides on-screen input through

@@ -96,12 +96,16 @@ internal sealed class Demo
     {
         if (!editor.Focus()) throw new InvalidOperationException("The text box did not take focus.");
 #if IOS
+        if (!Platform.View.MultipleTouchEnabled)
+            throw new InvalidOperationException("The view does not accept simultaneous contacts.");
         var keyboard = (IUIKeyInput)Platform.View;
         if (!Platform.View.IsFirstResponder || keyboard.HasText)
             throw new InvalidOperationException("The empty field did not acquire the iOS keyboard.");
         keyboard.InsertText("Я🚀");
         keyboard.DeleteBackward();
 #else
+        if (Platform.View.TrackingAreas.Length == 0)
+            throw new InvalidOperationException("No tracking area was installed for hover.");
         if (!Platform.View.Window!.MakeFirstResponder(Platform.View))
             throw new InvalidOperationException("The canvas did not take keyboard focus.");
         SendKey("Я", 6);
@@ -126,6 +130,21 @@ internal sealed class Demo
         SendKey("!", 18);
 #endif
         if (editor.Text != "Я!") throw new InvalidOperationException("Text input failed after activation.");
+        Platform.SetVisible(false);
+#if IOS
+        if (Platform.View.IsFirstResponder)
+            throw new InvalidOperationException("The hidden form retained keyboard focus.");
+        keyboard.DeleteBackward();
+#else
+        SendKey("x", 7);
+#endif
+        Platform.SetVisible(true);
+#if IOS
+        if (!Platform.View.IsFirstResponder)
+            throw new InvalidOperationException("The restored field did not recover its keyboard.");
+#endif
+        if (editor.Text != "Я!")
+            throw new InvalidOperationException("Hiding the view changed text or lost focus.");
         button.Focus();
 #if IOS
         if (Platform.View.IsFirstResponder) throw new InvalidOperationException("The keyboard stayed open.");
@@ -222,6 +241,7 @@ public sealed class AppDelegate : NSApplicationDelegate
         {
             Title = "ZeppelinForms",
             ContentView = _demo.Platform.View,
+            AcceptsMouseMovedEvents = true,
         };
         _window.DidBecomeKey += (_, _) => _demo.Platform.SetActive(true);
         _window.DidResignKey += (_, _) => _demo.Platform.SetActive(false);

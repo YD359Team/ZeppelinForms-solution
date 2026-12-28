@@ -101,10 +101,10 @@ public sealed partial class ApplePlatform
             if (TextTarget is { } form) Press(form, Key.Backspace);
         }
 
-        private static void Press(Form form, Key key)
+        private void Press(Form form, Key key)
         {
             form.OnKeyDown(key, KeyModifiers.None, false);
-            form.OnKeyUp(key, KeyModifiers.None);
+            if (_host._window?.Input == form) form.OnKeyUp(key, KeyModifiers.None);
         }
     }
 #else
@@ -173,6 +173,9 @@ public sealed partial class ApplePlatform
                 36 or 76 => Key.Enter, 48 => Key.Tab, 49 => Key.Space,
                 51 => Key.Backspace, 53 => Key.Escape, 117 => Key.Delete,
                 115 => Key.Home, 119 => Key.End, 116 => Key.PageUp, 121 => Key.PageDown,
+                122 => Key.F1, 120 => Key.F2, 99 => Key.F3, 118 => Key.F4,
+                96 => Key.F5, 97 => Key.F6, 98 => Key.F7, 100 => Key.F8,
+                101 => Key.F9, 109 => Key.F10, 103 => Key.F11, 111 => Key.F12,
                 123 => Key.Left, 124 => Key.Right, 125 => Key.Down, 126 => Key.Up,
                 _ => Key.None,
             };

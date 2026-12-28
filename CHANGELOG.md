@@ -2,6 +2,13 @@
 
 ## [0.22.1] Unreleased
 
+### macOS and iOS
+
+- Use hover, right and middle buttons, modifier clicks, two-axis scrolling
+  and F1–F12 on macOS. Enable mouse movement on the native window
+- Track each finger independently on iOS. Switching away cancels the gesture
+  and drops late movement and release events
+
 ### Drawing
 
 - Use `Graphics.PushTransform` with a `Matrix3x2` in a `using` block to draw
