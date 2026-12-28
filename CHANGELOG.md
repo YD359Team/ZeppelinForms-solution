@@ -1,5 +1,17 @@
 # Changes
 
+## [0.22.1] Unreleased
+
+### Drawing
+
+- Draw a wireframe or grid with `Graphics.DrawLines`. Each pair of points
+  draws a separate segment. Skia groups up to 64 lines per native call
+
+### Browser
+
+- Present frames without creating a temporary copy of the pixel buffer.
+  Resizing waits for the next frame before allocating canvas image data
+
 ## [0.22.0] Golden Gate Bridge
 
 ### macOS and iOS

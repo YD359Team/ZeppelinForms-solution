@@ -4,6 +4,21 @@ ZeppelinForms draws through an abstract `Graphics`; `ZeppelinForms.Skia` impleme
 SkiaSharp on every platform, hardware-accelerated where it can be. The framework itself knows
 nothing of Skia, so another graphics stack can be plugged in.
 
+## Independent line segments
+
+For a wireframe or grid, supply pairs of endpoints. This draws two horizontal
+lines with no diagonal between them. The renderer consumes the span during
+the call, so the same buffer can be reused on the next frame.
+
+```csharp
+ReadOnlySpan<Point> edges = [new(0, 0), new(80, 0), new(0, 20), new(80, 20)];
+g.DrawLines(edges, Colors.Black, 1);
+```
+
+An empty span is valid. An odd count throws before drawing anything.
+Skia submits groups of 64 segments together. Other renderers inherit a loop
+over `DrawLine` unless they supply their own implementation.
+
 ## Drawing in a control
 
 ```csharp

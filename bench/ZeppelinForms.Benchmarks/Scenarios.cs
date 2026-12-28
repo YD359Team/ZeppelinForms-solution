@@ -26,6 +26,8 @@ public static class Scenarios
         ScrollVirtualized(),
         RenderBusinessForm(),
         RenderTextHeavy(),
+        Wireframe(false),
+        Wireframe(true),
         MeasureText(),
         ImageRetention(),
         FontFallbackRetention(),
@@ -260,6 +262,40 @@ public static class Scenarios
             images.Surface.Canvas.Flush();
         },
         Report = _ => $"uploads {SkiaDiagnostics.ImagesUploaded}",
+    };
+
+    private sealed record WireframeState(SKSurface Surface, SkiaGraphics Graphics, Point[] Points);
+
+    private static Benchmark Wireframe(bool batched) => new()
+    {
+        Name = batched ? "render.wireframe.batch" : "render.wireframe.scalar",
+        Description = "Draw 4097 independent edges including one trailing segment",
+        Iterations = 100,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            SKSurface surface = Scenes.CreateSurface(1024, 1024);
+            var points = new Point[4097 * 2];
+            for (int i = 0; i < points.Length / 2; i++)
+            {
+                int x = i % 64 * 16;
+                int y = i / 64 * 15;
+                points[2 * i] = new Point(x, y);
+                points[2 * i + 1] = new Point(x + 12, y + 9);
+            }
+            return new WireframeState(surface, new SkiaGraphics(surface.Canvas), points);
+        },
+        Body = state =>
+        {
+            var scene = (WireframeState)state;
+            Point[] points = scene.Points;
+            if (batched)
+                scene.Graphics.DrawLines(points, Colors.Black, 1);
+            else
+                for (int i = 0; i < points.Length; i += 2)
+                    scene.Graphics.DrawLine(points[i], points[i + 1], Colors.Black, 1);
+            scene.Surface.Canvas.Flush();
+        },
     };
 
     private sealed record ImageState(SKSurface Surface, SkiaGraphics Graphics);

@@ -108,6 +108,19 @@ public abstract class Graphics
     public abstract void FillEllipse(Rectangle rect, Color color);
     public abstract void DrawEllipse(Rectangle rect, Color color, float width);
     public abstract void DrawLine(Point from, Point to, Color color, float width);
+
+    /// <summary>Draws independent segments from consecutive pairs of endpoints.
+    /// An empty span draws nothing. Unlike DrawPolyline, pairs are never joined.</summary>
+    /// <exception cref="ArgumentException">An endpoint has no partner.</exception>
+    public virtual void DrawLines(ReadOnlySpan<Point> points, Color color, float width)
+    {
+        if ((points.Length & 1) != 0)
+            throw new ArgumentException("Each line needs two endpoints.", nameof(points));
+
+        for (int i = 0; i < points.Length; i += 2)
+            DrawLine(points[i], points[i + 1], color, width);
+    }
+
     public abstract void DrawPolyline(ReadOnlySpan<Point> points, Color color, float width);
 
     /// <summary>A cubic Bézier curve from <paramref name="start"/> to <paramref name="end"/>,

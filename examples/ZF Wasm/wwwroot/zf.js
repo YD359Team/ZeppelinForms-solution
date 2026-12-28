@@ -5,6 +5,15 @@
 let canvas = null;
 let ctx = null;
 let imageData = null;
+let imageBytes = null;
+
+function allocateFrame(width, height) {
+    imageData = ctx.createImageData(width, height);
+    // MemoryView<byte>.copyTo needs a Uint8Array. Share the clamped canvas
+    // storage and keep only this JS view, never the temporary WASM span.
+    const data = imageData.data;
+    imageBytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+}
 let frameRequested = false;
 let drainScheduled = false;
 
@@ -717,19 +726,18 @@ function resize() {
 
     canvas.width = width;
     canvas.height = height;
-    imageData = ctx.createImageData(width, height);
+    // Wait for the first frame so a resize burst allocates only its final size.
+    imageData = imageBytes = null;
 
     zf().OnResize(width, height, dpr);
 }
 
 export function present(pixels, width, height) {
     if (!imageData || imageData.width !== width || imageData.height !== height) {
-        imageData = ctx.createImageData(width, height);
+        allocateFrame(width, height);
     }
 
-    // slice() gives a Uint8Array copy, and set() takes it without a type check.
-    // copyTo directly into imageData.data doesn't fit: it is a Uint8ClampedArray
-    imageData.data.set(pixels.slice());
+    pixels.copyTo(imageBytes);
     ctx.putImageData(imageData, 0, 0);
 }
 

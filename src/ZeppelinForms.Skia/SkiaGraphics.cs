@@ -348,6 +348,34 @@ public sealed class SkiaGraphics : Graphics
         _canvas.DrawLine(from.X, from.Y, to.X, to.Y, paint);
     }
 
+    // DrawPoints consumes the entire array. Keep a bounded scratch buffer
+    // and draw any tail separately so old endpoints cannot leak into a frame.
+    [ThreadStatic]
+    private static SKPoint[]? _linePoints;
+
+    public override void DrawLines(ReadOnlySpan<Point> points, Color color, float width)
+    {
+        if ((points.Length & 1) != 0)
+            throw new ArgumentException("Each line needs two endpoints.", nameof(points));
+
+        if (points.IsEmpty) return;
+
+        SKPaint paint = StrokePaint(color, width, SKStrokeCap.Round);
+        const int block = 128;
+        while (points.Length >= block)
+        {
+            SKPoint[] batch = _linePoints ??= new SKPoint[block];
+            for (int i = 0; i < block; i++)
+                batch[i] = new SKPoint(points[i].X, points[i].Y);
+
+            _canvas.DrawPoints(SKPointMode.Lines, batch, paint);
+            points = points[block..];
+        }
+
+        for (int i = 0; i < points.Length; i += 2)
+            _canvas.DrawLine(points[i].X, points[i].Y, points[i + 1].X, points[i + 1].Y, paint);
+    }
+
     public override void DrawPolyline(ReadOnlySpan<Point> points, Color color, float width)
     {
         if (points.Length < 2) return;

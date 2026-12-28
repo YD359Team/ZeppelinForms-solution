@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+test("present writes into the same canvas buffer until its size changes", async () => {
+    const frames = [];
+    const context = {
+        createImageData(width, height) {
+            const data = new Uint8ClampedArray(new ArrayBuffer(width * height * 4 + 8), 4, width * height * 4);
+            return { width, height, data };
+        },
+        putImageData(frame, x, y) {
+            assert.deepEqual([x, y], [0, 0]);
+            frames.push(frame);
+        }
+    };
+    class Element extends EventTarget {
+        style = {};
+        hasAttribute() { return false; }
+        setAttribute() {}
+        focus() { document.activeElement = this; }
+        getBoundingClientRect() { return { left: 0, top: 0, width: 100, height: 50 }; }
+        getContext() { return context; }
+    }
+    const canvas = new Element();
+    globalThis.window = Object.assign(new EventTarget(), { matchMedia: () => new EventTarget() });
+    globalThis.location = { hash: "" };
+    globalThis.history = { replaceState() {} };
+    globalThis.ResizeObserver = class { observe() {} };
+    globalThis.getComputedStyle = () => ({});
+    globalThis.document = Object.assign(new EventTarget(), {
+        body: { appendChild() {} },
+        getElementById: () => canvas,
+        createElement(tag) {
+            const element = new Element();
+            return element;
+        }
+    });
+    globalThis.zfExports = {
+        OnResize() {},
+        OnSafeArea() {},
+    };
+
+    const host = await import("../../src/ZeppelinForms.Browser/zf.js");
+    host.init("canvas");
+    const views = [];
+    function render(width, height, value) {
+        host.present({
+            copyTo(bytes) {
+                assert.ok(bytes instanceof Uint8Array);
+                assert.equal(bytes.length, width * height * 4);
+                views.push(bytes);
+                bytes.fill(value);
+            }
+        }, width, height);
+        assert.equal(frames.length, views.length);
+        const data = frames.at(-1).data;
+        assert.equal(data.buffer, views.at(-1).buffer);
+        assert.ok(data.every(byte => byte === value));
+    }
+
+    render(100, 50, 255);
+    render(100, 50, 42);
+    assert.equal(views[0], views[1]);
+    render(50, 100, 17);
+    assert.notEqual(views[1], views[2]);
+    assert.deepEqual([frames[2].width, frames[2].height], [50, 100]);
+    assert.equal(frames[0].data[0], 42);
+});

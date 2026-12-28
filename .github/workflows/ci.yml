@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master, DEV_0.22.0]
+    branches: [master, DEV_0.22.0, DEV_0.22.1]
     paths-ignore: ['**.md', 'ZF*.png']   # правка README не гоняет сборку
   pull_request:
     branches: [master]
