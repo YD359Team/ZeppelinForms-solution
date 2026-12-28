@@ -104,7 +104,7 @@ internal sealed class Demo
         keyboard.InsertText("Я🚀");
         keyboard.DeleteBackward();
 #else
-        if (Platform.View.TrackingAreas.Length == 0)
+        if (!Platform.View.TrackingAreas().Any())
             throw new InvalidOperationException("No tracking area was installed for hover.");
         if (!Platform.View.Window!.MakeFirstResponder(Platform.View))
             throw new InvalidOperationException("The canvas did not take keyboard focus.");
