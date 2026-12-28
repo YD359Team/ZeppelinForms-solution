@@ -6,6 +6,8 @@ using ZeppelinForms.Headless;
 
 namespace ZeppelinForms.UnitTests;
 
+// Pausing a host enumerates Form.OpenForms, shared with the other window tests.
+[Collection("Platform")]
 public sealed class ActivityLifetimeTests
 {
     [Theory]
