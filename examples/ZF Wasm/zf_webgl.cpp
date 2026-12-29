@@ -3,6 +3,7 @@
 #include <GLES3/gl3.h>
 #include <string.h>
 
+extern "C" {
 static EMSCRIPTEN_WEBGL_CONTEXT_HANDLE context;
 
 int zf_create(void) {
@@ -94,4 +95,5 @@ void *zf_proc(const char *name) {
     ENTRY(glDeleteRenderbuffers);
 #undef ENTRY
     return NULL;
+}
 }

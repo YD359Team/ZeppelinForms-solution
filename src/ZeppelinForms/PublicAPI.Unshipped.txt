@@ -1,5 +1,6 @@
 #nullable enable
 ZeppelinForms.Diagnostics.FrameProfiler
+ZeppelinForms.Diagnostics.FrameProfiler.DrawPanel(ZeppelinForms.Drawing.Graphics! graphics, ZeppelinForms.Drawing.Primitives.Rectangle bounds, ZeppelinForms.Drawing.Font! font) -> void
 ZeppelinForms.Diagnostics.FrameProfiler.FrameCount.get -> long
 ZeppelinForms.Diagnostics.FrameProfiler.FrameProfiler() -> void
 ZeppelinForms.Diagnostics.FrameProfiler.FramesPerSecond.get -> double
@@ -25,7 +26,9 @@ ZeppelinForms.Forms.Controls.DrawingCanvas
 ZeppelinForms.Forms.Controls.DrawingCanvas.DrawingCanvas() -> void
 ZeppelinForms.Forms.Controls.DrawingCanvas.FramesPerSecond.get -> int
 ZeppelinForms.Forms.Controls.DrawingCanvas.FramesPerSecond.set -> void
+ZeppelinForms.Forms.Controls.DrawingCanvas.InvalidateStaticLayer() -> void
 ZeppelinForms.Forms.Controls.DrawingCanvas.Paint -> System.EventHandler<ZeppelinForms.Forms.Controls.CanvasPaintEventArgs!>?
+ZeppelinForms.Forms.Controls.DrawingCanvas.PaintStatic -> System.EventHandler<ZeppelinForms.Forms.Controls.CanvasPaintEventArgs!>?
 ZeppelinForms.Forms.Controls.DrawingCanvas.Profiler.get -> ZeppelinForms.Diagnostics.FrameProfiler?
 ZeppelinForms.Forms.Controls.DrawingCanvas.Profiler.set -> void
 ZeppelinForms.Forms.Controls.DrawingCanvas.RequestRedraw() -> void

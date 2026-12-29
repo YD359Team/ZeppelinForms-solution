@@ -17,8 +17,18 @@ internal static class DrawingCanvasPage
         var clock = new Stopwatch();
         var points = new Point[161];
         double offset = 0;
-        string status = "Ready";
-        long lastUpdate = -1;
+        var panel = new CheckBox { Text = "Profiler", IsChecked = true };
+        panel.CheckedChanged += (_, _) => canvas.RequestRedraw();
+
+        canvas.PaintStatic += (_, e) =>
+        {
+            var box = e.Bounds;
+            var grid = App.Theme.Colors.Text.WithA(28);
+            for (float x = box.X; x < box.Right; x += 24)
+                e.Graphics.DrawLine(new Point(x, box.Y), new Point(x, box.Bottom), grid, 1);
+            for (float y = box.Y; y < box.Bottom; y += 24)
+                e.Graphics.DrawLine(new Point(box.X, y), new Point(box.Right, y), grid, 1);
+        };
 
         canvas.Paint += (_, e) =>
         {
@@ -33,13 +43,8 @@ internal static class DrawingCanvasPage
             }
             e.Graphics.DrawPolyline(points, colors.Accent, 2);
             e.Graphics.DrawPoints(points, colors.Accent, 4);
-            long now = Environment.TickCount64;
-            if (lastUpdate < 0 || now - lastUpdate >= 500)
-            {
-                lastUpdate = now;
-                status = $"{profiler.FramesPerSecond:F1} fps   {profiler.LastRenderTime.TotalMilliseconds:F3} ms   {profiler.LastAllocatedBytes} B";
-            }
-            e.Graphics.DrawText(status, new Point(box.X + 8, box.Y + 8), colors.Text, canvas.EffectiveFont);
+            if (panel.IsChecked)
+                profiler.DrawPanel(e.Graphics, new Rectangle(box.X, box.Y, Math.Min(box.Width, 420), 106), canvas.EffectiveFont);
         };
 
         Button Rate(string label, int fps)
@@ -51,7 +56,6 @@ internal static class DrawingCanvasPage
                 else clock.Start();
                 canvas.FramesPerSecond = fps;
                 profiler.Reset();
-                lastUpdate = -1;
                 canvas.RequestRedraw();
             };
             return button;
@@ -63,7 +67,6 @@ internal static class DrawingCanvasPage
             clock.Stop();
             canvas.FramesPerSecond = 0;
             offset += Math.PI / 8;
-            lastUpdate = -1;
             canvas.RequestRedraw();
         };
 
@@ -72,10 +75,10 @@ internal static class DrawingCanvasPage
             Orientation = Orientation.Vertical,
             Spacing = 10,
             CrossAxisAlignment = CrossAxisAlignment.Stretch,
-            Children = { canvas, Demo.Row(step, Rate("15 fps", 15), Rate("30 fps", 30), Rate("60 fps", 60), Rate("Pause", 0)) },
+            Children = { canvas, Demo.Row(step, Rate("15 fps", 15), Rate("30 fps", 30), Rate("60 fps", 60), Rate("Pause", 0), panel) },
         };
         return Demo.Page("Drawing canvas", "Draw local geometry and measure completed paints.",
             Demo.Section("Waveform", content,
-                "Step advances the wave once. The counters show observed paint rate, drawing time and managed bytes on the drawing thread."));
+                "Step advances the wave once. The grid is cached. Cyan shows CPU time, green shows allocations and orange marks collections. The guide is 16.7 ms."));
     }
 }

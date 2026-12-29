@@ -1004,6 +1004,9 @@ public sealed class SkiaGraphics : Graphics
 
     #region Layer capture
 
+    // Captures are raster snapshots independent of the current canvas.
+    internal override object CaptureOwner => typeof(SkiaGraphics);
+
     public override bool SupportsLayerCapture => true;
 
     public override void BeginCapture(Rectangle bounds)
@@ -1492,6 +1495,36 @@ public sealed class SkiaGraphics : Graphics
     }
 
     #endregion
+
+    [ThreadStatic]
+    private static SKPoint[]? _meshPoints;
+
+    public override void FillTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<int> indices, Color color)
+    {
+        ValidateTriangles(vertices, indices);
+        if (indices.IsEmpty || color.A == 0) return;
+
+        // Skia indices are 16-bit. Expand large meshes in bounded chunks
+        // without narrowing a vertex index or splitting a triangle.
+        const int limit = 12288;
+        int size = Math.Min(limit, indices.Length);
+        if (_meshPoints?.Length != size) _meshPoints = new SKPoint[size];
+        SKPoint[] points = _meshPoints;
+        SKPaint paint = FillPaint(color);
+        while (!indices.IsEmpty)
+        {
+            int count = Math.Min(limit, indices.Length);
+            if (points.Length != count) points = new SKPoint[count];
+            for (int i = 0; i < count; i++)
+            {
+                Point point = vertices[indices[i]];
+                points[i] = new SKPoint(point.X, point.Y);
+            }
+            using var mesh = SKVertices.CreateCopy(SKVertexMode.Triangles, points, null, null, null);
+            _canvas.DrawVertices(mesh, SKBlendMode.Modulate, paint);
+            indices = indices[count..];
+        }
+    }
 
     public override void FillPolygon(ReadOnlySpan<Point> points, Color color)
     {

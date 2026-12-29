@@ -19,7 +19,7 @@ namespace ZeppelinForms.Gles.Rendering;
 /// their finalizers and deleted at the next frame, on that thread.
 /// </para>
 /// <para>
-/// A batch is drawn by one <c>glDrawElements</c>: quads only, their indices made once. What
+/// A batch is drawn by one <c>glDrawElements</c>: quads use fixed indices and meshes supply their own. What
 /// ends a batch is a change of the picture texture, the scissor, the analytic clips, the
 /// stencil or the blending, and the target — everything else is in the vertices.
 /// </para>
@@ -50,6 +50,7 @@ internal sealed unsafe class GlesRenderer : IDisposable
     private uint _blurVao;
     private uint _vbo;
     private uint _ibo;
+    private uint _meshIndices;
 
     private uint _white;
     private uint _maskAtlas;
@@ -416,6 +417,40 @@ internal sealed unsafe class GlesRenderer : IDisposable
         _quadCount++;
 
         return quad;
+    }
+
+    // Mesh vertices reuse the streaming VBO. The separate index buffer
+    // leaves the precomputed quad indices intact for the next UI draw.
+    public Span<Vertex> BeginMesh(int count)
+    {
+        Flush();
+        if (_vertices.Length < count) Array.Resize(ref _vertices, count);
+        return _vertices.AsSpan(0, count);
+    }
+
+    public void DrawMesh(BatchState state, ReadOnlySpan<Vertex> vertices, ReadOnlySpan<int> indices)
+    {
+        Apply(state);
+        if (_meshIndices == 0)
+        {
+            uint buffer = 0;
+            _gl.GenBuffers(1, &buffer);
+            _meshIndices = buffer;
+        }
+
+        _gl.BindBuffer(Gl.GL_ELEMENT_ARRAY_BUFFER, _meshIndices);
+        try
+        {
+            fixed (Vertex* v = vertices)
+                _gl.BufferData(Gl.GL_ARRAY_BUFFER, checked(vertices.Length * Vertex.Size), v, Gl.GL_STREAM_DRAW);
+            fixed (int* i = indices)
+                _gl.BufferData(Gl.GL_ELEMENT_ARRAY_BUFFER, checked(indices.Length * sizeof(int)), i, Gl.GL_STREAM_DRAW);
+            _gl.DrawElements(Gl.GL_TRIANGLES, indices.Length, Gl.GL_UNSIGNED_INT, 0);
+        }
+        finally
+        {
+            _gl.BindBuffer(Gl.GL_ELEMENT_ARRAY_BUFFER, _ibo);
+        }
     }
 
     /// <summary>Draw what was gathered.</summary>
@@ -1066,6 +1101,9 @@ internal sealed unsafe class GlesRenderer : IDisposable
         if (blurVao != 0) _gl.DeleteVertexArrays(1, &blurVao);
         if (vbo != 0) _gl.DeleteBuffers(1, &vbo);
         if (ibo != 0) _gl.DeleteBuffers(1, &ibo);
+        uint mesh = _meshIndices;
+        if (mesh != 0) _gl.DeleteBuffers(1, &mesh);
+        _meshIndices = 0;
 
         if (_program != 0) _gl.DeleteProgram(_program);
         if (_blurProgram != 0) _gl.DeleteProgram(_blurProgram);

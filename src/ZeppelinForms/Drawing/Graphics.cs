@@ -145,13 +145,7 @@ public abstract class Graphics
     /// <exception cref="ArgumentException">An incomplete triangle or an invalid vertex index.</exception>
     public virtual void FillTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<int> indices, Color color)
     {
-        if (indices.Length % 3 != 0)
-            throw new ArgumentException("Each triangle needs three indices.", nameof(indices));
-
-        // Validate the entire mesh before drawing, even when the last face is invalid.
-        foreach (int index in indices)
-            if ((uint)index >= (uint)vertices.Length)
-                throw new ArgumentException("An index is outside the vertex span.", nameof(indices));
+        ValidateTriangles(vertices, indices);
 
         Span<Point> triangle = stackalloc Point[3];
         for (int i = 0; i < indices.Length; i += 3)
@@ -161,6 +155,17 @@ public abstract class Graphics
             triangle[2] = vertices[indices[i + 2]];
             FillPolygon(triangle, color);
         }
+    }
+
+    internal static void ValidateTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<int> indices)
+    {
+        if (indices.Length % 3 != 0)
+            throw new ArgumentException("Each triangle needs three indices.", nameof(indices));
+
+        // Validate the entire mesh before drawing, even when the last face is invalid.
+        foreach (int index in indices)
+            if ((uint)index >= (uint)vertices.Length)
+                throw new ArgumentException("An index is outside the vertex span.", nameof(indices));
     }
 
     public abstract void DrawPolyline(ReadOnlySpan<Point> points, Color color, float width);
@@ -333,6 +338,10 @@ public abstract class Graphics
         DrawRoundRectangle(rect, radius, color, width);
         Restore();
     }
+    // A cached layer is valid only on a compatible backend. Context-bound
+    // renderers keep their own identity, even when their types match.
+    internal virtual object CaptureOwner => this;
+
     /// <summary>Whether this canvas can divert drawing into a separate layer
     /// and hand over its content. Effects built on redrawing must ask:
     /// without support an element drawn into a capture simply disappears.</summary>

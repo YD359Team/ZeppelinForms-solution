@@ -21,7 +21,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<NativeFileReference Include="zf_webgl.c" />
+		<NativeFileReference Include="zf_webgl.cpp" />
         <ProjectReference Include="..\..\src\ZeppelinForms.Gles\ZeppelinForms.Gles.csproj" />
         <ProjectReference Include="..\..\src\ZeppelinForms.Browser\ZeppelinForms.Browser.csproj" />
 		<ProjectReference Include="..\ZF SharedLib\ZF SharedLib.csproj" />

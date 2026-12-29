@@ -37,6 +37,83 @@ public class DrawingCanvas : InteractiveControl
 
     public event EventHandler<CanvasPaintEventArgs>? Paint;
 
+    private LayerCapture? _backgroundLayer;
+    private object? _captureOwner;
+    private object? _theme;
+    private Rectangle _layerBounds;
+    private int _revision;
+    private EventHandler<CanvasPaintEventArgs>? _paintStatic;
+
+    /// <summary>Draw a background below Paint. The result is reused until
+    /// invalidated, resized, detached or drawn on a different backend.</summary>
+    public event EventHandler<CanvasPaintEventArgs>? PaintStatic
+    {
+        add { _paintStatic += value; InvalidateStaticLayer(); }
+        remove { _paintStatic -= value; InvalidateStaticLayer(); }
+    }
+
+    /// <summary>Discard the cached background and request a repaint.</summary>
+    public void InvalidateStaticLayer()
+    {
+        ReleaseLayer();
+        RequestRedraw();
+    }
+
+    private void ReleaseLayer()
+    {
+        _revision++;
+        _backgroundLayer?.Dispose();
+        _backgroundLayer = null;
+        _captureOwner = null;
+        _theme = null;
+    }
+
+    private void DrawStatic(Graphics g, Rectangle bounds)
+    {
+        if (_paintStatic is not { } paint) return;
+        if (_backgroundLayer is not null &&
+            (_layerBounds != bounds || !ReferenceEquals(_captureOwner, g.CaptureOwner) ||
+             !ReferenceEquals(_theme, App.Theme)))
+            ReleaseLayer();
+
+        if (_backgroundLayer is null && g.SupportsLayerCapture)
+        {
+            int revision = _revision;
+            Rectangle area = new(bounds.X, bounds.Y, MathF.Ceiling(bounds.Width), MathF.Ceiling(bounds.Height));
+            g.BeginCapture(area);
+            bool complete = false;
+            LayerCapture? result;
+            try
+            {
+                paint(this, new CanvasPaintEventArgs(g, bounds));
+                complete = true;
+            }
+            finally
+            {
+                result = g.EndCapture();
+                if (!complete) result?.Dispose();
+            }
+            if (_revision != revision)
+            {
+                result?.Dispose();
+                return;
+            }
+            _backgroundLayer = result;
+            _layerBounds = bounds;
+            _captureOwner = g.CaptureOwner;
+            _theme = App.Theme;
+        }
+
+        if (_backgroundLayer is { } layer)
+            g.DrawCapture(layer, layer.Bounds);
+        else
+        {
+            g.Save();
+            try { paint(this, new CanvasPaintEventArgs(g, bounds)); }
+            finally { g.Restore(); }
+        }
+    }
+
     /// <summary>Zero uses on-demand painting. Positive values request up to
     /// this many repaints per second, limited by the host clock. Other window
     /// repaints can also draw the canvas.</summary>
@@ -90,6 +167,7 @@ public class DrawingCanvas : InteractiveControl
     protected override void OnDetached()
     {
         if (_host?.IsAnimating(this, FrameKey) == true) _host.RemoveAnimation(this, FrameKey);
+        ReleaseLayer();
         _host = null;
         base.OnDetached();
     }
@@ -121,6 +199,7 @@ public class DrawingCanvas : InteractiveControl
         try
         {
             g.ClipRect(bounds);
+            DrawStatic(g, bounds);
             Paint?.Invoke(this, new CanvasPaintEventArgs(g, bounds));
         }
         finally
