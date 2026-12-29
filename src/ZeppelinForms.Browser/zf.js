@@ -5,6 +5,15 @@
 let canvas = null;
 let ctx = null;
 let imageData = null;
+let imageBytes = null;
+
+function allocateFrame(width, height) {
+    imageData = ctx.createImageData(width, height);
+    // MemoryView<byte>.copyTo needs a Uint8Array. Share the clamped canvas
+    // storage and keep only this JS view, never the temporary WASM span.
+    const data = imageData.data;
+    imageBytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+}
 let frameRequested = false;
 let drainScheduled = false;
 
@@ -334,7 +343,7 @@ export function announce(text, assertive) {
     setTimeout(() => { region.textContent = text; }, 50);
 }
 
-export function init(canvasId) {
+export function init(canvasId, webGl = false) {
     canvas = document.getElementById(canvasId);
     if (!canvas) {
         throw new Error(`canvas #${canvasId} was not found`);
@@ -342,7 +351,22 @@ export function init(canvasId) {
 
     // alpha: false — the frame is always opaque, and the browser doesn't spend
     // a pass blending the canvas with the page
-    ctx = canvas.getContext("2d", { alpha: false });
+    if (webGl) {
+        webGlLost = false;
+        canvas.addEventListener("webglcontextlost", event => {
+            event.preventDefault();
+            webGlLost = true;
+            zf().OnWebGlLost();
+        });
+        canvas.addEventListener("webglcontextrestored", () => {
+            if (!webGlLost) return;
+            webGlLost = false;
+            canvasScale = 0;
+            resize();
+        });
+    } else {
+        ctx = canvas.getContext("2d", { alpha: false });
+    }
 
     // without tabIndex the canvas doesn't get focus, and so no keyboard events
     if (!canvas.hasAttribute("tabindex")) {
@@ -701,7 +725,11 @@ export function clearTextInputArea() {
     }
 }
 
+let canvasScale = 0;
+let webGlLost = false;
+
 function resize() {
+    if (webGlLost) return;
     // a turned phone moves its notch: the insets change with the size, or alone
     readSafeArea();
 
@@ -711,26 +739,34 @@ function resize() {
     const width = Math.max(1, Math.round(rect.width * dpr));
     const height = Math.max(1, Math.round(rect.height * dpr));
 
-    if (canvas.width === width && canvas.height === height) {
+    if (canvas.width === width && canvas.height === height && canvasScale === dpr) {
         return;
     }
 
     canvas.width = width;
     canvas.height = height;
-    imageData = ctx.createImageData(width, height);
+    canvasScale = dpr;
+    // OnResize synchronously supplies a complete replacement frame.
+    imageData = imageBytes = null;
 
     zf().OnResize(width, height, dpr);
 }
 
 export function present(pixels, width, height) {
     if (!imageData || imageData.width !== width || imageData.height !== height) {
-        imageData = ctx.createImageData(width, height);
+        allocateFrame(width, height);
     }
 
-    // slice() gives a Uint8Array copy, and set() takes it without a type check.
-    // copyTo directly into imageData.data doesn't fit: it is a Uint8ClampedArray
-    imageData.data.set(pixels.slice());
+    pixels.copyTo(imageBytes);
     ctx.putImageData(imageData, 0, 0);
+}
+
+export function presentBand(rows, x, y, width, height) {
+    // A resize always presents the full frame first. Copy whole rows in one
+    // interop call, but submit only the clipped rectangle to the canvas.
+    const stride = imageData.width * 4;
+    rows.copyTo(imageBytes.subarray(y * stride, (y + height) * stride));
+    ctx.putImageData(imageData, 0, 0, x, y, width, height);
 }
 
 export function requestFrame() {

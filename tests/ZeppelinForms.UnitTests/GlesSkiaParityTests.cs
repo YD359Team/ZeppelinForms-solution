@@ -218,6 +218,71 @@ public sealed class GlesSkiaParityTests : IClassFixture<SnapshotFixture>, IClass
     }
 
     [Fact]
+    public void UpdatingATexturePreservesEarlierDrawsInTheSameBatch()
+    {
+        var bitmap = new WritableBitmap(4, 4);
+        byte[] white = new byte[64];
+        Array.Fill(white, byte.MaxValue);
+        bitmap.UpdatePixels(white);
+        Image frame = _gl.Render(8, 4, g =>
+        {
+            g.DrawImage(new Rectangle(0, 0, 4, 4), bitmap.Image);
+            bitmap.UpdatePixels(1, 1, 1, 2, [255, 0, 0, 255, 0, 255, 0, 255]);
+            g.DrawImage(new Rectangle(4, 0, 4, 4), bitmap.Image);
+        });
+
+        static byte[] Pixel(Image image, int x, int y) =>
+            image.Pixels.AsSpan((y * image.Width + x) * 4, 4).ToArray();
+
+        Assert.Equal(new byte[] { 255, 255, 255, 255 }, Pixel(frame, 1, 1));
+        Assert.Equal(new byte[] { 255, 0, 0, 255 }, Pixel(frame, 5, 1));
+        Assert.Equal(new byte[] { 0, 255, 0, 255 }, Pixel(frame, 5, 2));
+        Assert.Equal(new byte[] { 255, 255, 255, 255 }, Pixel(frame, 6, 2));
+    }
+
+    [Fact]
+    public void NestedLocalMatricesAgreeAcrossRenderers()
+    {
+        Form form = Form(new Scene(g =>
+        {
+            using (g.PushTransform(System.Numerics.Matrix3x2.CreateTranslation(60, 10)))
+            {
+                using (g.PushTransform(new System.Numerics.Matrix3x2(0, 2, -1, 0, 0, 0)))
+                    g.FillRectangle(new Rectangle(0, 0, 10, 20), Ink);
+                g.FillRectangle(new Rectangle(4, 4, 12, 12), Ink);
+            }
+            g.FillRectangle(new Rectangle(4, 4, 10, 10), Ink);
+        }), 100, 50);
+
+        AssertParity(form, "local-transform", maxVisibleRatio: 0.002f);
+    }
+
+    [Fact]
+    public void IndexedTrianglesRespectClipAndLeaveTheNextQuadIntact()
+    {
+        Point[] points = new Point[65537];
+        points[0] = new Point(2, 2);
+        points[1] = new Point(26, 2);
+        points[2] = new Point(26, 22);
+        points[65536] = new Point(2, 22);
+        Form form = Form(new Scene(g =>
+        {
+            g.FillRectangle(new Rectangle(0, 0, 4, 4), Ink);
+            g.Save();
+            g.Translate(10, 10);
+            g.ClipRect(new Rectangle(5, 0, 30, 30));
+            g.FillTriangles(points, [0, 1, 2, 0, 2, 65536], Ink);
+            g.Restore();
+            g.FillRectangle(new Rectangle(40, 4, 12, 12), Ink);
+        }), 64, 40);
+        AssertParity(form, "mesh", maxVisibleRatio: 0.002f);
+        Image frame = _gl.Render(64, 40, g => FormRenderer.Render(form, g));
+        Assert.Equal(Ink.R, frame.Pixels[(25 * 64 + 18) * 4]);
+        Assert.Equal(Ink.R, frame.Pixels[(8 * 64 + 44) * 4]);
+        Assert.NotEqual(Ink.R, frame.Pixels[(20 * 64 + 13) * 4]);
+    }
+
+    [Fact]
     public void TextMatches()
     {
         Font big = Inter.WithSize(24);

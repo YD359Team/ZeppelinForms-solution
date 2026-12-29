@@ -27,14 +27,21 @@ public static class BrowserApp
     /// from the file name — "Inter-Regular.ttf" gives "Inter".</param>
     /// <param name="theme">The theme to start with — App.StartupTheme;
     /// null keeps the current one.</param>
-    public static async Task RunAsync(
+    public static Task RunAsync(
         Func<Form> mainForm,
         string? font = null,
         IEnumerable<string>? preload = null,
         string? fontFamily = null,
         float fontSize = 14f,
         string canvasId = "zf-canvas",
-        Theme? theme = null)
+        Theme? theme = null) =>
+        RunWithPlatformAsync(() => BrowserPlatform.Create(canvasId), mainForm, font, preload, fontFamily, fontSize, theme);
+
+    /// <summary>Create the selected platform after fonts and images are ready.</summary>
+    public static async Task RunWithPlatformAsync(
+        Func<BrowserPlatform> platformFactory, Func<Form> mainForm, string? font = null,
+        IEnumerable<string>? preload = null, string? fontFamily = null,
+        float fontSize = 14f, Theme? theme = null)
     {
         try
         {
@@ -56,7 +63,7 @@ public static class BrowserApp
             if (files.Count > 0)
                 await BrowserPlatform.PreloadAsync([.. files]);
 
-            BrowserPlatform platform = BrowserPlatform.Create(canvasId);
+            BrowserPlatform platform = platformFactory();
 
             if (font is not null)
             {

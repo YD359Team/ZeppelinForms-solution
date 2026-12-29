@@ -16,6 +16,7 @@
 
 **Looks**
 - [Styles and themes](Styles-and-Themes)
+- [Drawing canvas and frame profiling](DrawingCanvas)
 - [Graphics and effects](Graphics-and-Effects)
 
 **Behaviour**

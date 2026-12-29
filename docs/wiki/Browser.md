@@ -4,6 +4,21 @@
 SkiaSharp. The [showcase](https://yd359team.github.io/) is such an application —
 `examples/ZF Wasm` in the repository.
 
+## Optional WebGL2 renderer
+
+Open the published showcase with `?webgl2` to render through the GLES backend.
+Without this parameter, or when initial context creation fails, the showcase
+uses Skia and Canvas 2D. Actual hardware acceleration depends on the browser
+and driver. The GPU path draws directly to the canvas. Losing the context
+pauses rendering until it can rebuild the surface.
+
+See `examples/ZF Wasm` for the host. Include `WebGl.cs`, the native bridge
+`zf_webgl.cpp` as a NativeFileReference, the ZeppelinForms.Gles project,
+and the WebGL2 linker flag from the sample project. Pass the platform factory
+to `BrowserApp.RunWithPlatformAsync`. Keep the canvas id in the native bridge
+in sync with the host and use the matching `zf.js`. Existing Skia applications
+can keep calling `RunAsync`.
+
 ## Starting
 
 ```csharp
@@ -73,6 +88,18 @@ templates' version.
 `viewport-fit=cover` lets the page go under a phone's notch and gesture bar and tells the
 form where they are (`Form.SafeAreaInsets`); `interactive-widget=resizes-content` makes the
 page shorter when the on-screen keyboard opens, so the focused field is lifted above it.
+
+## Partial repainting
+
+Deploy the matching `zf.js` with the browser assembly. Since 0.22.1 the
+module also provides `presentBand`. Refresh cached copies when upgrading.
+
+For one form the host combines visual invalidations until the next frame,
+rounds the bounds outward at the current display scale and clips drawing.
+It copies all columns of the affected rows in one call and updates only the
+dirty rectangle on the canvas. A tall, narrow selection can still transfer
+most of the buffer. Initial paint, resizing, full invalidation and stacked
+dialogs use a complete frame.
 
 ## The back button and the address
 

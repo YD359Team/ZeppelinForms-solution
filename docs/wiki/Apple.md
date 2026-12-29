@@ -78,12 +78,24 @@ alone does not override an explicit `SetActive(false)`.
 Call `_platform?.Exit()` when permanently removing the host, before
 disposing its native view.
 
+## Pointer input
+
+On macOS, set `window.AcceptsMouseMovedEvents = true` as in the sample.
+The view tracks hover in its visible bounds and forwards left, right and
+middle buttons with keyboard modifiers. Scroll wheels and trackpads report
+both axes. Fractional trackpad deltas accumulate between events.
+
+On iOS, the view enables multiple touches and forwards each finger under
+a stable pointer ID with its contact diameter. Only the first finger is
+primary. Lifting it does not turn a second finger into a mouse press.
+Deactivation clears pending contacts on both hosts.
+
 ## Keyboard input
 
 On macOS, make the view the first responder after showing the window with
 `window.MakeFirstResponder(platform.View)`. Clicking the view also gives
 it keyboard focus. AppKit supplies printable characters in the current
-layout. Arrow keys, Home, End, Page Up, Page Down, Tab, Return and deletion
+layout. Arrow keys, Home, End, Page Up, Page Down, Tab, Return, F1–F12 and deletion
 go through the form's keyboard handlers. Command maps to Control for
 editing shortcuts such as Select All, Copy, Paste and Undo.
 
@@ -106,6 +118,6 @@ There is no marked-text composition or native selection interface yet.
   then check that it resumes without jumping ahead.
 - Close the form during animation and verify that ticks stop.
 
-The first host covers drawing, primary pointer input, timers and plain text
+The host covers drawing, pointer input, timers and plain text
 clipboard integration. Multiple windows, full IME support, native menus,
 drag and drop, accessibility and store packaging are still pending.

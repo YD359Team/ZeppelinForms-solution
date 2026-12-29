@@ -28,7 +28,8 @@ public class Program
             },
         };
 
-        return BrowserApp.RunAsync(
+        return BrowserApp.RunWithPlatformAsync(
+            WebGl.CreatePlatform,
             () => new ExampleMainForm(),
             font: "/fonts/Inter-Regular.ttf",
             preload: ["/Assets/Laughing.png", "/Assets/styles.zss"],

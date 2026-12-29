@@ -2,8 +2,13 @@ name: Benchmarks
 
 on:
   push:
-    branches: [DEV_0.22.0]
+    branches: [DEV_0.22.0, DEV_0.22.1]
     paths:
+      - '.github/workflows/bench.yml'
+      - 'src/ZeppelinForms/Drawing/Graphics.cs'
+      - 'src/ZeppelinForms.Skia/SkiaGraphics.cs'
+      - 'src/ZeppelinForms.Browser/zf.js'
+      - 'tools/bench-frame-copy.mjs'
       - 'bench/ZeppelinForms.Benchmarks/**'
       - 'src/ZeppelinForms.Skia/SkiaTextCache.cs'
       - 'src/ZeppelinForms.Skia/SkiaFontCache.cs'
@@ -19,6 +24,13 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Measure browser frame copies
+        run: node tools/bench-frame-copy.mjs
 
       - uses: actions/setup-dotnet@v5
         with:

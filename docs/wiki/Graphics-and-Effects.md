@@ -4,6 +4,86 @@ ZeppelinForms draws through an abstract `Graphics`; `ZeppelinForms.Skia` impleme
 SkiaSharp on every platform, hardware-accelerated where it can be. The framework itself knows
 nothing of Skia, so another graphics stack can be plugged in.
 
+## Independent line segments
+
+For a wireframe or grid, supply pairs of endpoints. This draws two horizontal
+lines with no diagonal between them. The renderer consumes the span during
+the call, so the same buffer can be reused on the next frame.
+
+```csharp
+ReadOnlySpan<Point> edges = [new(0, 0), new(80, 0), new(0, 20), new(80, 20)];
+g.DrawLines(edges, Colors.Black, 1);
+```
+
+An empty span is valid. An odd count throws before drawing anything.
+Skia submits groups of 64 segments together. Other renderers inherit a loop
+over `DrawLine` unless they supply their own implementation.
+
+## Vertices and faces
+
+```csharp
+ReadOnlySpan<Point> vertices = [new(10, 10), new(90, 10), new(90, 80), new(10, 80)];
+g.FillTriangles(vertices, [0, 1, 2, 0, 2, 3], fill);
+g.DrawPoints(vertices, Colors.Black, 5);
+g.FillRectangles([new Rectangle(8, 8, 4, 4), new Rectangle(88, 78, 4, 4)], selection);
+```
+
+The last argument to `DrawPoints` is the diameter of a round marker. Skia
+submits blocks of 128 markers and reuses a single paint for a rectangle list.
+`FillTriangles` checks all indices before drawing. GLES submits 32-bit indices
+to the GPU. Skia draws blocks of vertices. Other backends can fall back to
+`FillPolygon` per triangle. All paths use the caller's projected 2D
+positions. Adjacent antialiased triangles can show seams. Use a single polygon
+for a continuous flat shape.
+
+## Local coordinates
+
+`PushTransform` accepts a `System.Numerics.Matrix3x2`. Inner transforms
+apply first. A using block restores both the previous matrix and clip on exit.
+
+```csharp
+var view = Matrix3x2.CreateScale(zoom) * Matrix3x2.CreateTranslation(panX, panY);
+using (g.PushTransform(view))
+{
+    g.DrawLines(edges, Colors.Black, 1);
+    g.DrawPoints(vertices, Colors.Black, 3);
+}
+```
+
+For picking, invert the same view matrix. If `Matrix3x2.Invert(view, out var inverse)`
+succeeds, `Vector2.Transform(pointer, inverse)` maps a point from the parent
+drawing coordinates back into the scene. The drawing scope does not change
+control layout or pointer events.
+
+## Updating pixels
+
+Keep a `WritableBitmap` from `ZeppelinForms.Drawing.Imaging` in a field.
+Its `Image` stays the same when pixels change. The initial contents are transparent.
+
+```csharp
+private readonly WritableBitmap _preview = new(640, 480);
+
+public void UpdateTile(ReadOnlySpan<byte> rgba, int stride)
+{
+    _preview.UpdatePixels(16, 8, 32, 32, rgba, stride);
+    InvalidateVisual();
+}
+
+protected override void DrawContent(Graphics g) =>
+    g.DrawImage(ContentBounds, _preview.Image);
+```
+
+Supply premultiplied RGBA bytes, top row first. The first source pixel goes
+to the specified destination coordinates. Stride counts bytes between rows.
+Omit it for tightly packed tiles. Use `_preview.UpdatePixels(rgba)` for a
+complete tightly packed frame. Perform updates on the drawing thread and
+request a repaint afterwards. Writing directly to `Image.Pixels` bypasses
+cache tracking.
+
+Skia and GLES track changes independently. The next draw can upload one tile.
+If several updates accumulated since the last draw, that renderer refreshes
+the whole image. GLES regenerates the mipmaps after a change.
+
 ## Drawing in a control
 
 ```csharp

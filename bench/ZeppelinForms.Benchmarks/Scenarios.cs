@@ -26,7 +26,15 @@ public static class Scenarios
         ScrollVirtualized(),
         RenderBusinessForm(),
         RenderTextHeavy(),
+        SplitCanvas(false),
+        SplitCanvas(true),
+        Wireframe(false),
+        Wireframe(true),
+        VertexMarkers(false),
+        VertexMarkers(true),
         MeasureText(),
+        BitmapUpdates(false),
+        BitmapUpdates(true),
         ImageRetention(),
         FontFallbackRetention(),
         TextChurn(),
@@ -260,6 +268,141 @@ public static class Scenarios
             images.Surface.Canvas.Flush();
         },
         Report = _ => $"uploads {SkiaDiagnostics.ImagesUploaded}",
+    };
+
+    private static Benchmark SplitCanvas(bool clipped) => new()
+    {
+        Name = clipped ? "render.split-canvas.clipped" : "render.split-canvas.full",
+        Description = "Two 1024-vertex views with only the second view changing",
+        Iterations = 100,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            var points = new Point[1024];
+            for (int i = 0; i < points.Length; i++)
+                points[i] = new Point(6 + i % 32 * 14, 6 + i / 32 * 14);
+            var left = new DrawingCanvas();
+            var right = new DrawingCanvas();
+            left.Paint += (_, e) => e.Graphics.DrawPoints(points, Colors.Black, 5);
+            int phase = 0;
+            right.Paint += (_, e) =>
+            {
+                phase = (phase + 1) % 32;
+                e.Graphics.Translate(phase, 0);
+                e.Graphics.DrawPoints(points, Colors.Black, 5);
+            };
+            var split = new SplitContainer { First = left, Second = right };
+            var form = new Form { Size = new Size(1024, 512), Content = split };
+            new HeadlessPlatform(registerServices: false).CreateWindow(form);
+            form.UpdateLayout();
+            var scene = new Scene
+            {
+                Form = form, Surface = Scenes.CreateSurface(1024, 512),
+                Width = 1024, Height = 512, ElementCount = 3,
+            };
+            FormRenderer.Render(form, new SkiaGraphics(scene.Canvas));
+            form.TakeDirtyRegion();
+            return scene;
+        },
+        Body = state =>
+        {
+            var scene = (Scene)state;
+            var split = (SplitContainer)scene.Form.Content!;
+            var right = (DrawingCanvas)split.Second!;
+            right.RequestRedraw(right.ContentBounds);
+            Rectangle? dirty = scene.Form.TakeDirtyRegion();
+            FormRenderer.Render(scene.Form, new SkiaGraphics(scene.Canvas), clip: clipped ? dirty : null);
+            scene.Canvas.Flush();
+        },
+    };
+
+    private sealed record WireframeState(SKSurface Surface, SkiaGraphics Graphics, Point[] Points);
+
+    private static Benchmark Wireframe(bool batched) => new()
+    {
+        Name = batched ? "render.wireframe.batch" : "render.wireframe.scalar",
+        Description = "Draw 4097 independent edges including one trailing segment",
+        Iterations = 100,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            SKSurface surface = Scenes.CreateSurface(1024, 1024);
+            var points = new Point[4097 * 2];
+            for (int i = 0; i < points.Length / 2; i++)
+            {
+                int x = i % 64 * 16;
+                int y = i / 64 * 15;
+                points[2 * i] = new Point(x, y);
+                points[2 * i + 1] = new Point(x + 12, y + 9);
+            }
+            return new WireframeState(surface, new SkiaGraphics(surface.Canvas), points);
+        },
+        Body = state =>
+        {
+            var scene = (WireframeState)state;
+            Point[] points = scene.Points;
+            if (batched)
+                scene.Graphics.DrawLines(points, Colors.Black, 1);
+            else
+                for (int i = 0; i < points.Length; i += 2)
+                    scene.Graphics.DrawLine(points[i], points[i + 1], Colors.Black, 1);
+            scene.Surface.Canvas.Flush();
+        },
+    };
+
+    private static Benchmark VertexMarkers(bool batched) => new()
+    {
+        Name = batched ? "render.markers.batch" : "render.markers.scalar",
+        Description = "Draw 4097 round vertex markers on a projected grid",
+        Iterations = 100,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            SKSurface surface = Scenes.CreateSurface(1024, 1024);
+            var points = new Point[4097];
+            for (int i = 0; i < points.Length; i++)
+                points[i] = new Point(4 + i % 64 * 16, 4 + i / 64 * 15);
+            return new WireframeState(surface, new SkiaGraphics(surface.Canvas), points);
+        },
+        Body = state =>
+        {
+            var scene = (WireframeState)state;
+            if (batched)
+                scene.Graphics.DrawPoints(scene.Points, Colors.Black, 4);
+            else
+                foreach (Point point in scene.Points)
+                    scene.Graphics.FillEllipse(new Rectangle(point.X - 2, point.Y - 2, 4, 4), Colors.Black);
+            scene.Surface.Canvas.Flush();
+        },
+    };
+
+    private sealed record BitmapState(SKSurface Surface, SkiaGraphics Graphics, WritableBitmap Bitmap, byte[] Data);
+
+    private static Benchmark BitmapUpdates(bool partialUpdate) => new()
+    {
+        Name = partialUpdate ? "render.bitmap.patch" : "render.bitmap.full",
+        Description = "Change a 64 by 64 square and draw a 1024 by 1024 image",
+        Iterations = 100,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            SKSurface surface = Scenes.CreateSurface(1024, 1024);
+            var data = new byte[partialUpdate ? 64 * 64 * 4 : 1024 * 1024 * 4];
+            return new BitmapState(surface, new SkiaGraphics(surface.Canvas), new WritableBitmap(1024, 1024), data);
+        },
+        Body = state =>
+        {
+            var scene = (BitmapState)state;
+            int stride = partialUpdate ? 256 : 4096;
+            for (int row = 0; row < 64; row++)
+                scene.Data.AsSpan(row * stride, 256).Fill((byte)(255 - scene.Data[row * stride]));
+            if (partialUpdate)
+                scene.Bitmap.UpdatePixels(0, 0, 64, 64, scene.Data);
+            else
+                scene.Bitmap.UpdatePixels(scene.Data);
+            scene.Graphics.DrawImage(new Rectangle(0, 0, 1024, 1024), scene.Bitmap.Image);
+            scene.Surface.Canvas.Flush();
+        },
     };
 
     private sealed record ImageState(SKSurface Surface, SkiaGraphics Graphics);

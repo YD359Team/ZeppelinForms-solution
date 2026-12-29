@@ -5,26 +5,41 @@ using ZeppelinForms.Drawing;
 namespace ZeppelinForms.Browser;
 
 /// <summary>
-/// A frame is drawn by the graphics backend into an unmanaged buffer, then goes onto the canvas
-/// whole through putImageData. Partial redraw is not supported: ImageData in
-/// a browser is transferred as a full frame anyway, and the gain would be only
-/// on putImageData itself, not on the transfer.
+/// The unmanaged raster surface keeps the previous frame. For a clipped repaint
+/// the browser receives one contiguous band, including the stride between rows.
 /// </summary>
-internal sealed class BrowserSurface(IGraphicsBackend graphics) : IDisposable
+internal sealed class BrowserSurface(IGraphicsBackend graphics, Func<int, int, GlTarget>? target) : IDisposable
 {
+    public bool UsesWebGl => target is not null;
+    private Action? _makeCurrent;
+    public void LoseContext() => Release();
+
     private nint _pixels;
     private IRenderSurface? _surface;
 
     private int _width;
     private int _height;
 
-    public bool SupportsPartialRedraw => false;
-
     /// <summary>The size is physical: canvas.width, not the CSS width.</summary>
     public void Resize(int width, int height)
     {
         if (width <= 0 || height <= 0) return;
         if (width == _width && height == _height && _surface is not null) return;
+
+        if (target is not null)
+        {
+            GlTarget gl = target(width, height);
+            _makeCurrent = gl.MakeCurrent;
+            _makeCurrent?.Invoke();
+            if (_surface is IGlSurface existing)
+                existing.Resize(width, height);
+            else
+                _surface = graphics.CreateGlSurface(gl)
+                    ?? throw new ZfPlatformException("This graphics backend cannot render into WebGL2.");
+            _width = width;
+            _height = height;
+            return;
+        }
 
         Release();
 
@@ -40,19 +55,28 @@ internal sealed class BrowserSurface(IGraphicsBackend graphics) : IDisposable
         _surface = graphics.CreatePixelSurface(
             new PixelBuffer(_pixels, width, height, stride, PixelFormat.Rgba8888))
             ?? throw new ZfPlatformException(
-                $"The {graphics.Name} backend draws on the GPU only, and the browser has no WebGL surface yet.");
+                $"The {graphics.Name} backend draws on the GPU only, and needs BrowserPlatform.CreateWebGl.");
     }
 
-    public Graphics? BeginFrame() => _surface?.BeginFrame();
-
-    public unsafe void EndFrame()
+    public Graphics? BeginFrame()
     {
-        if (_surface is null || _pixels == 0) return;
+        if (_surface is null) return null;
+        _makeCurrent?.Invoke();
+        return _surface.BeginFrame();
+    }
+
+    public unsafe void EndFrame(PixelRegion? region)
+    {
+        if (_surface is null) return;
 
         _surface.EndFrame();
+        if (UsesWebGl || _pixels == 0) return;
 
         var pixels = new Span<byte>((void*)_pixels, _width * 4 * _height);
-        Interop.Present(pixels, _width, _height);
+        if (region is { } dirty)
+            Interop.PresentBand(dirty.Rows(pixels, _width * 4), dirty.X, dirty.Y, dirty.Width, dirty.Height);
+        else
+            Interop.Present(pixels, _width, _height);
     }
 
     private void Release()

@@ -1,0 +1,34 @@
+name: WebGL2
+on:
+  push:
+    branches: [DEV_0.22.1, master]
+    paths:
+      - 'examples/ZF Wasm/**'
+      - 'src/ZeppelinForms.Browser/**'
+      - 'src/ZeppelinForms.Gles/**'
+      - 'tests/webgl/**'
+      - '.github/workflows/webgl.yml'
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet workload install wasm-tools --skip-manifest-update
+      - run: dotnet publish "examples/ZF Wasm/ZF Wasm.csproj" -c Release -o "$RUNNER_TEMP/wasm"
+      - name: Check both renderers in Chrome
+        working-directory: tests/webgl
+        run: |
+          npm install --no-save --ignore-scripts playwright-core@1.56.1
+          python3 -m http.server 8113 --bind 127.0.0.1 --directory "$RUNNER_TEMP/wasm/wwwroot" >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          node smoke.mjs

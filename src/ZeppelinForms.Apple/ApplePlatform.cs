@@ -111,6 +111,7 @@ public sealed partial class ApplePlatform : IPlatform
 
         private void CancelInput()
         {
+            ((HostView)host.View).ResetInput();
             form.OnCaptureLost();
             form.OnPointerLeaveWindow();
         }
@@ -185,6 +186,16 @@ public sealed partial class ApplePlatform : IPlatform
         internal HostView(ApplePlatform host) : base(CGRect.Empty)
         {
             _host = host;
+#if IOS
+            MultipleTouchEnabled = true;
+#else
+            // InVisibleRect follows layout and clipping without replacing the
+            // tracking area on every resize. AppKit retains it with the view.
+            AddTrackingArea(new NSTrackingArea(CGRect.Empty,
+                NSTrackingAreaOptions.ActiveInKeyWindow | NSTrackingAreaOptions.InVisibleRect |
+                NSTrackingAreaOptions.MouseEnteredAndExited | NSTrackingAreaOptions.MouseMoved,
+                this, null));
+#endif
             PaintSurface += (_, e) =>
             {
                 var canvas = e.Surface.Canvas;
@@ -217,44 +228,123 @@ public sealed partial class ApplePlatform : IPlatform
         }
 
 #if IOS
-        // UIKit's default single-touch delivery keeps the same pointer id
-        // from the initial press through release or system cancellation.
-        private const int TouchId = 10;
+        private readonly AppleContacts _contacts = new();
+        internal void ResetInput() => _contacts.Reset();
 
-        private PointerEventArgs Contact(NSSet touches)
+        private PointerEventArgs Contact(UITouch touch, AppleContacts.Contact contact)
         {
-            var at = ((UITouch)touches.AnyObject!).LocationInView(this);
-            return new PointerEventArgs(TouchId, PointerKind.Touch,
-                new Point((float)at.X, (float)at.Y), MouseButton.Left, 1);
+            var at = touch.LocationInView(this);
+            float diameter = (float)touch.MajorRadius * 2;
+            return new PointerEventArgs(contact.Id, PointerKind.Touch,
+                new Point((float)at.X, (float)at.Y), MouseButton.Left, 1)
+            {
+                IsPrimary = contact.Primary,
+                ContactSize = new Size(diameter, diameter),
+            };
         }
 
-        public override void TouchesBegan(NSSet touches, UIEvent? evt) =>
-            _host._window?.Input?.OnPointerDown(Contact(touches));
+        public override void TouchesBegan(NSSet touches, UIEvent? evt)
+        {
+            if (_host._window?.Input is not { } form) return;
+            foreach (UITouch touch in touches)
+            {
+                if (_host._window?.Input != form) break;
+                if (_contacts.Begin((nint)touch.Handle, out var contact))
+                    form.OnPointerDown(Contact(touch, contact));
+            }
+        }
 
-        public override void TouchesMoved(NSSet touches, UIEvent? evt) =>
-            _host._window?.Input?.OnPointerMove(Contact(touches));
+        public override void TouchesMoved(NSSet touches, UIEvent? evt)
+        {
+            foreach (UITouch touch in touches)
+                if (_contacts.Move((nint)touch.Handle, out var contact))
+                    _host._window?.Input?.OnPointerMove(Contact(touch, contact));
+        }
 
-        public override void TouchesEnded(NSSet touches, UIEvent? evt) =>
-            _host._window?.Input?.OnPointerUp(Contact(touches));
+        public override void TouchesEnded(NSSet touches, UIEvent? evt)
+        {
+            foreach (UITouch touch in touches)
+                if (_contacts.End((nint)touch.Handle, out var contact))
+                    _host._window?.Input?.OnPointerUp(Contact(touch, contact));
+        }
 
-        public override void TouchesCancelled(NSSet touches, UIEvent? evt) =>
-            _host._window?.Input?.OnPointerCancel(TouchId);
+        public override void TouchesCancelled(NSSet touches, UIEvent? evt)
+        {
+            foreach (UITouch touch in touches)
+                if (_contacts.End((nint)touch.Handle, out var contact))
+                    _host._window?.Input?.OnPointerCancel(contact.Id);
+        }
 #else
+        private readonly AppleScroll _scroll = new();
+        private int _pressed;
+
+        internal void ResetInput()
+        {
+            _pressed = 0;
+            _scroll.Reset();
+        }
+
         private Point Local(NSEvent e)
         {
             var at = ConvertPointFromView(e.LocationInWindow, null);
             return new Point((float)at.X, (float)(IsFlipped ? at.Y : Bounds.Height - at.Y));
         }
 
-        public override void MouseDown(NSEvent e)
+        private void PressMouse(NSEvent e, MouseButton button)
         {
             if (_host._window?.Input is not { } form) return;
             Window?.MakeFirstResponder(this);
-            form.OnPointerDown(Local(e));
+            if (_host._window?.Input != form) return;
+            _pressed |= 1 << (int)button;
+            form.OnPointerDown(Local(e), button, Modifiers(e));
         }
 
-        public override void MouseDragged(NSEvent e) => _host._window?.Input?.OnPointerMove(Local(e));
-        public override void MouseUp(NSEvent e) => _host._window?.Input?.OnPointerUp(Local(e));
+        private void ReleaseMouse(NSEvent e, MouseButton button)
+        {
+            int flag = 1 << (int)button;
+            if ((_pressed & flag) == 0) return;
+            _pressed &= ~flag;
+            _host._window?.Input?.OnPointerUp(Local(e), button, Modifiers(e));
+        }
+
+        public override void MouseEntered(NSEvent e) => MouseMoved(e);
+        public override void MouseMoved(NSEvent e) => _host._window?.Input?.OnPointerMove(Local(e), Modifiers(e));
+        public override void MouseExited(NSEvent e) => _host._window?.Input?.OnPointerLeaveWindow();
+
+        public override void MouseDown(NSEvent e) => PressMouse(e, MouseButton.Left);
+        public override void MouseUp(NSEvent e) => ReleaseMouse(e, MouseButton.Left);
+        public override void MouseDragged(NSEvent e)
+        {
+            if (_pressed != 0) MouseMoved(e);
+        }
+
+        public override void RightMouseDown(NSEvent e) => PressMouse(e, MouseButton.Right);
+        public override void RightMouseDragged(NSEvent e) => MouseDragged(e);
+        public override void RightMouseUp(NSEvent e) => ReleaseMouse(e, MouseButton.Right);
+
+        public override void OtherMouseDown(NSEvent e)
+        {
+            if (e.ButtonNumber == 2) PressMouse(e, MouseButton.Middle);
+        }
+
+        public override void OtherMouseDragged(NSEvent e)
+        {
+            if (e.ButtonNumber == 2) MouseDragged(e);
+        }
+
+        public override void OtherMouseUp(NSEvent e)
+        {
+            if (e.ButtonNumber == 2) ReleaseMouse(e, MouseButton.Middle);
+        }
+
+        public override void ScrollWheel(NSEvent e)
+        {
+            if (_host._window?.Input is not { } form) return;
+            var (vertical, horizontal) = _scroll.Add((double)e.ScrollingDeltaX,
+                (double)e.ScrollingDeltaY, e.HasPreciseScrollingDeltas);
+            if (vertical != 0 || horizontal != 0)
+                form.OnMouseWheel(Local(e), vertical, horizontal);
+        }
 #endif
     }
 }

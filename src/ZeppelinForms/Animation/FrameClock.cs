@@ -332,6 +332,10 @@ internal sealed class FrameClock(Form form) : IDisposable
             if (!Runs(animation))
                 continue;
 
+            // Skip the automatic visual invalidation too on a throttled tick.
+            if (animation is FrameAnimation frame && !frame.IsDue(elapsed))
+                continue;
+
             bool alive;
 
             try

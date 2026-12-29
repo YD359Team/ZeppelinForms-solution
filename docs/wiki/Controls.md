@@ -49,6 +49,8 @@ to send a snapshot of the document to a printer. See the Editors page in the sho
 `ZoomBox`, `GripBox`, `AdaptiveLayout`, `LayoutBuilder`, `RefreshContainer`,
 `VirtualizingStackPanel`, `AttachButton`
 
+**Custom drawing** — [DrawingCanvas](DrawingCanvas) with on-demand or scheduled painting.
+
 **Pictures and charts** — `PictureBox`, `ImageViewer`, `ImageGallery`, `SvgIcon`,
 `BarChart`, `LineChart`, `PieChart`, `RadarChart`, `CandlestickChart`, `MapControl`,
 the shapes (`LineShape`, `RectangleShape`, `EllipseShape`, `PolygonShape`)

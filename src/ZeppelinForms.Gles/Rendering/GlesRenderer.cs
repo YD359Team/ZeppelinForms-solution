@@ -19,7 +19,7 @@ namespace ZeppelinForms.Gles.Rendering;
 /// their finalizers and deleted at the next frame, on that thread.
 /// </para>
 /// <para>
-/// A batch is drawn by one <c>glDrawElements</c>: quads only, their indices made once. What
+/// A batch is drawn by one <c>glDrawElements</c>: quads use fixed indices and meshes supply their own. What
 /// ends a batch is a change of the picture texture, the scissor, the analytic clips, the
 /// stencil or the blending, and the target — everything else is in the vertices.
 /// </para>
@@ -50,6 +50,7 @@ internal sealed unsafe class GlesRenderer : IDisposable
     private uint _blurVao;
     private uint _vbo;
     private uint _ibo;
+    private uint _meshIndices;
 
     private uint _white;
     private uint _maskAtlas;
@@ -418,6 +419,40 @@ internal sealed unsafe class GlesRenderer : IDisposable
         return quad;
     }
 
+    // Mesh vertices reuse the streaming VBO. The separate index buffer
+    // leaves the precomputed quad indices intact for the next UI draw.
+    public Span<Vertex> BeginMesh(int count)
+    {
+        Flush();
+        if (_vertices.Length < count) Array.Resize(ref _vertices, count);
+        return _vertices.AsSpan(0, count);
+    }
+
+    public void DrawMesh(BatchState state, ReadOnlySpan<Vertex> vertices, ReadOnlySpan<int> indices)
+    {
+        Apply(state);
+        if (_meshIndices == 0)
+        {
+            uint buffer = 0;
+            _gl.GenBuffers(1, &buffer);
+            _meshIndices = buffer;
+        }
+
+        _gl.BindBuffer(Gl.GL_ELEMENT_ARRAY_BUFFER, _meshIndices);
+        try
+        {
+            fixed (Vertex* v = vertices)
+                _gl.BufferData(Gl.GL_ARRAY_BUFFER, checked(vertices.Length * Vertex.Size), v, Gl.GL_STREAM_DRAW);
+            fixed (int* i = indices)
+                _gl.BufferData(Gl.GL_ELEMENT_ARRAY_BUFFER, checked(indices.Length * sizeof(int)), i, Gl.GL_STREAM_DRAW);
+            _gl.DrawElements(Gl.GL_TRIANGLES, indices.Length, Gl.GL_UNSIGNED_INT, 0);
+        }
+        finally
+        {
+            _gl.BindBuffer(Gl.GL_ELEMENT_ARRAY_BUFFER, _ibo);
+        }
+    }
+
     /// <summary>Draw what was gathered.</summary>
     public void Flush()
     {
@@ -708,7 +743,32 @@ internal sealed unsafe class GlesRenderer : IDisposable
     /// so a picture drawn small stays smooth. It lives as long as the picture does.</summary>
     public ImageTexture Texture(Image image)
     {
-        if (_images.TryGetValue(image, out ImageTexture? cached)) return cached;
+        if (_images.TryGetValue(image, out ImageTexture? cached))
+        {
+            if (image.SourceBitmap is { } bitmap && cached.Version != bitmap.Version)
+            {
+                // Earlier quads in this batch must sample the old pixels.
+                Flush();
+                PixelPatch patch = bitmap.ChangesSince(cached.Version);
+                _gl.ActiveTexture(Gl.GL_TEXTURE0);
+                _gl.BindTexture(Gl.GL_TEXTURE_2D, cached.Id);
+                _appliedValid = false;
+                _gl.PixelStorei(Gl.GL_UNPACK_ROW_LENGTH, image.Width);
+                try
+                {
+                    fixed (byte* pixels = image.Pixels)
+                        _gl.TexSubImage2D(Gl.GL_TEXTURE_2D, 0, patch.X, patch.Y, patch.Width, patch.Height,
+                            Gl.GL_RGBA, Gl.GL_UNSIGNED_BYTE, pixels + (patch.Y * image.Width + patch.X) * 4);
+                }
+                finally
+                {
+                    _gl.PixelStorei(Gl.GL_UNPACK_ROW_LENGTH, 0);
+                }
+                _gl.GenerateMipmap(Gl.GL_TEXTURE_2D);
+                cached.Version = bitmap.Version;
+            }
+            return cached;
+        }
 
         uint id = _gl.GenTexture();
 
@@ -721,7 +781,7 @@ internal sealed unsafe class GlesRenderer : IDisposable
         _gl.GenerateMipmap(Gl.GL_TEXTURE_2D);
         SetFiltering(Gl.GL_LINEAR_MIPMAP_LINEAR, Gl.GL_LINEAR, Gl.GL_CLAMP_TO_EDGE);
 
-        var texture = new ImageTexture(id, image.Width, image.Height, _orphans);
+        var texture = new ImageTexture(id, image.Width, image.Height, _orphans) { Version = image.SourceBitmap?.Version ?? 0 };
         _images.AddOrUpdate(image, texture);
 
         // the batch's picture binding is stale now
@@ -1041,6 +1101,9 @@ internal sealed unsafe class GlesRenderer : IDisposable
         if (blurVao != 0) _gl.DeleteVertexArrays(1, &blurVao);
         if (vbo != 0) _gl.DeleteBuffers(1, &vbo);
         if (ibo != 0) _gl.DeleteBuffers(1, &ibo);
+        uint mesh = _meshIndices;
+        if (mesh != 0) _gl.DeleteBuffers(1, &mesh);
+        _meshIndices = 0;
 
         if (_program != 0) _gl.DeleteProgram(_program);
         if (_blurProgram != 0) _gl.DeleteProgram(_blurProgram);
@@ -1056,6 +1119,8 @@ internal sealed class ImageTexture(uint id, int width, int height, ConcurrentQue
     public uint Id { get; } = id;
     public int Width { get; } = width;
     public int Height { get; } = height;
+
+    public long Version { get; set; }
 
     ~ImageTexture() => orphans.Enqueue(Id);
 }

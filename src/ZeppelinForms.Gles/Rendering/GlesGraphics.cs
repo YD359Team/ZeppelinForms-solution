@@ -144,6 +144,10 @@ internal sealed partial class GlesGraphics : Graphics
         if (layer is not null) EndLayer(layer);
     }
 
+    protected override void ApplyTransform(System.Numerics.Matrix3x2 matrix) =>
+        _state.Matrix = _state.Matrix.Then(new Affine(
+            matrix.M11, matrix.M12, matrix.M21, matrix.M22, matrix.M31, matrix.M32));
+
     public override void Translate(float dx, float dy) =>
         _state.Matrix = _state.Matrix.Then(Affine.Translation(dx, dy));
 
@@ -949,6 +953,24 @@ internal sealed partial class GlesGraphics : Graphics
     #endregion
 
     #region Paths
+
+    public override void FillTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<int> indices, Color color)
+    {
+        ValidateTriangles(vertices, indices);
+        if (indices.IsEmpty || color.A == 0 || _state.Scissor.IsEmpty) return;
+
+        EnsureStencil();
+        Span<Vertex> mesh = _renderer.BeginMesh(vertices.Length);
+        uint packed = Premultiply(color);
+        float kind = Shaders.Kind(Shaders.ShapeNone, Shaders.PaintColor);
+        Affine transform = _state.Matrix;
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            Point p = transform.Map(vertices[i]);
+            mesh[i] = DeviceVertex(p.X, p.Y, packed, kind, 0, 0);
+        }
+        _renderer.DrawMesh(Batch(), mesh, indices);
+    }
 
     public override void FillPolygon(ReadOnlySpan<Point> points, Color color)
     {

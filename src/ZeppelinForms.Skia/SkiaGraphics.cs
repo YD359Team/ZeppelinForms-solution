@@ -131,8 +131,86 @@ public sealed class SkiaGraphics : Graphics
     /// </remarks>
     public SKCanvas Canvas => _canvas;
 
+    // Mutable snapshots belong to the drawing thread. Replacing a snapshot
+    // must not dispose an image another window is using on a different thread.
+    [ThreadStatic]
+    private static System.Runtime.CompilerServices.ConditionalWeakTable<Image, BitmapCache>? _bitmaps;
+
+    private sealed class BitmapCache
+    {
+        private SKImage? _snapshot;
+        private SKSurface? _surface;
+        private long _version;
+
+        public SKImage Get(WritableBitmap bitmap)
+        {
+            if (_snapshot is not null && _version == bitmap.Version) return _snapshot;
+
+            Image image = bitmap.Image;
+            PixelPatch patch = bitmap.ChangesSince(_version);
+            var info = new SKImageInfo(image.Width, image.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
+            if (_snapshot is null || (patch.Width == image.Width && patch.Height == image.Height))
+            {
+                SKImage next = SKImage.FromPixelCopy(info, image.Pixels, info.RowBytes)
+                    ?? throw new InvalidOperationException("Could not upload the bitmap.");
+                _snapshot?.Dispose();
+                _surface?.Dispose();
+                _surface = null;
+                _snapshot = next;
+            }
+            else
+            {
+                SKPaint paint = FillPaint(Colors.White);
+                paint.IsAntialias = false;
+                paint.BlendMode = SKBlendMode.Src;
+                using SKImage tile = CopyPatch(image, patch);
+                if (_surface is null)
+                {
+                    _surface = SKSurface.Create(info)
+                        ?? throw new InvalidOperationException("Could not create the bitmap surface.");
+                    _surface.Canvas.DrawImage(_snapshot, new SKRect(0, 0, image.Width, image.Height),
+                        SKSamplingOptions.Default, paint);
+                }
+
+                // Release our reference before writing so Skia can reuse the
+                // raster storage. Src also replaces pixels that became transparent.
+                _snapshot.Dispose();
+                _snapshot = null;
+                var target = new SKRect(patch.X, patch.Y, patch.X + patch.Width, patch.Y + patch.Height);
+                _surface.Canvas.DrawImage(tile, target, SKSamplingOptions.Default, paint);
+                _snapshot = _surface.Snapshot() ?? throw new InvalidOperationException("Could not snapshot the bitmap.");
+            }
+
+            _version = bitmap.Version;
+            Interlocked.Increment(ref _imagesUploaded);
+            return _snapshot;
+        }
+
+        private static SKImage CopyPatch(Image image, PixelPatch patch)
+        {
+            var info = new SKImageInfo(patch.Width, patch.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
+            byte[] buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(info.RowBytes * patch.Height);
+            try
+            {
+                for (int row = 0; row < patch.Height; row++)
+                    Buffer.BlockCopy(image.Pixels, ((patch.Y + row) * image.Width + patch.X) * 4,
+                        buffer, row * info.RowBytes, info.RowBytes);
+
+                return SKImage.FromPixelCopy(info, buffer, info.RowBytes)
+                    ?? throw new InvalidOperationException("Could not upload the bitmap patch.");
+            }
+            finally
+            {
+                System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
+            }
+        }
+    }
+
     private static SKImage GetOrCreate(Image image)
     {
+        if (image.SourceBitmap is { } bitmap)
+            return (_bitmaps ??= new()).GetValue(image, static _ => new BitmapCache()).Get(bitmap);
+
         if (!ImageCache.TryGetValue(image, out SKImage? cached))
         {
             var info = new SKImageInfo(image.Width, image.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
@@ -225,6 +303,15 @@ public sealed class SkiaGraphics : Graphics
     public override void Clear(Color color) =>
     _canvas.Clear(new SKColor(color.R, color.G, color.B, color.A));
 
+    public override void FillRectangles(ReadOnlySpan<Rectangle> rectangles, Color color)
+    {
+        if (rectangles.IsEmpty) return;
+
+        SKPaint paint = FillPaint(color);
+        foreach (Rectangle rect in rectangles)
+            _canvas.DrawRect(new SKRect(rect.X, rect.Y, rect.Right, rect.Bottom), paint);
+    }
+
     public override void FillRectangle(Rectangle rect, Color color)
     {
         SKPaint paint = FillPaint(color);
@@ -248,6 +335,12 @@ public sealed class SkiaGraphics : Graphics
         SKPaint paint = StrokePaint(color, width);
         _canvas.DrawOval(new SKRect(rect.X, rect.Y, rect.X + rect.Width, rect.Y + rect.Height), paint);
     }
+
+    protected override void ApplyTransform(System.Numerics.Matrix3x2 matrix) =>
+        _canvas.Concat(new SKMatrix(
+            matrix.M11, matrix.M21, matrix.M31,
+            matrix.M12, matrix.M22, matrix.M32,
+            0, 0, 1));
 
     public override void Save() => _canvas.Save();
     public override void ClipRect(Rectangle rect) => _canvas.ClipRect(new SKRect(rect.X, rect.Y, rect.Right, rect.Bottom));
@@ -346,6 +439,48 @@ public sealed class SkiaGraphics : Graphics
     {
         SKPaint paint = StrokePaint(color, width, SKStrokeCap.Round);
         _canvas.DrawLine(from.X, from.Y, to.X, to.Y, paint);
+    }
+
+    // DrawPoints consumes the entire array. Keep a bounded scratch buffer
+    // and draw any tail separately so old endpoints cannot leak into a frame.
+    [ThreadStatic]
+    private static SKPoint[]? _linePoints;
+
+    public override void DrawLines(ReadOnlySpan<Point> points, Color color, float width)
+    {
+        if ((points.Length & 1) != 0)
+            throw new ArgumentException("Each line needs two endpoints.", nameof(points));
+
+        if (points.IsEmpty) return;
+
+        SKPaint paint = StrokePaint(color, width, SKStrokeCap.Round);
+        DrawBlocks(ref points, SKPointMode.Lines, paint);
+        for (int i = 0; i < points.Length; i += 2)
+            _canvas.DrawLine(points[i].X, points[i].Y, points[i + 1].X, points[i + 1].Y, paint);
+    }
+
+    public override void DrawPoints(ReadOnlySpan<Point> points, Color color, float diameter)
+    {
+        if (points.IsEmpty || !(diameter > 0)) return;
+
+        SKPaint paint = StrokePaint(color, diameter, SKStrokeCap.Round);
+        DrawBlocks(ref points, SKPointMode.Points, paint);
+        foreach (Point point in points)
+            _canvas.DrawPoint(point.X, point.Y, paint);
+    }
+
+    private void DrawBlocks(ref ReadOnlySpan<Point> points, SKPointMode mode, SKPaint paint)
+    {
+        const int block = 128;
+        while (points.Length >= block)
+        {
+            SKPoint[] batch = _linePoints ??= new SKPoint[block];
+            for (int i = 0; i < block; i++)
+                batch[i] = new SKPoint(points[i].X, points[i].Y);
+
+            _canvas.DrawPoints(mode, batch, paint);
+            points = points[block..];
+        }
     }
 
     public override void DrawPolyline(ReadOnlySpan<Point> points, Color color, float width)
@@ -869,6 +1004,9 @@ public sealed class SkiaGraphics : Graphics
 
     #region Layer capture
 
+    // Captures are raster snapshots independent of the current canvas.
+    internal override object CaptureOwner => typeof(SkiaGraphics);
+
     public override bool SupportsLayerCapture => true;
 
     public override void BeginCapture(Rectangle bounds)
@@ -1357,6 +1495,36 @@ public sealed class SkiaGraphics : Graphics
     }
 
     #endregion
+
+    [ThreadStatic]
+    private static SKPoint[]? _meshPoints;
+
+    public override void FillTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<int> indices, Color color)
+    {
+        ValidateTriangles(vertices, indices);
+        if (indices.IsEmpty || color.A == 0) return;
+
+        // Skia indices are 16-bit. Expand large meshes in bounded chunks
+        // without narrowing a vertex index or splitting a triangle.
+        const int limit = 12288;
+        int size = Math.Min(limit, indices.Length);
+        if (_meshPoints?.Length != size) _meshPoints = new SKPoint[size];
+        SKPoint[] points = _meshPoints;
+        SKPaint paint = FillPaint(color);
+        while (!indices.IsEmpty)
+        {
+            int count = Math.Min(limit, indices.Length);
+            if (points.Length != count) points = new SKPoint[count];
+            for (int i = 0; i < count; i++)
+            {
+                Point point = vertices[indices[i]];
+                points[i] = new SKPoint(point.X, point.Y);
+            }
+            using var mesh = SKVertices.CreateCopy(SKVertexMode.Triangles, points, null, null, null);
+            _canvas.DrawVertices(mesh, SKBlendMode.Modulate, paint);
+            indices = indices[count..];
+        }
+    }
 
     public override void FillPolygon(ReadOnlySpan<Point> points, Color color)
     {

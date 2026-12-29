@@ -25,14 +25,15 @@ lists the packages and extensions available to install.
 | Windows | Win32 | Desktop windows, native file dialogs and embedded HWNDs |
 | Linux | X11 | Desktop windows, positioning and embedded X11 windows |
 | Linux | Wayland | Native compositor connection. The compositor chooses window positions |
-| Browser | WebAssembly | Canvas rendering, async dialogs and browser file pickers. Clipboard access depends on browser permissions |
+| Browser | WebAssembly | Canvas 2D or optional [WebGL2](docs/wiki/Browser.md) in the showcase, async dialogs and browser file pickers. Clipboard access depends on browser permissions |
 | Android | Activity | Touch input, on-screen keyboard and async dialogs on a shared surface |
 | macOS | AppKit | Experimental single-form view for macOS 15 or later, built from source |
 | iOS | UIKit | Experimental single-form view, tested in the iPhone simulator |
 | Headless | In-process | Layout, input and drawing tests without a native window |
 
 The [Apple host](docs/wiki/Apple.md) embeds a form in an existing application.
-It supports drawing, primary pointer input, timers and plain text clipboard access.
+AppKit forwards hover, three mouse buttons and two-axis scrolling.
+UIKit tracks simultaneous touches. Both hosts support drawing, timers and plain text clipboard access.
 Forward activation and visibility changes with `SetActive` and `SetVisible`
 to cancel interrupted presses and pause animations while hidden.
 AppKit forwards basic keys and text. UIKit provides on-screen input through
@@ -209,6 +210,7 @@ Platform-specific views and abstract base classes are described separately.
 | Navigate | `Page`, `PageControl`, `PageIndicator`, `NavigationHost`, `NavigationBar`, `AppBar`, `Scaffold` |
 | Handle touch and insets | `SafeArea`, `RefreshContainer`, `SwipeView`, `BottomSheet` |
 | Show overlays | `ToolTip`, `FlyoutPresenter`, `Snackbar` |
+| Draw custom graphics | [`DrawingCanvas`](docs/wiki/DrawingCanvas.md), cached backgrounds, frame profiler |
 | Display images and maps | `PictureBox`, `ImageViewer`, `ImageGallery`, `SvgIcon`, `MapControl` |
 | Draw shapes | `LineShape`, `RectangleShape`, `EllipseShape`, `PolygonShape` |
 | Plot data | `BarChart`, `LineChart`, `PieChart`, `RadarChart`, `CandlestickChart` |

@@ -75,13 +75,14 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
     private int _physicalWidth;
     private int _physicalHeight;
     private bool _initialized;
+    private readonly BrowserDamage _damage = new();
     private bool _paintPending;
 
-    private BrowserPlatform(string canvasId, IGraphicsBackend graphics)
+    private BrowserPlatform(string canvasId, IGraphicsBackend graphics, Func<int, int, GlTarget>? target)
     {
         _canvasId = canvasId;
         Graphics = graphics;
-        _surface = new BrowserSurface(graphics);
+        _surface = new BrowserSurface(graphics, target);
     }
 
     /// <summary>What the canvas is drawn with.</summary>
@@ -92,7 +93,24 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
 
     /// <summary>The platform drawing with <paramref name="graphics"/>: its services are
     /// registered here, and the canvas is drawn through its surface.</summary>
-    public static BrowserPlatform Create(IGraphicsBackend graphics, string canvasId = "zf-canvas")
+    public static BrowserPlatform Create(IGraphicsBackend graphics, string canvasId = "zf-canvas") =>
+        CreateCore(graphics, canvasId, null);
+
+    /// <summary>Use an existing WebGL2 context. The caller supplies the GLES
+    /// entry points and a callback that makes this canvas current.</summary>
+    public static BrowserPlatform CreateWebGl(IGraphicsBackend graphics, Func<string, nint> getProcAddress,
+        Action makeCurrent, string canvasId = "zf-canvas")
+    {
+        ArgumentNullException.ThrowIfNull(getProcAddress);
+        ArgumentNullException.ThrowIfNull(makeCurrent);
+        return CreateCore(graphics, canvasId, (w, h) => new GlTarget
+        {
+            Width = w, Height = h, Framebuffer = 0, IsGles = true,
+            StencilBits = 8, SampleCount = 0, GetProcAddress = getProcAddress, MakeCurrent = makeCurrent,
+        });
+    }
+
+    private static BrowserPlatform CreateCore(IGraphicsBackend graphics, string canvasId, Func<int, int, GlTarget>? target)
     {
         ArgumentNullException.ThrowIfNull(graphics);
 
@@ -101,7 +119,7 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
       
         Displays.Current = new BrowserDisplayProvider();
 
-        var platform = new BrowserPlatform(canvasId, graphics);
+        var platform = new BrowserPlatform(canvasId, graphics, target);
         Current = platform;
 
         platform._reducedMotion = Interop.PrefersReducedMotion();
@@ -182,7 +200,7 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
 
             // init calls resize itself, and that calls HandleResize: the canvas size
             // is unknown until then, there is nothing to lay out
-            Interop.Init(_canvasId);
+            Interop.Init(_canvasId, _surface.UsesWebGl);
             Interop.SetTitle(form.Title ?? string.Empty);
             if (form.Icon is { } icon)
             {
@@ -238,6 +256,8 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
 
     // ==== the surface ====
 
+    internal void ContextLost() => _surface.LoseContext();
+
     internal void HandleResize(int physicalWidth, int physicalHeight, float scale)
     {
         Scale = scale <= 0 ? 1f : scale;
@@ -258,6 +278,8 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
 
         // synchronous on purpose, unlike everything else: resizing a canvas clears
         // it, and waiting for the next frame would flash an empty canvas
+        _damage.Add(null);
+        _paintPending = false;
         Paint();
     }
 
@@ -287,12 +309,12 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
         window.Form.PerformLayout();
     }
 
-    /// <summary>Mark the canvas stale. Drawing right here is not allowed:
-    /// one user action brings dozens of Invalidates — from layout, from an image
-    /// loading, from every control — and a browser frame is a full one, copying
-    /// the whole buffer into ImageData. So they are accumulated and drawn once in rAF.</summary>
-    internal void Invalidate()
+    internal void Invalidate() => Invalidate(null);
+
+    internal void Invalidate(Rectangle? bounds)
     {
+        // Several controls can change before the scheduled callback runs.
+        _damage.Add(bounds);
         if (_paintPending) return;
 
         _paintPending = true;
@@ -301,7 +323,28 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
 
     private void Paint()
     {
-        if (_surface.BeginFrame() is not { } g) return;
+        PixelRegion? region = _damage.Take(_physicalWidth, _physicalHeight, Scale, _windows.Count);
+        // The default WebGL framebuffer is discarded after presentation.
+        if (_surface.UsesWebGl) region = null;
+        try
+        {
+            PaintLayers(region);
+        }
+        catch
+        {
+            // A failed frame may leave the backing store only partly updated.
+            _damage.Add(null);
+            throw;
+        }
+    }
+
+    private void PaintLayers(PixelRegion? region)
+    {
+        if (_surface.BeginFrame() is not { } g)
+        {
+            _damage.Add(null);
+            return;
+        }
 
         for (int i = 0; i < _windows.Count; i++)
         {
@@ -315,14 +358,14 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
                 window.Form,
                 g,
                 Scale,
-                clip: null,
+                clip: region?.LogicalClip(Scale),
                 clearBackground: isRoot,
                 origin: window.Origin);
 
             window.Form.TakeDirtyRegion();
         }
 
-        _surface.EndFrame();
+        _surface.EndFrame(region);
 
         // after the frame: layout is done, and the bounds are the drawn ones
         AriaMirror?.AfterPaint(_windows);

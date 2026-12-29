@@ -10,6 +10,8 @@ public sealed class Image
     public int Height { get; }
     public byte[] Pixels { get; }
 
+    internal WritableBitmap? SourceBitmap { get; init; }
+
     public Image(int width, int height, byte[] pixels)
     {
         if (width <= 0 || height <= 0)

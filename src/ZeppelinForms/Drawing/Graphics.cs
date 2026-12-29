@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Buffers;
+using System.Numerics;
 using System.Collections.Generic;
 using System.Text;
 using ZeppelinForms.Core.Text;
@@ -108,6 +109,65 @@ public abstract class Graphics
     public abstract void FillEllipse(Rectangle rect, Color color);
     public abstract void DrawEllipse(Rectangle rect, Color color, float width);
     public abstract void DrawLine(Point from, Point to, Color color, float width);
+
+    /// <summary>Draws independent segments from consecutive pairs of endpoints.
+    /// An empty span draws nothing. Unlike DrawPolyline, pairs are never joined.</summary>
+    /// <exception cref="ArgumentException">An endpoint has no partner.</exception>
+    public virtual void DrawLines(ReadOnlySpan<Point> points, Color color, float width)
+    {
+        if ((points.Length & 1) != 0)
+            throw new ArgumentException("Each line needs two endpoints.", nameof(points));
+
+        for (int i = 0; i < points.Length; i += 2)
+            DrawLine(points[i], points[i + 1], color, width);
+    }
+
+    /// <summary>Draws round markers centered on the supplied points.
+    /// A nonpositive diameter draws nothing.</summary>
+    public virtual void DrawPoints(ReadOnlySpan<Point> points, Color color, float diameter)
+    {
+        if (!(diameter > 0)) return;
+
+        float radius = diameter / 2;
+        foreach (Point point in points)
+            FillEllipse(new Rectangle(point.X - radius, point.Y - radius, diameter, diameter), color);
+    }
+
+    /// <summary>Fills rectangles in order, preserving overlap for translucent colors.</summary>
+    public virtual void FillRectangles(ReadOnlySpan<Rectangle> rectangles, Color color)
+    {
+        foreach (Rectangle rect in rectangles)
+            FillRectangle(rect, color);
+    }
+
+    /// <summary>Draws independent triangles in index order. Each group of three
+    /// zero-based indices refers to points in the same vertex span.</summary>
+    /// <exception cref="ArgumentException">An incomplete triangle or an invalid vertex index.</exception>
+    public virtual void FillTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<int> indices, Color color)
+    {
+        ValidateTriangles(vertices, indices);
+
+        Span<Point> triangle = stackalloc Point[3];
+        for (int i = 0; i < indices.Length; i += 3)
+        {
+            triangle[0] = vertices[indices[i]];
+            triangle[1] = vertices[indices[i + 1]];
+            triangle[2] = vertices[indices[i + 2]];
+            FillPolygon(triangle, color);
+        }
+    }
+
+    internal static void ValidateTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<int> indices)
+    {
+        if (indices.Length % 3 != 0)
+            throw new ArgumentException("Each triangle needs three indices.", nameof(indices));
+
+        // Validate the entire mesh before drawing, even when the last face is invalid.
+        foreach (int index in indices)
+            if ((uint)index >= (uint)vertices.Length)
+                throw new ArgumentException("An index is outside the vertex span.", nameof(indices));
+    }
+
     public abstract void DrawPolyline(ReadOnlySpan<Point> points, Color color, float width);
 
     /// <summary>A cubic Bézier curve from <paramref name="start"/> to <paramref name="end"/>,
@@ -278,6 +338,10 @@ public abstract class Graphics
         DrawRoundRectangle(rect, radius, color, width);
         Restore();
     }
+    // A cached layer is valid only on a compatible backend. Context-bound
+    // renderers keep their own identity, even when their types match.
+    internal virtual object CaptureOwner => this;
+
     /// <summary>Whether this canvas can divert drawing into a separate layer
     /// and hand over its content. Effects built on redrawing must ask:
     /// without support an element drawn into a capture simply disappears.</summary>
@@ -307,6 +371,61 @@ public abstract class Graphics
 
     public abstract void ClipRoundRect(Rectangle rect, CornerRadius radius);
     public abstract void Rotate(float degrees);
+    /// <summary>Save drawing state and apply a local transform. Dispose the
+    /// returned scope with using before drawing in the previous coordinates.</summary>
+    public TransformScope PushTransform(Matrix3x2 matrix)
+    {
+        if (!float.IsFinite(matrix.M11) || !float.IsFinite(matrix.M12) ||
+            !float.IsFinite(matrix.M21) || !float.IsFinite(matrix.M22) ||
+            !float.IsFinite(matrix.M31) || !float.IsFinite(matrix.M32))
+            throw new ArgumentException("All matrix components must be finite.", nameof(matrix));
+
+        Save();
+        try
+        {
+            if (!matrix.IsIdentity) ApplyTransform(matrix);
+            return new TransformScope(this);
+        }
+        catch
+        {
+            Restore();
+            throw;
+        }
+    }
+
+    /// <summary>Map local coordinates into the current drawing space. Backends
+    /// with a native matrix stack can concatenate the matrix directly.</summary>
+    protected virtual void ApplyTransform(Matrix3x2 matrix)
+    {
+        Translate(matrix.M31, matrix.M32);
+        if (matrix.M12 == 0 && matrix.M21 == 0)
+        {
+            Scale(matrix.M11, matrix.M22);
+            return;
+        }
+
+        // Align the longer basis vector by rotation. The other vector's
+        // projection becomes a shear, even for reflections and rank-one maps.
+        double a = matrix.M11, b = matrix.M12, c = matrix.M21, d = matrix.M22;
+        double x2 = a * a + b * b, y2 = c * c + d * d;
+        double determinant = a * d - b * c;
+        double dot = a * c + b * d;
+        if (x2 >= y2)
+        {
+            double length = Math.Sqrt(x2);
+            Rotate((float)(Math.Atan2(b, a) * 180 / Math.PI));
+            Scale((float)length, (float)(determinant / length));
+            Skew((float)(dot / x2), 0);
+        }
+        else
+        {
+            double length = Math.Sqrt(y2);
+            Rotate((float)(Math.Atan2(-c, d) * 180 / Math.PI));
+            Scale((float)(determinant / length), (float)length);
+            Skew(0, (float)(dot / y2));
+        }
+    }
+
     public abstract void Save();
     public abstract void ClipRect(Rectangle bounds);
     public abstract void Restore();

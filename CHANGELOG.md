@@ -1,5 +1,46 @@
 # Changes
 
+## [0.22.1]
+
+### macOS and iOS
+
+- Use hover, right and middle buttons, modifier clicks, two-axis scrolling
+  and F1–F12 on macOS. Enable mouse movement on the native window
+- Track each finger independently on iOS. Switching away cancels the gesture
+  and drops late movement and release events
+
+### Drawing
+
+- Cache a background with `DrawingCanvas.PaintStatic` and refresh it with
+  `InvalidateStaticLayer` when the underlying data changes
+- Inspect CPU time, allocations and GC activity in `FrameProfiler.DrawPanel`
+- Submit indexed faces directly to GLES and batch triangles with Skia vertices
+
+- Paint custom graphics on a `DrawingCanvas`. Request local updates or set a
+  target rate. Hidden canvases pause with their form
+- Attach a `FrameProfiler` to a canvas or form for drawing times, managed
+  allocations and the observed frame rate
+- Use `Graphics.PushTransform` with a `Matrix3x2` in a `using` block to draw
+  in local coordinates and restore the previous transform and clip on exit
+- Update an image or a rectangular tile through `WritableBitmap.UpdatePixels`.
+  Keep the same `Image` assigned while the pixels change
+- Draw vertex markers, lists of rectangles and indexed 2D faces with
+  `DrawPoints`, `FillRectangles` and `FillTriangles`
+- Draw a wireframe or grid with `Graphics.DrawLines`. Each pair of points
+  draws a separate segment. Skia groups up to 64 lines per native call
+
+### Browser
+
+- Try the WebGL2 renderer with `?webgl2` in the WASM showcase. The default
+  remains Skia with Canvas 2D. Update both the assembly and `zf.js` together
+
+- Repaint small changes on a single form without copying the entire canvas.
+  Update the application's `zf.js` alongside the browser assembly
+- Recalculate layout when zoom changes the display scale even if the canvas
+  keeps the same pixel dimensions
+- Present frames without creating a temporary copy of the pixel buffer.
+  Resizing waits for the next frame before allocating canvas image data
+
 ## [0.22.0] Golden Gate Bridge
 
 ### macOS and iOS
