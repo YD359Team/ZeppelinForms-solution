@@ -23,6 +23,63 @@ public class DrawingCanvasTests
     }
 
     [Fact]
+    public void StaticLayerReplaysPixelsAndRecoversAfterAnInterruptedCapture()
+    {
+        var canvas = new DrawingCanvas();
+        Form form = Host(canvas);
+        using var bitmap = new SkiaSharp.SKBitmap(320, 180);
+        using var surface = new SkiaSharp.SKCanvas(bitmap);
+        var graphics = new ZeppelinForms.Skia.SkiaGraphics(surface);
+        int backgrounds = 0, foregrounds = 0;
+        try
+        {
+            canvas.PaintStatic += (_, e) =>
+            {
+                if (++backgrounds == 1) throw new InvalidOperationException();
+                e.Graphics.FillRectangle(e.Bounds, Colors.White);
+            };
+            canvas.Paint += (_, _) => foregrounds++;
+            Assert.Throws<InvalidOperationException>(() => canvas.Draw(graphics));
+            canvas.Draw(graphics);
+            surface.Clear(SkiaSharp.SKColors.Black);
+            canvas.RequestRedraw();
+            canvas.Draw(graphics);
+            Assert.Equal(SkiaSharp.SKColors.White, bitmap.GetPixel(10, 10));
+            Assert.Equal(2, backgrounds);
+            Assert.Equal(2, foregrounds);
+            canvas.InvalidateStaticLayer();
+            canvas.Draw(graphics);
+            Assert.Equal(3, backgrounds);
+            canvas.Draw(new HeadlessGraphics());
+            canvas.Draw(new HeadlessGraphics());
+            Assert.Equal(5, backgrounds);
+        }
+        finally { canvas.InvalidateStaticLayer(); form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
+    public void PanelRestoresClipAfterHistoryWrapAndReset()
+    {
+        var profiler = new FrameProfiler();
+        var canvas = new DrawingCanvas();
+        Form form = Host(canvas);
+        try
+        {
+            var recorder = new Recorder();
+            for (int i = 0; i < 250; i++) profiler.Record(i * Stopwatch.Frequency / 60);
+            profiler.DrawPanel(recorder, canvas.ContentBounds, canvas.EffectiveFont);
+            Assert.Equal(canvas.ContentBounds, recorder.Clip);
+            Assert.Equal(0, recorder.Depth);
+            Assert.Equal(250L, profiler.FrameCount);
+            profiler.Reset();
+            profiler.DrawPanel(recorder, canvas.ContentBounds, canvas.EffectiveFont);
+            Assert.Equal(0, recorder.Depth);
+            Assert.Equal(0L, profiler.FrameCount);
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
     public void LocalDamageIsClippedToTheContentAndDoesNotStartATimer()
     {
         var canvas = new DrawingCanvas { Padding = new Thickness(5) };

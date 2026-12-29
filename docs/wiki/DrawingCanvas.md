@@ -48,3 +48,29 @@ Set the property to null to disable measurement.
   reading while idle.
 
 See [Graphics and effects](Graphics-and-Effects) for images, meshes and transforms.
+
+## Cached backgrounds and frame history
+
+Use `PaintStatic` for the grid or image below `Paint`. Changing an event
+subscription, content bounds, theme or renderer invalidates the cache.
+Detaching releases it. For changes to your own data (including camera zoom),
+call `canvas.InvalidateStaticLayer()`. An ordinary `RequestRedraw()` reuses it.
+Budget one extra surface per cached canvas. Without capture support the
+background callback runs each frame.
+
+```csharp
+var profiler = new FrameProfiler();
+canvas.Profiler = profiler;
+canvas.PaintStatic += (_, e) => DrawGrid(e.Graphics, e.Bounds);
+canvas.Paint += (_, e) =>
+{
+    DrawScene(e.Graphics);
+    profiler.DrawPanel(e.Graphics, new Rectangle(e.Bounds.X, e.Bounds.Y, 420, 106),
+        canvas.EffectiveFont);
+};
+```
+
+The overlay displays the last 120 completed frames. Cyan measures CPU time,
+green tracks allocated bytes and orange marks collections since the previous
+sample (taller for older generations). Collections are process-wide. The
+overlay itself contributes to the current frame. Call `Reset()` between runs.

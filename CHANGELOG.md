@@ -1,6 +1,6 @@
 # Changes
 
-## [0.22.1] Unreleased
+## [0.22.1]
 
 ### macOS and iOS
 
@@ -10,6 +10,11 @@
   and drops late movement and release events
 
 ### Drawing
+
+- Cache a background with `DrawingCanvas.PaintStatic` and refresh it with
+  `InvalidateStaticLayer` when the underlying data changes
+- Inspect CPU time, allocations and GC activity in `FrameProfiler.DrawPanel`
+- Submit indexed faces directly to GLES and batch triangles with Skia vertices
 
 - Paint custom graphics on a `DrawingCanvas`. Request local updates or set a
   target rate. Hidden canvases pause with their form
@@ -25,6 +30,9 @@
   draws a separate segment. Skia groups up to 64 lines per native call
 
 ### Browser
+
+- Try the WebGL2 renderer with `?webgl2` in the WASM showcase. The default
+  remains Skia with Canvas 2D. Update both the assembly and `zf.js` together
 
 - Repaint small changes on a single form without copying the entire canvas.
   Update the application's `zf.js` alongside the browser assembly

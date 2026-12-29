@@ -26,7 +26,7 @@ try {
         });
         await page.goto("http://127.0.0.1:8113/" + (gpu ? "?webgl2" : ""));
         const key = gpu ? "gpu" : "raster";
-        await page.waitForFunction(k => window.draws[k] > 0, key, { timeout: 60000 });
+        await page.waitForFunction(k => window.draws[k] > 0, key, { timeout: 35000 });
         const count = await page.evaluate(k => window.draws[k], key);
         await page.setViewportSize({ width: 1040, height: 680 });
         await page.waitForFunction(([k, before]) => window.draws[k] > before, [key, count]);

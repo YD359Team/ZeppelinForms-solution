@@ -25,7 +25,7 @@ lists the packages and extensions available to install.
 | Windows | Win32 | Desktop windows, native file dialogs and embedded HWNDs |
 | Linux | X11 | Desktop windows, positioning and embedded X11 windows |
 | Linux | Wayland | Native compositor connection. The compositor chooses window positions |
-| Browser | WebAssembly | Canvas rendering, async dialogs and browser file pickers. Clipboard access depends on browser permissions |
+| Browser | WebAssembly | Canvas 2D or optional [WebGL2](docs/wiki/Browser.md) in the showcase, async dialogs and browser file pickers. Clipboard access depends on browser permissions |
 | Android | Activity | Touch input, on-screen keyboard and async dialogs on a shared surface |
 | macOS | AppKit | Experimental single-form view for macOS 15 or later, built from source |
 | iOS | UIKit | Experimental single-form view, tested in the iPhone simulator |
@@ -210,7 +210,7 @@ Platform-specific views and abstract base classes are described separately.
 | Navigate | `Page`, `PageControl`, `PageIndicator`, `NavigationHost`, `NavigationBar`, `AppBar`, `Scaffold` |
 | Handle touch and insets | `SafeArea`, `RefreshContainer`, `SwipeView`, `BottomSheet` |
 | Show overlays | `ToolTip`, `FlyoutPresenter`, `Snackbar` |
-| Draw custom graphics | `DrawingCanvas` |
+| Draw custom graphics | [DrawingCanvas](docs/wiki/DrawingCanvas.md), cached backgrounds, frame profiler |
 | Display images and maps | `PictureBox`, `ImageViewer`, `ImageGallery`, `SvgIcon`, `MapControl` |
 | Draw shapes | `LineShape`, `RectangleShape`, `EllipseShape`, `PolygonShape` |
 | Plot data | `BarChart`, `LineChart`, `PieChart`, `RadarChart`, `CandlestickChart` |

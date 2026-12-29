@@ -30,8 +30,9 @@ g.FillRectangles([new Rectangle(8, 8, 4, 4), new Rectangle(88, 78, 4, 4)], selec
 
 The last argument to `DrawPoints` is the diameter of a round marker. Skia
 submits blocks of 128 markers and reuses a single paint for a rectangle list.
-`FillTriangles` validates every index before filling each triangle separately
-with `FillPolygon`. It preserves draw order and uses the caller's projected 2D
+`FillTriangles` checks all indices before drawing. GLES submits 32-bit indices
+to the GPU. Skia draws blocks of vertices. Other backends can fall back to
+`FillPolygon` per triangle. All paths use the caller's projected 2D
 positions. Adjacent antialiased triangles can show seams. Use a single polygon
 for a continuous flat shape.
 

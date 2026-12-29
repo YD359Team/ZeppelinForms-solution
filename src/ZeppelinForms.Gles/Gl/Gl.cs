@@ -102,6 +102,275 @@ internal sealed unsafe class Gl
 
     #endregion
 
+#if BROWSER
+    // The WASM interpreter needs a statically generated interop signature for
+    // each GL call. Emscripten links these symbols into the application.
+    public Gl(Func<string, nint> getProcAddress) { }
+
+    [DllImport("zf_webgl")]
+    private static extern byte* glGetString(uint a0);
+    public byte* GetString(uint a0) => glGetString(a0);
+
+    [DllImport("zf_webgl")]
+    private static extern void glGetIntegerv(uint a0, int* a1);
+    public void GetIntegerv(uint a0, int* a1) => glGetIntegerv(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern uint glGetError();
+    public uint GetError() => glGetError();
+
+    [DllImport("zf_webgl")]
+    private static extern void glFlush();
+    public void Flush() => glFlush();
+
+    [DllImport("zf_webgl")]
+    private static extern void glViewport(int a0, int a1, int a2, int a3);
+    public void Viewport(int a0, int a1, int a2, int a3) => glViewport(a0, a1, a2, a3);
+
+    [DllImport("zf_webgl")]
+    private static extern void glScissor(int a0, int a1, int a2, int a3);
+    public void Scissor(int a0, int a1, int a2, int a3) => glScissor(a0, a1, a2, a3);
+
+    [DllImport("zf_webgl")]
+    private static extern void glEnable(uint a0);
+    public void Enable(uint a0) => glEnable(a0);
+
+    [DllImport("zf_webgl")]
+    private static extern void glDisable(uint a0);
+    public void Disable(uint a0) => glDisable(a0);
+
+    [DllImport("zf_webgl")]
+    private static extern void glBlendFunc(uint a0, uint a1);
+    public void BlendFunc(uint a0, uint a1) => glBlendFunc(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glClearColor(float a0, float a1, float a2, float a3);
+    public void ClearColor(float a0, float a1, float a2, float a3) => glClearColor(a0, a1, a2, a3);
+
+    [DllImport("zf_webgl")]
+    private static extern void glClearStencil(int a0);
+    public void ClearStencil(int a0) => glClearStencil(a0);
+
+    [DllImport("zf_webgl")]
+    private static extern void glClear(uint a0);
+    public void Clear(uint a0) => glClear(a0);
+
+    [DllImport("zf_webgl")]
+    private static extern void glColorMask(byte a0, byte a1, byte a2, byte a3);
+    public void ColorMask(byte a0, byte a1, byte a2, byte a3) => glColorMask(a0, a1, a2, a3);
+
+    [DllImport("zf_webgl")]
+    private static extern void glStencilFunc(uint a0, int a1, uint a2);
+    public void StencilFunc(uint a0, int a1, uint a2) => glStencilFunc(a0, a1, a2);
+
+    [DllImport("zf_webgl")]
+    private static extern void glStencilOp(uint a0, uint a1, uint a2);
+    public void StencilOp(uint a0, uint a1, uint a2) => glStencilOp(a0, a1, a2);
+
+    [DllImport("zf_webgl")]
+    private static extern void glStencilMask(uint a0);
+    public void StencilMask(uint a0) => glStencilMask(a0);
+
+    [DllImport("zf_webgl")]
+    private static extern uint glCreateShader(uint a0);
+    public uint CreateShader(uint a0) => glCreateShader(a0);
+
+    [DllImport("zf_webgl")]
+    private static extern void glShaderSource(uint a0, int a1, byte** a2, int* a3);
+    public void ShaderSource(uint a0, int a1, byte** a2, int* a3) => glShaderSource(a0, a1, a2, a3);
+
+    [DllImport("zf_webgl")]
+    private static extern void glCompileShader(uint a0);
+    public void CompileShader(uint a0) => glCompileShader(a0);
+
+    [DllImport("zf_webgl")]
+    private static extern void glGetShaderiv(uint a0, uint a1, int* a2);
+    public void GetShaderiv(uint a0, uint a1, int* a2) => glGetShaderiv(a0, a1, a2);
+
+    [DllImport("zf_webgl")]
+    private static extern void glGetShaderInfoLog(uint a0, int a1, int* a2, byte* a3);
+    public void GetShaderInfoLog(uint a0, int a1, int* a2, byte* a3) => glGetShaderInfoLog(a0, a1, a2, a3);
+
+    [DllImport("zf_webgl")]
+    private static extern void glDeleteShader(uint a0);
+    public void DeleteShader(uint a0) => glDeleteShader(a0);
+
+    [DllImport("zf_webgl")]
+    private static extern uint glCreateProgram();
+    public uint CreateProgram() => glCreateProgram();
+
+    [DllImport("zf_webgl")]
+    private static extern void glAttachShader(uint a0, uint a1);
+    public void AttachShader(uint a0, uint a1) => glAttachShader(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glLinkProgram(uint a0);
+    public void LinkProgram(uint a0) => glLinkProgram(a0);
+
+    [DllImport("zf_webgl")]
+    private static extern void glGetProgramiv(uint a0, uint a1, int* a2);
+    public void GetProgramiv(uint a0, uint a1, int* a2) => glGetProgramiv(a0, a1, a2);
+
+    [DllImport("zf_webgl")]
+    private static extern void glGetProgramInfoLog(uint a0, int a1, int* a2, byte* a3);
+    public void GetProgramInfoLog(uint a0, int a1, int* a2, byte* a3) => glGetProgramInfoLog(a0, a1, a2, a3);
+
+    [DllImport("zf_webgl")]
+    private static extern void glUseProgram(uint a0);
+    public void UseProgram(uint a0) => glUseProgram(a0);
+
+    [DllImport("zf_webgl")]
+    private static extern void glDeleteProgram(uint a0);
+    public void DeleteProgram(uint a0) => glDeleteProgram(a0);
+
+    [DllImport("zf_webgl")]
+    private static extern int glGetUniformLocation(uint a0, byte* a1);
+    public int GetUniformLocation(uint a0, byte* a1) => glGetUniformLocation(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glUniform1i(int a0, int a1);
+    public void Uniform1i(int a0, int a1) => glUniform1i(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glUniform1f(int a0, float a1);
+    public void Uniform1f(int a0, float a1) => glUniform1f(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glUniform4f(int a0, float a1, float a2, float a3, float a4);
+    public void Uniform4f(int a0, float a1, float a2, float a3, float a4) => glUniform4f(a0, a1, a2, a3, a4);
+
+    [DllImport("zf_webgl")]
+    private static extern void glUniform2f(int a0, float a1, float a2);
+    public void Uniform2f(int a0, float a1, float a2) => glUniform2f(a0, a1, a2);
+
+    [DllImport("zf_webgl")]
+    private static extern void glGenVertexArrays(int a0, uint* a1);
+    public void GenVertexArrays(int a0, uint* a1) => glGenVertexArrays(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glBindVertexArray(uint a0);
+    public void BindVertexArray(uint a0) => glBindVertexArray(a0);
+
+    [DllImport("zf_webgl")]
+    private static extern void glDeleteVertexArrays(int a0, uint* a1);
+    public void DeleteVertexArrays(int a0, uint* a1) => glDeleteVertexArrays(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glGenBuffers(int a0, uint* a1);
+    public void GenBuffers(int a0, uint* a1) => glGenBuffers(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glBindBuffer(uint a0, uint a1);
+    public void BindBuffer(uint a0, uint a1) => glBindBuffer(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glBufferData(uint a0, nint a1, void* a2, uint a3);
+    public void BufferData(uint a0, nint a1, void* a2, uint a3) => glBufferData(a0, a1, a2, a3);
+
+    [DllImport("zf_webgl")]
+    private static extern void glDeleteBuffers(int a0, uint* a1);
+    public void DeleteBuffers(int a0, uint* a1) => glDeleteBuffers(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glEnableVertexAttribArray(uint a0);
+    public void EnableVertexAttribArray(uint a0) => glEnableVertexAttribArray(a0);
+
+    [DllImport("zf_webgl")]
+    private static extern void glVertexAttribPointer(uint a0, int a1, uint a2, byte a3, int a4, nint a5);
+    public void VertexAttribPointer(uint a0, int a1, uint a2, byte a3, int a4, nint a5) => glVertexAttribPointer(a0, a1, a2, a3, a4, a5);
+
+    [DllImport("zf_webgl")]
+    private static extern void glDrawElements(uint a0, int a1, uint a2, nint a3);
+    public void DrawElements(uint a0, int a1, uint a2, nint a3) => glDrawElements(a0, a1, a2, a3);
+
+    [DllImport("zf_webgl")]
+    private static extern void glDrawArrays(uint a0, int a1, int a2);
+    public void DrawArrays(uint a0, int a1, int a2) => glDrawArrays(a0, a1, a2);
+
+    [DllImport("zf_webgl")]
+    private static extern void glGenTextures(int a0, uint* a1);
+    public void GenTextures(int a0, uint* a1) => glGenTextures(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glBindTexture(uint a0, uint a1);
+    public void BindTexture(uint a0, uint a1) => glBindTexture(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glActiveTexture(uint a0);
+    public void ActiveTexture(uint a0) => glActiveTexture(a0);
+
+    [DllImport("zf_webgl")]
+    private static extern void glTexImage2D(uint a0, int a1, int a2, int a3, int a4, int a5, uint a6, uint a7, void* a8);
+    public void TexImage2D(uint a0, int a1, int a2, int a3, int a4, int a5, uint a6, uint a7, void* a8) => glTexImage2D(a0, a1, a2, a3, a4, a5, a6, a7, a8);
+
+    [DllImport("zf_webgl")]
+    private static extern void glTexSubImage2D(uint a0, int a1, int a2, int a3, int a4, int a5, uint a6, uint a7, void* a8);
+    public void TexSubImage2D(uint a0, int a1, int a2, int a3, int a4, int a5, uint a6, uint a7, void* a8) => glTexSubImage2D(a0, a1, a2, a3, a4, a5, a6, a7, a8);
+
+    [DllImport("zf_webgl")]
+    private static extern void glTexParameteri(uint a0, uint a1, int a2);
+    public void TexParameteri(uint a0, uint a1, int a2) => glTexParameteri(a0, a1, a2);
+
+    [DllImport("zf_webgl")]
+    private static extern void glDeleteTextures(int a0, uint* a1);
+    public void DeleteTextures(int a0, uint* a1) => glDeleteTextures(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glPixelStorei(uint a0, int a1);
+    public void PixelStorei(uint a0, int a1) => glPixelStorei(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glGenerateMipmap(uint a0);
+    public void GenerateMipmap(uint a0) => glGenerateMipmap(a0);
+
+    [DllImport("zf_webgl")]
+    private static extern void glReadPixels(int a0, int a1, int a2, int a3, uint a4, uint a5, void* a6);
+    public void ReadPixels(int a0, int a1, int a2, int a3, uint a4, uint a5, void* a6) => glReadPixels(a0, a1, a2, a3, a4, a5, a6);
+
+    [DllImport("zf_webgl")]
+    private static extern void glGenFramebuffers(int a0, uint* a1);
+    public void GenFramebuffers(int a0, uint* a1) => glGenFramebuffers(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glBindFramebuffer(uint a0, uint a1);
+    public void BindFramebuffer(uint a0, uint a1) => glBindFramebuffer(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glFramebufferTexture2D(uint a0, uint a1, uint a2, uint a3, int a4);
+    public void FramebufferTexture2D(uint a0, uint a1, uint a2, uint a3, int a4) => glFramebufferTexture2D(a0, a1, a2, a3, a4);
+
+    [DllImport("zf_webgl")]
+    private static extern uint glCheckFramebufferStatus(uint a0);
+    public uint CheckFramebufferStatus(uint a0) => glCheckFramebufferStatus(a0);
+
+    [DllImport("zf_webgl")]
+    private static extern void glDeleteFramebuffers(int a0, uint* a1);
+    public void DeleteFramebuffers(int a0, uint* a1) => glDeleteFramebuffers(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glGenRenderbuffers(int a0, uint* a1);
+    public void GenRenderbuffers(int a0, uint* a1) => glGenRenderbuffers(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glBindRenderbuffer(uint a0, uint a1);
+    public void BindRenderbuffer(uint a0, uint a1) => glBindRenderbuffer(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glRenderbufferStorage(uint a0, uint a1, int a2, int a3);
+    public void RenderbufferStorage(uint a0, uint a1, int a2, int a3) => glRenderbufferStorage(a0, a1, a2, a3);
+
+    [DllImport("zf_webgl")]
+    private static extern void glFramebufferRenderbuffer(uint a0, uint a1, uint a2, uint a3);
+    public void FramebufferRenderbuffer(uint a0, uint a1, uint a2, uint a3) => glFramebufferRenderbuffer(a0, a1, a2, a3);
+
+    [DllImport("zf_webgl")]
+    private static extern void glDeleteRenderbuffers(int a0, uint* a1);
+    public void DeleteRenderbuffers(int a0, uint* a1) => glDeleteRenderbuffers(a0, a1);
+
+    [DllImport("zf_webgl")]
+    private static extern void glBlitFramebuffer(int a0, int a1, int a2, int a3, int a4, int a5, int a6, int a7, uint a8, int a9);
+    public void BlitFramebuffer(int a0, int a1, int a2, int a3, int a4, int a5, int a6, int a7, uint a8, int a9) => glBlitFramebuffer(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9);
+#else
     #region Functions
 
     public readonly delegate* unmanaged<uint, byte*> GetString;
@@ -263,6 +532,8 @@ internal sealed unsafe class Gl
         FramebufferRenderbuffer = (delegate* unmanaged<uint, uint, uint, uint, void>)Need("glFramebufferRenderbuffer");
         DeleteRenderbuffers = (delegate* unmanaged<int, uint*, void>)Need("glDeleteRenderbuffers");
     }
+
+#endif
 
     /// <summary>A string of the context, "" where it has none.</summary>
     public string String(uint name) => Marshal.PtrToStringUTF8((nint)GetString(name)) ?? string.Empty;
