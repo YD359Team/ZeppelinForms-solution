@@ -14,6 +14,10 @@
 - Reuse cached gradients without copying their stops on every draw.
 - Release image textures when the renderer closes, even if the application
   still holds the images or the collector has yet to queue them for deletion.
+- Keep atlas and image bindings across batches that only change the clip
+  or blending. Refresh them after uploads that replace the bound picture.
+- Read offscreen images directly into the result and flip rows in place,
+  saving a second full-size RGBA buffer.
 
 ## [0.22.1]
 

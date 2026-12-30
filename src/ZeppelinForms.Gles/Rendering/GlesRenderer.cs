@@ -544,19 +544,32 @@ internal sealed unsafe class GlesRenderer : IDisposable
             }
         }
 
-        // the textures every time: an upload in between may have bound others
-        _gl.ActiveTexture(Gl.GL_TEXTURE0 + 4);
-        _gl.BindTexture(Gl.GL_TEXTURE_2D, state.Backdrop != 0 ? state.Backdrop : _white);
-        _gl.ActiveTexture(Gl.GL_TEXTURE0 + 3);
-        _gl.BindTexture(Gl.GL_TEXTURE_2D, _glyphAtlas);
-        _gl.ActiveTexture(Gl.GL_TEXTURE0 + 2);
-        _gl.BindTexture(Gl.GL_TEXTURE_2D, _rampAtlas);
-        _gl.ActiveTexture(Gl.GL_TEXTURE0 + 1);
-        _gl.BindTexture(Gl.GL_TEXTURE_2D, _maskAtlas);
-        _gl.ActiveTexture(Gl.GL_TEXTURE0);
-        _gl.BindTexture(Gl.GL_TEXTURE_2D, state.Image != 0 ? state.Image : _white);
+        // Atlas uploads bind their own unit and return to unit zero. Uploads
+        // or passes that replace a picture binding invalidate the applied state.
+        bool backdropChanged = all || state.Backdrop != _applied.Backdrop;
+        if (backdropChanged)
+        {
+            _gl.ActiveTexture(Gl.GL_TEXTURE0 + 4);
+            _gl.BindTexture(Gl.GL_TEXTURE_2D, state.Backdrop != 0 ? state.Backdrop : _white);
+        }
 
-        if (state.Image != 0)
+        if (all)
+        {
+            _gl.ActiveTexture(Gl.GL_TEXTURE0 + 3);
+            _gl.BindTexture(Gl.GL_TEXTURE_2D, _glyphAtlas);
+            _gl.ActiveTexture(Gl.GL_TEXTURE0 + 2);
+            _gl.BindTexture(Gl.GL_TEXTURE_2D, _rampAtlas);
+            _gl.ActiveTexture(Gl.GL_TEXTURE0 + 1);
+            _gl.BindTexture(Gl.GL_TEXTURE_2D, _maskAtlas);
+        }
+
+        if (backdropChanged) _gl.ActiveTexture(Gl.GL_TEXTURE0);
+
+        bool imageChanged = all || state.Image != _applied.Image;
+        if (imageChanged)
+            _gl.BindTexture(Gl.GL_TEXTURE_2D, state.Image != 0 ? state.Image : _white);
+
+        if (state.Image != 0 && (imageChanged || state.ImageRepeat != _applied.ImageRepeat))
         {
             int wrap = state.ImageRepeat ? Gl.GL_REPEAT : Gl.GL_CLAMP_TO_EDGE;
             _gl.TexParameteri(Gl.GL_TEXTURE_2D, Gl.GL_TEXTURE_WRAP_S, wrap);
@@ -1076,19 +1089,43 @@ internal sealed unsafe class GlesRenderer : IDisposable
     /// and for the eyedropper.</summary>
     public void ReadPixels(int x, int y, int width, int height, Span<byte> rgba)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(width);
+        ArgumentOutOfRangeException.ThrowIfNegative(height);
+        int stride = checked(width * 4);
+        Span<byte> pixels = rgba[..checked(stride * height)];
+        if (pixels.IsEmpty) return;
+
         Flush();
 
-        RenderTarget t = _target;
-        byte[] rows = new byte[width * height * 4];
-
+        // A shared context may have been reading into a PBO or a subregion.
+        // The native write must stay inside the tightly packed destination.
+        _gl.BindBuffer(Gl.GL_PIXEL_PACK_BUFFER, 0);
         _gl.PixelStorei(Gl.GL_PACK_ALIGNMENT, 1);
+        _gl.PixelStorei(Gl.GL_PACK_ROW_LENGTH, 0);
+        _gl.PixelStorei(Gl.GL_PACK_SKIP_ROWS, 0);
+        _gl.PixelStorei(Gl.GL_PACK_SKIP_PIXELS, 0);
 
-        fixed (byte* p = rows)
+        RenderTarget t = _target;
+        fixed (byte* p = pixels)
             _gl.ReadPixels(x - t.OriginX, t.Height - (y - t.OriginY + height), width, height, Gl.GL_RGBA, Gl.GL_UNSIGNED_BYTE, p);
 
-        // GL gives the bottom row first
-        for (int row = 0; row < height; row++)
-            rows.AsSpan((height - 1 - row) * width * 4, width * 4).CopyTo(rgba.Slice(row * width * 4, width * 4));
+        // GL gives the bottom row first. Swap in bounded chunks so a screenshot
+        // needs only its output buffer, even for very wide targets.
+        Span<byte> scratch = stackalloc byte[1024];
+        for (int row = 0; row < height / 2; row++)
+        {
+            int top = row * stride;
+            int bottom = (height - 1 - row) * stride;
+            for (int offset = 0; offset < stride; offset += scratch.Length)
+            {
+                int count = Math.Min(scratch.Length, stride - offset);
+                Span<byte> first = pixels.Slice(top + offset, count);
+                Span<byte> last = pixels.Slice(bottom + offset, count);
+                first.CopyTo(scratch);
+                last.CopyTo(first);
+                scratch[..count].CopyTo(last);
+            }
+        }
     }
 
     public void Dispose()
