@@ -19,6 +19,13 @@
 - Read offscreen images directly into the result and flip rows in place,
   saving a second full-size RGBA buffer.
 
+### Deferred work
+
+- Release callback references when a scheduled job finishes or the window
+  closes, even if the caller keeps the cancellation handle.
+- Closing a form inside a timer callback cancels the rest of that batch.
+  Nested message loops run only newly due jobs.
+
 ## [0.22.1]
 
 ### macOS and iOS

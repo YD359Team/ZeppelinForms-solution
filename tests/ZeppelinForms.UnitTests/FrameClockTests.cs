@@ -36,6 +36,70 @@ public sealed class FrameClockTests
     }
 
     [Fact]
+    public void ClosingTheWindowCancelsTheRestOfTheCurrentBatch()
+    {
+        using var form = new Form();
+        FrameClock clock = form.Clock;
+        int calls = 0;
+        void Close()
+        {
+            calls++;
+            form.OnWindowClosed();
+        }
+
+        using var first = clock.Schedule(TimeSpan.FromHours(1), Close);
+        using var second = clock.Schedule(TimeSpan.FromHours(1), Close);
+        clock.RunDue(TimeSpan.FromHours(2));
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public void ANestedTimerOnlyRunsItsOwnJobs()
+    {
+        using var form = new Form();
+        FrameClock clock = form.Clock;
+        var calls = new List<string>();
+        using var later = clock.Schedule(TimeSpan.FromHours(3), () => calls.Add("nested"));
+        using var now = clock.Schedule(TimeSpan.FromHours(1), () =>
+        {
+            calls.Add("start");
+            if (calls.Count == 1) clock.RunDue(TimeSpan.FromHours(4));
+            calls.Add("end");
+        });
+
+        clock.RunDue(TimeSpan.FromHours(2));
+        Assert.Equal(new[] { "start", "nested", "end" }, calls);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void KeepingTheCancellationHandleDoesNotRetainTheCallback(bool fired)
+    {
+        using var form = new Form();
+        WeakReference target = ScheduleWithTarget(form.Clock, out IDisposable handle);
+        if (fired)
+            form.Clock.RunDue(TimeSpan.FromHours(2));
+        else
+            form.OnWindowClosed();
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        Assert.False(target.IsAlive);
+        GC.KeepAlive(handle);
+        handle.Dispose();
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference ScheduleWithTarget(FrameClock clock, out IDisposable handle)
+    {
+        var target = new object();
+        handle = clock.Schedule(TimeSpan.FromHours(1), () => GC.KeepAlive(target));
+        return new WeakReference(target);
+    }
+
+    [Fact]
     public void ANeighboursEndRemovesAndAddsWithinTheFrame()
     {
         var form = new Form();

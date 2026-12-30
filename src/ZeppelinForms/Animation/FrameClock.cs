@@ -477,9 +477,13 @@ internal sealed class FrameClock(Form form) : IDisposable
     // ticks on a pool thread — marshal it, everything after this is on the UI thread
     private void OnTimer(object? state) => form.BeginInvoke(RunDue);
 
-    private void RunDue()
+    private void RunDue() => RunDue(_stopwatch.Elapsed);
+
+    internal void RunDue(TimeSpan now)
     {
-        TimeSpan now = _stopwatch.Elapsed;
+        // A modal loop can deliver another timer while an outer job is still
+        // running. Each invocation owns only the tail it adds to the list.
+        int start = _due.Count;
 
         // first take it off the list, then invoke: a job may schedule
         // a new deferred job — this is exactly how the caret re-arms itself
@@ -499,13 +503,20 @@ internal sealed class FrameClock(Form form) : IDisposable
             // each job on its own: one that threw used to take the rest of the batch
             // with it — the finally below cleared them unrun, and a caret or a tooltip
             // due in the same tick never came back
-            foreach (Wake wake in _due)
-                if (wake.Action is { } action)
-                    App.RunGuarded(action);
+            for (int i = start; i < _due.Count; i++)
+            {
+                Wake wake = _due[i];
+                if (wake.Action is not { } action) continue;
+                wake.Dispose();
+                App.RunGuarded(action);
+            }
         }
         finally
         {
-            _due.Clear();
+            // An unhandled exception may have skipped some jobs. Their
+            // cancellation handles must not keep the callbacks alive either.
+            for (int i = start; i < _due.Count; i++) _due[i].Dispose();
+            _due.RemoveRange(start, _due.Count - start);
             Rearm();
         }
     }
@@ -515,6 +526,10 @@ internal sealed class FrameClock(Form form) : IDisposable
         _timer?.Dispose();
         _timer = null;
 
+        // Closing the window inside a callback also cancels the rest of the
+        // batch. Leave its slots for the active RunDue calls to unwind.
+        foreach (Wake wake in _due) wake.Dispose();
+        foreach (Wake wake in _wakes) wake.Dispose();
         _wakes.Clear();
         _animations.Clear();
         _live.Clear();
