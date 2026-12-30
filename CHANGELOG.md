@@ -2,6 +2,11 @@
 
 ## [0.22.2]
 
+### Dependencies
+
+- Update SkiaSharp and its native assets to 4.159.0, HarfBuzzSharp native
+  assets to 15.0.0.100 and the test suite to xUnit v3 4.0.4.
+
 ### Browser
 
 - Deploy the matching `zf.js` with the assembly. Canvas 2D sends only the
