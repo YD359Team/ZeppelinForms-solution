@@ -14,6 +14,13 @@
 - Skia and GLES combine up to 16 consecutive bitmap edits into one upload
   per renderer, including transparent brush strokes.
 
+### Pointer input
+
+- Deliver middle and right releases to the captured viewport even when a
+  pan ends over another control or outside the window.
+- In the browser, preserve intermediate pen samples and mouse button chords.
+  Cancel an unfinished drag once on lost capture or window blur.
+
 ### Browser
 
 - Deploy the matching `zf.js` with the assembly. Canvas 2D sends only the

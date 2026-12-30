@@ -33,11 +33,6 @@ function modifiers(e) {
     return (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.altKey ? 4 : 0);
 }
 
-// coordinates in CSS pixels: the scale lives in the canvas buffer size,
-// not in pointer events
-function localX(e) { return e.clientX - canvas.getBoundingClientRect().left; }
-function localY(e) { return e.clientY - canvas.getBoundingClientRect().top; }
-
 // How many pixels one wheel unit is worth. deltaMode: 0 — pixels, 1 — lines,
 // 2 — pages. Chrome and Safari report pixels (about 100 per notch), Firefox
 // reports lines (3 per notch). The form counts Win32 units, 120 per notch, and
@@ -390,32 +385,70 @@ export function init(canvasId, webGl = false) {
         return 0;
     }
 
-    canvas.addEventListener("pointermove", e => zf().OnPointerMove(
-        localX(e), localY(e), e.pointerId, pointerKind(e), e.pressure, e.timeStamp, modifiers(e)));
+    // Coordinates are CSS pixels. Read layout once for a whole pen packet.
+    const activePointers = new Set();
+    function move(e, rect) {
+        zf().OnPointerMove(e.clientX - rect.left, e.clientY - rect.top,
+            e.pointerId, pointerKind(e), e.pressure, e.timeStamp, modifiers(e));
+    }
 
-    // the kind of the last press: a held finger or pen opens the context menu in the
-    // form itself, and the browser's own contextmenu for the same hold would open it twice
+    function button(e, down, rect) {
+        const api = zf();
+        const send = down ? api.OnPointerDown : api.OnPointerUp;
+        send.call(api, e.clientX - rect.left, e.clientY - rect.top,
+            e.pointerId, pointerKind(e), e.button, e.pressure, e.timeStamp, modifiers(e));
+    }
+
+    canvas.addEventListener("pointermove", e => {
+        const rect = canvas.getBoundingClientRect();
+        // Pointer Events report intermediate mouse button changes as moves.
+        // A right click can cancel a stroke while the left button stays down.
+        if (e.pointerType === "mouse" && activePointers.has(e.pointerId) &&
+            e.button >= 0 && e.button <= 2) {
+            const mask = e.button === 1 ? 4 : e.button === 2 ? 2 : 1;
+            button(e, (e.buttons & mask) !== 0, rect);
+            return;
+        }
+
+        if (e.pointerType === "pen" && activePointers.has(e.pointerId)) {
+            const samples = e.getCoalescedEvents?.();
+            if (samples?.length) {
+                for (const sample of samples) move(sample, rect);
+                return;
+            }
+        }
+        move(e, rect);
+    });
+
+    // A held finger or pen opens the context menu in the form itself.
     let lastPressKind = "mouse";
-
     canvas.addEventListener("pointerdown", e => {
         lastPressKind = e.pointerType;
-
-        // without capture the browser breaks off the drag as soon as the cursor
-        // leaves the canvas, and the button sticks pressed
+        // Without capture the browser breaks off a drag at the canvas edge.
         canvas.setPointerCapture(e.pointerId);
+        activePointers.add(e.pointerId);
         canvas.focus();
-        zf().OnPointerDown(
-            localX(e), localY(e), e.pointerId, pointerKind(e), e.button, e.pressure, e.timeStamp, modifiers(e));
+        button(e, true, canvas.getBoundingClientRect());
     });
 
     canvas.addEventListener("pointerup", e => {
-        canvas.releasePointerCapture(e.pointerId);
-        zf().OnPointerUp(
-            localX(e), localY(e), e.pointerId, pointerKind(e), e.button, e.pressure, e.timeStamp, modifiers(e));
+        if (!activePointers.delete(e.pointerId)) return;
+        // Implicit release after pointerup is sufficient. A later
+        // lostpointercapture must not cancel an already committed stroke.
+        button(e, false, canvas.getBoundingClientRect());
     });
 
-    // the system took the contact: a shell gesture, a "back" swipe, an incoming call
-    canvas.addEventListener("pointercancel", e => zf().OnPointerCancel(e.pointerId));
+    function cancelPointer(e) {
+        if (activePointers.delete(e.pointerId)) zf().OnPointerCancel(e.pointerId);
+    }
+    canvas.addEventListener("pointercancel", cancelPointer);
+    canvas.addEventListener("lostpointercapture", cancelPointer);
+    window.addEventListener("blur", () => {
+        for (const id of activePointers) {
+            activePointers.delete(id);
+            zf().OnPointerCancel(id);
+        }
+    });
 
     // the cursor leaving is a mouse concept; for touch pointerleave comes
     // right after every pointerup and must not reset hover
@@ -428,7 +461,8 @@ export function init(canvasId, webGl = false) {
         e.preventDefault();
 
         const scale = wheelScale(e);
-        zf().OnWheel(localX(e), localY(e), e.deltaY * scale, e.deltaX * scale);
+        const rect = canvas.getBoundingClientRect();
+        zf().OnWheel(e.clientX - rect.left, e.clientY - rect.top, e.deltaY * scale, e.deltaX * scale);
     }, { passive: false });
 
     canvas.addEventListener("contextmenu", e => {
@@ -438,7 +472,8 @@ export function init(canvasId, webGl = false) {
         const kind = e.pointerType || lastPressKind;
         if (kind === "touch" || kind === "pen") return;
 
-        zf().OnContextMenu(localX(e), localY(e));
+        const rect = canvas.getBoundingClientRect();
+        zf().OnContextMenu(e.clientX - rect.left, e.clientY - rect.top);
     });
 
     canvas.addEventListener("keydown", forwardKeyDown);

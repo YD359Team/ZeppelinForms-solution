@@ -27,6 +27,33 @@ public class DragAndGestureTests
         protected override void OnMouseUp(MouseButtonEventArgs e) => ReleaseMouseCapture();
     }
 
+    [Theory]
+    [InlineData(MouseButton.Middle)]
+    [InlineData(MouseButton.Right)]
+    public void CapturedPansEndOnceEvenOverAnotherControl(MouseButton button)
+    {
+        var box = new CapturingBox();
+        var other = new CapturingBox();
+        var panel = new StackPanel { Orientation = Orientation.Vertical, Children = { box, other } };
+        var form = new Form { Size = new Size(200, 200), Content = panel };
+        new HeadlessPlatform().CreateWindow(form);
+        try
+        {
+            form.UpdateLayout();
+            int releases = 0, unrelated = 0;
+            box.MouseUp += (_, e) => { if (e.Button == button) releases++; };
+            other.MouseUp += (_, _) => unrelated++;
+            foreach (Point end in new Point[] { new(50, 150), new(-20, 50), new(50, 50) })
+            {
+                form.OnPointerDown(new Point(50, 50), button);
+                form.OnPointerUp(end, button);
+            }
+            Assert.Equal(3, releases);
+            Assert.Equal(0, unrelated);
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
+
     private static void MouseSwipe(Form form, Point from, Point to, int steps = 8)
     {
         form.OnPointerDown(from);
