@@ -61,6 +61,8 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
     private readonly string _canvasId;
     private readonly BrowserSurface _surface;
     private readonly List<BrowserWindow> _windows = [];
+    private BrowserWindow[]? _frameWindows;
+    private readonly Action _paint;
 
     /// <summary>The ARIA mirror; null when turned off by <see cref="AccessibilityMirror"/>.</summary>
     internal BrowserAccessibility? AriaMirror { get; private set; }
@@ -81,6 +83,7 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
     private BrowserPlatform(string canvasId, IGraphicsBackend graphics, Func<int, int, GlTarget>? target)
     {
         _canvasId = canvasId;
+        _paint = Paint;
         Graphics = graphics;
         _surface = new BrowserSurface(graphics, target);
     }
@@ -187,6 +190,7 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
         var window = new BrowserWindow(this, form);
 
         _windows.Add(window);
+        _frameWindows = null;
         form.PlatformWindow = window;
         form.Platform = this;
 
@@ -232,6 +236,7 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
 
         _windows.Remove(window);
         _windows.Add(window);
+        _frameWindows = null;
 
         Invalidate();
     }
@@ -239,6 +244,7 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
     internal void Remove(BrowserWindow window)
     {
         if (!_windows.Remove(window)) return;
+        _frameWindows = null;
 
         Invalidate();
     }
@@ -385,17 +391,17 @@ public sealed partial class BrowserPlatform : IPlatform, IAppLifecycle, ISystemM
 
     internal void HandleFrame(double timestampMs)
     {
-        // a copy: a tick may open or close a window. Each window on its own:
-        // the next frame is already ordered inside ShouldTick, before the tick,
-        // so a failed tick doesn't stop the frames
-        foreach (BrowserWindow window in _windows.ToArray())
-            App.RunGuarded(() => window.HandleFrame(timestampMs));
+        // A tick can open, close or raise another window. Keep this frame's
+        // order stable and rebuild the snapshot only when the stack changes.
+        BrowserWindow[] windows = _frameWindows ??= _windows.ToArray();
+        foreach (BrowserWindow window in windows)
+            window.HandleFrame(timestampMs);
 
         // an animation tick marks the canvas stale — it is checked after it
         if (!_paintPending) return;
 
         _paintPending = false;
-        App.RunGuarded(Paint);
+        App.RunGuarded(_paint);
     }
 
     internal void Enqueue(Action action)

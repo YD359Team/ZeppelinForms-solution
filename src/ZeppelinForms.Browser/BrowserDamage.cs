@@ -46,6 +46,25 @@ internal readonly record struct PixelRegion(int X, int Y, int Width, int Height)
 {
     internal Rectangle LogicalClip(float scale) => new(X / scale, Y / scale, Width / scale, Height / scale);
 
+    // A caret can otherwise copy thousands of full-width scanlines. Keep
+    // short or wide bands on the single-copy path and bound retained storage.
+    internal const int MaxTileBytes = 256 * 1024;
+
+    internal bool ShouldPack(int stride) =>
+        (long)Height * stride >= 64 * 1024 && (long)Width * 4 <= stride / 4 &&
+        (long)Width * Height <= MaxTileBytes / 4;
+
+    internal Span<byte> Pack(Span<byte> pixels, int stride, Span<byte> destination)
+    {
+        int rowBytes = checked(Width * 4);
+        Span<byte> packed = destination[..checked(rowBytes * Height)];
+        Span<byte> rows = Rows(pixels, stride);
+        int left = checked(X * 4);
+        for (int i = 0; i < Height; i++)
+            rows.Slice(i * stride, stride).Slice(left, rowBytes).CopyTo(packed.Slice(i * rowBytes, rowBytes));
+        return packed;
+    }
+
     internal Span<byte> Rows(Span<byte> pixels, int stride) =>
         pixels.Slice(checked(Y * stride), checked(Height * stride));
 }

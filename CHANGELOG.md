@@ -4,6 +4,12 @@
 
 ### Browser
 
+- Deploy the matching `zf.js` with the assembly. Canvas 2D sends only the
+  affected pixels for narrow repaints through the new `presentTile` import.
+  Other partial repaints still use `presentBand`.
+- Reuse the window list snapshot and scheduling callbacks during animation.
+- Free the raster buffer if surface creation fails and reject overflowing
+  frame sizes before allocating pixels.
 - Start the app even when a link contains a malformed percent escape.
   Keep the original fragment as the route in that case.
 - Reuse the canvas byte view when successive partial repaints cover

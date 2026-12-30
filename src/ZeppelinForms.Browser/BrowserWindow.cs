@@ -20,6 +20,8 @@ internal sealed partial class BrowserWindow : IPlatformWindow, ITextInputMethodW
     private readonly BrowserPlatform _platform;
     private readonly Form _form;
     private readonly BrowserFrameDriver _frames;
+    private readonly Action _tick;
+    private double _frameTime;
 
     private bool _captured;
     private bool _closed;
@@ -29,6 +31,7 @@ internal sealed partial class BrowserWindow : IPlatformWindow, ITextInputMethodW
         _platform = platform;
         _form = form;
         _frames = new BrowserFrameDriver(Interop.RequestFrame, platform.Invalidate);
+        _tick = Tick;
     }
 
     internal Form Form => _form;
@@ -65,9 +68,15 @@ internal sealed partial class BrowserWindow : IPlatformWindow, ITextInputMethodW
 
     internal void HandleFrame(double timestampMs)
     {
-        if (!_frames.ShouldTick(timestampMs)) return;
+        if (!_frames.IsRunning) return;
+        _frameTime = timestampMs;
+        App.RunGuarded(_tick);
+    }
 
-        _form.Tick();
+    private void Tick()
+    {
+        // ShouldTick schedules the next frame before any user animation runs.
+        if (_frames.ShouldTick(_frameTime)) _form.Tick();
     }
 
     // ==== input ====

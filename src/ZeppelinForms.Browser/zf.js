@@ -7,6 +7,8 @@ let ctx = null;
 let imageData = null;
 let imageBytes = null;
 let bandBytes = null;
+let tileData = null;
+let tileBytes = null;
 
 function allocateFrame(width, height) {
     bandBytes = null;
@@ -787,30 +789,38 @@ export function presentBand(rows, x, y, width, height) {
     ctx.putImageData(imageData, 0, 0, x, y, width, height);
 }
 
-export function requestFrame() {
-    if (frameRequested) {
-        return;
+// A packed tile has no row padding. The raster surface in WASM remains the
+// source of truth. Full frames and bands always overwrite the bytes they show.
+export function presentTile(pixels, x, y, width, height) {
+    if (!tileData || tileData.width !== width || tileData.height !== height) {
+        tileData = ctx.createImageData(width, height);
+        const data = tileData.data;
+        tileBytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
     }
+    pixels.copyTo(tileBytes);
+    ctx.putImageData(tileData, x, y);
+}
 
+function deliverFrame(timestamp) {
+    frameRequested = false;
+    zf().OnFrame(timestamp);
+}
+
+export function requestFrame() {
+    if (frameRequested) return;
     frameRequested = true;
+    requestAnimationFrame(deliverFrame);
+}
 
-    requestAnimationFrame(timestamp => {
-        frameRequested = false;
-        zf().OnFrame(timestamp);
-    });
+function drainInvokes() {
+    drainScheduled = false;
+    zf().OnDrain();
 }
 
 export function scheduleDrain() {
-    if (drainScheduled) {
-        return;
-    }
-
+    if (drainScheduled) return;
     drainScheduled = true;
-
-    queueMicrotask(() => {
-        drainScheduled = false;
-        zf().OnDrain();
-    });
+    queueMicrotask(drainInvokes);
 }
 
 export function setCursor(cssCursor) {
