@@ -24,9 +24,17 @@ over `DrawLine` unless they supply their own implementation.
 ```csharp
 ReadOnlySpan<Point> vertices = [new(10, 10), new(90, 10), new(90, 80), new(10, 80)];
 g.FillTriangles(vertices, [0, 1, 2, 0, 2, 3], fill);
+ReadOnlySpan<ushort> faces = [0, 1, 2, 0, 2, 3];
+g.DrawWireframe(vertices, faces, Colors.Black, 1);
 g.DrawPoints(vertices, Colors.Black, 5);
 g.FillRectangles([new Rectangle(8, 8, 4, 4), new Rectangle(88, 78, 4, 4)], selection);
 ```
+
+For a mesh editor, project the vertices once and pass the original 16-bit
+triangle indices to `DrawWireframe`. It validates the whole mesh before
+drawing and expands up to 64 faces at a time into independent line pairs.
+Adjacent triangles draw their common edge twice. Use an opaque color if
+shared edges should have the same appearance as boundary edges.
 
 The last argument to `DrawPoints` is the diameter of a round marker. Skia
 submits blocks of 128 markers and reuses a single paint for a rectangle list.
@@ -80,9 +88,9 @@ complete tightly packed frame. Perform updates on the drawing thread and
 request a repaint afterwards. Writing directly to `Image.Pixels` bypasses
 cache tracking.
 
-Skia and GLES track changes independently. The next draw can upload one tile.
-If several updates accumulated since the last draw, that renderer refreshes
-the whole image. GLES regenerates the mipmaps after a change.
+Skia and GLES track changes independently. For up to 16 updates between
+draws, each renderer uploads the bounding rectangle of its missed edits.
+A renderer further behind refreshes the entire image. GLES regenerates the mipmaps after a change.
 
 ## Drawing in a control
 

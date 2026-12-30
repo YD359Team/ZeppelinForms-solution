@@ -10,6 +10,12 @@ public class GraphicsBatchTests
 {
     private sealed class Recorder : HeadlessGraphics
     {
+        public List<Point> Edges { get; } = [];
+        public override void DrawLines(ReadOnlySpan<Point> points, Color color, float width)
+        {
+            foreach (Point point in points) Edges.Add(point);
+        }
+
         public List<Point[]> Faces { get; } = [];
         public List<Rectangle> Markers { get; } = [];
         public List<Rectangle> Boxes { get; } = [];
@@ -17,6 +23,24 @@ public class GraphicsBatchTests
         public override void FillPolygon(ReadOnlySpan<Point> points, Color color) => Faces.Add(points.ToArray());
         public override void FillEllipse(Rectangle rect, Color color) => Markers.Add(rect);
         public override void FillRectangle(Rectangle rect, Color color) => Boxes.Add(rect);
+    }
+
+    [Fact]
+    public void WireframesValidateTheLastFaceBeforeSubmittingAnyEdges()
+    {
+        var g = new Recorder();
+        Point[] v = [new(0, 0), new(10, 0), new(0, 10)];
+        ushort[] faces = new ushort[65 * 3];
+        for (int i = 0; i < faces.Length; i++) faces[i] = (ushort)(i % 3);
+        faces[^1] = 3;
+        Assert.Throws<ArgumentException>("indices", () => g.DrawWireframe(v, faces, Colors.Black, 1));
+        Assert.Throws<ArgumentException>("indices", () => g.DrawWireframe(v, [0, 1], Colors.Black, 1));
+        g.DrawWireframe(v, [], Colors.Black, 1);
+        Assert.Empty(g.Edges);
+        faces[^1] = 2;
+        g.DrawWireframe(v, faces, Colors.Black, 1);
+        Point[] expected = [v[0], v[1], v[1], v[2], v[2], v[0]];
+        Assert.Equal(Enumerable.Repeat(expected, 65).SelectMany(face => face), g.Edges);
     }
 
     [Fact]

@@ -9,6 +9,21 @@ namespace ZeppelinForms.UnitTests;
 public class WritableBitmapTests
 {
     [Fact]
+    public void BrushStampsMergeForEachRendererUntilHistoryExpires()
+    {
+        var bitmap = new WritableBitmap(64, 64);
+        for (int x = 0; x < 17; x++)
+            bitmap.UpdatePixels(x, 12, 1, 1, [255, 0, 0, 255]);
+
+        Assert.Equal(new PixelPatch(0, 0, 64, 64), bitmap.ChangesSince(0));
+        Assert.Equal(new PixelPatch(1, 12, 16, 1), bitmap.ChangesSince(1));
+        Assert.Equal(new PixelPatch(16, 12, 1, 1), bitmap.ChangesSince(16));
+        bitmap.UpdatePixels(14, 11, 1, 1, [0, 0, 0, 0]);
+        Assert.Equal(new PixelPatch(14, 11, 3, 2), bitmap.ChangesSince(16));
+        Assert.Equal(new PixelPatch(14, 11, 1, 1), bitmap.ChangesSince(17));
+    }
+
+    [Fact]
     public void StrideSkipsPaddingAndTheImageKeepsItsIdentity()
     {
         var bitmap = new WritableBitmap(3, 2);

@@ -7,6 +7,13 @@
 - Update SkiaSharp and its native assets to 4.159.0, HarfBuzzSharp native
   assets to 15.0.0.100 and the test suite to xUnit v3 4.0.4.
 
+### Meshes and texture painting
+
+- Draw projected meshes with 16-bit triangle indices using
+  `Graphics.DrawWireframe`. The drawing canvas demo shows the edge overlay.
+- Skia and GLES combine up to 16 consecutive bitmap edits into one upload
+  per renderer, including transparent brush strokes.
+
 ### Browser
 
 - Deploy the matching `zf.js` with the assembly. Canvas 2D sends only the

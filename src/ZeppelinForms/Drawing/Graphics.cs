@@ -140,6 +140,40 @@ public abstract class Graphics
             FillRectangle(rect, color);
     }
 
+    /// <summary>Draw the three edges of each triangle in a projected mesh.
+    /// Indices are unsigned 16-bit vertex offsets. Shared edges are drawn
+    /// once per face, in input order.</summary>
+    /// <exception cref="ArgumentException">An incomplete face or an invalid vertex index.</exception>
+    public void DrawWireframe(ReadOnlySpan<Point> vertices, ReadOnlySpan<ushort> indices, Color color, float width)
+    {
+        if (indices.IsEmpty) return;
+        if (indices.Length % 3 != 0)
+            throw new ArgumentException("Each triangle needs three indices.", nameof(indices));
+
+        foreach (ushort index in indices)
+            if (index >= vertices.Length)
+                throw new ArgumentException("An index is outside the vertex span.", nameof(indices));
+
+        // 64 faces fill three Skia batches. DrawLines also keeps the backend's
+        // transform, line cap and clipping rules for a single segment.
+        Span<Point> edges = stackalloc Point[384];
+        int count = 0;
+        for (int i = 0; i < indices.Length; i += 3)
+        {
+            Point a = vertices[indices[i]], b = vertices[indices[i + 1]], c = vertices[indices[i + 2]];
+            edges[count++] = a;
+            edges[count++] = b;
+            edges[count++] = b;
+            edges[count++] = c;
+            edges[count++] = c;
+            edges[count++] = a;
+            if (count != edges.Length) continue;
+            DrawLines(edges, color, width);
+            count = 0;
+        }
+        if (count > 0) DrawLines(edges[..count], color, width);
+    }
+
     /// <summary>Draws independent triangles in index order. Each group of three
     /// zero-based indices refers to points in the same vertex span.</summary>
     /// <exception cref="ArgumentException">An incomplete triangle or an invalid vertex index.</exception>

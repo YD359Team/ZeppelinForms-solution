@@ -8,6 +8,7 @@ ZeppelinForms.Diagnostics.FrameProfiler.LastAllocatedBytes.get -> long
 ZeppelinForms.Diagnostics.FrameProfiler.LastLayoutTime.get -> System.TimeSpan
 ZeppelinForms.Diagnostics.FrameProfiler.LastRenderTime.get -> System.TimeSpan
 ZeppelinForms.Diagnostics.FrameProfiler.Reset() -> void
+ZeppelinForms.Drawing.Graphics.DrawWireframe(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<ushort> indices, ZeppelinForms.Drawing.Primitives.Color color, float width) -> void
 ZeppelinForms.Drawing.Graphics.PushTransform(System.Numerics.Matrix3x2 matrix) -> ZeppelinForms.Drawing.TransformScope
 ZeppelinForms.Drawing.Imaging.WritableBitmap
 ZeppelinForms.Drawing.Imaging.WritableBitmap.Height.get -> int
