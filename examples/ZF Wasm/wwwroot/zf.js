@@ -6,8 +6,10 @@ let canvas = null;
 let ctx = null;
 let imageData = null;
 let imageBytes = null;
+let bandBytes = null;
 
 function allocateFrame(width, height) {
+    bandBytes = null;
     imageData = ctx.createImageData(width, height);
     // MemoryView<byte>.copyTo needs a Uint8Array. Share the clamped canvas
     // storage and keep only this JS view, never the temporary WASM span.
@@ -489,7 +491,18 @@ export function init(canvasId, webGl = false) {
 // and how far. The stack's own backs go through history.go too, and the popstate they
 // cause is ours, not the user's — it is counted and kept from .NET.
 
-const initialHash = location.hash.length > 1 ? decodeURIComponent(location.hash.slice(1)) : "";
+function readInitialRoute() {
+    const route = location.hash.slice(1);
+    try {
+        return decodeURIComponent(route);
+    } catch (error) {
+        // A pasted fragment with a literal percent must not prevent module startup.
+        if (error instanceof URIError) return route;
+        throw error;
+    }
+}
+
+const initialHash = readInitialRoute();
 let historyIndex = 0;
 let ignoredPops = 0;
 
@@ -747,7 +760,7 @@ function resize() {
     canvas.height = height;
     canvasScale = dpr;
     // OnResize synchronously supplies a complete replacement frame.
-    imageData = imageBytes = null;
+    imageData = imageBytes = bandBytes = null;
 
     zf().OnResize(width, height, dpr);
 }
@@ -765,7 +778,12 @@ export function presentBand(rows, x, y, width, height) {
     // A resize always presents the full frame first. Copy whole rows in one
     // interop call, but submit only the clipped rectangle to the canvas.
     const stride = imageData.width * 4;
-    rows.copyTo(imageBytes.subarray(y * stride, (y + height) * stride));
+    const start = y * stride;
+    const length = height * stride;
+    if (!bandBytes || bandBytes.byteOffset !== imageBytes.byteOffset + start || bandBytes.byteLength !== length) {
+        bandBytes = imageBytes.subarray(start, start + length);
+    }
+    rows.copyTo(bandBytes);
     ctx.putImageData(imageData, 0, 0, x, y, width, height);
 }
 

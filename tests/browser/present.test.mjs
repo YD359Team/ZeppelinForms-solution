@@ -26,7 +26,7 @@ test("present writes into the same canvas buffer until its size changes", async 
     }
     const canvas = new Element();
     globalThis.window = Object.assign(new EventTarget(), { matchMedia: () => new EventTarget() });
-    globalThis.location = { hash: "" };
+    globalThis.location = { hash: "#100%" };
     globalThis.history = { replaceState() {} };
     globalThis.ResizeObserver = class { observe() {} };
     globalThis.getComputedStyle = () => ({});
@@ -44,6 +44,10 @@ test("present writes into the same canvas buffer until its size changes", async 
     };
 
     const host = await import("../../src/ZeppelinForms.Browser/zf.js");
+    assert.equal(host.initialRoute(), "100%");
+    location.hash = "#hello%20world";
+    const encoded = await import("../../src/ZeppelinForms.Browser/zf.js?encoded");
+    assert.equal(encoded.initialRoute(), "hello world");
     host.init("canvas");
     const views = [];
     function render(width, height, value) {
@@ -80,6 +84,20 @@ test("present writes into the same canvas buffer until its size changes", async 
     assert.equal(frames[3].data[98 * 50 * 4 - 1], 17);
     assert.equal(frames[3].data[98 * 50 * 4], 81);
     assert.equal(frames[3].data.at(-1), 81);
+
+    let previous;
+    const rows = { copyTo(bytes) { previous = bytes; } };
+    host.presentBand(rows, 7, 98, 11, 2);
+    const first = previous;
+    host.presentBand(rows, 0, 98, 1, 2);
+    assert.equal(previous, first);
+    host.presentBand(rows, 0, 97, 1, 2);
+    assert.equal(previous.byteOffset, first.byteOffset - 50 * 4);
+    host.presentBand(rows, 0, 97, 1, 1);
+    assert.equal(previous.length, 50 * 4);
+    render(50, 101, 19);
+    host.presentBand(rows, 0, 97, 1, 1);
+    assert.equal(previous.buffer, views.at(-1).buffer);
 
     // Zoom can change CSS layout without changing the backing dimensions.
     window.devicePixelRatio = 2;

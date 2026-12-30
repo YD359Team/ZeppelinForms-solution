@@ -1,5 +1,20 @@
 # Changes
 
+## [0.22.2]
+
+### Browser
+
+- Start the app even when a link contains a malformed percent escape.
+  Keep the original fragment as the route in that case.
+- Reuse the canvas byte view when successive partial repaints cover
+  the same rows.
+
+### OpenGL ES and WebGL2
+
+- Reuse cached gradients without copying their stops on every draw.
+- Release image textures when the renderer closes, even if the application
+  still holds the images or the collector has yet to queue them for deletion.
+
 ## [0.22.1]
 
 ### macOS and iOS

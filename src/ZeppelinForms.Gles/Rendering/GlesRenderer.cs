@@ -79,10 +79,14 @@ internal sealed unsafe class GlesRenderer : IDisposable
     private readonly ShelfPacker _maskPacker;
     private readonly int _maskAtlasSize;
 
-    private readonly Dictionary<RampKey, int> _ramps = [];
+    private readonly Dictionary<GradientStop[], int> _ramps = new(new RampComparer());
     private readonly byte[] _rampPixels = new byte[RampWidth * 4];
 
     private readonly ConditionalWeakTable<Image, ImageTexture> _images = [];
+    // A weak key can disappear before its texture finalizer runs. Keep the GL
+    // names independently so disposal also covers that interval and live images.
+    private readonly HashSet<uint> _imageTextures = [];
+    private bool _disposed;
     private readonly ConcurrentQueue<uint> _orphans = new();
 
     private readonly List<LayerTexture> _layers = [];
@@ -325,7 +329,10 @@ internal sealed unsafe class GlesRenderer : IDisposable
         _frame++;
 
         while (_orphans.TryDequeue(out uint texture))
-            _gl.DeleteTexture(texture);
+        {
+            if (_imageTextures.Remove(texture))
+                _gl.DeleteTexture(texture);
+        }
 
         _gl.Disable(Gl.GL_DEPTH_TEST);
         _gl.Disable(Gl.GL_CULL_FACE);
@@ -640,9 +647,8 @@ internal sealed unsafe class GlesRenderer : IDisposable
     /// is made the first time the stops are seen.</summary>
     public float GradientRow(ReadOnlySpan<GradientStop> stops)
     {
-        var key = new RampKey(stops.ToArray());
-
-        if (!_ramps.TryGetValue(key, out int row))
+        var ramps = _ramps.GetAlternateLookup<ReadOnlySpan<GradientStop>>();
+        if (!ramps.TryGetValue(stops, out int row))
         {
             if (_ramps.Count == RampRows)
             {
@@ -652,7 +658,7 @@ internal sealed unsafe class GlesRenderer : IDisposable
             }
 
             row = _ramps.Count;
-            _ramps[key] = row;
+            ramps[stops] = row;
 
             FillRamp(stops, _rampPixels);
 
@@ -715,19 +721,20 @@ internal sealed unsafe class GlesRenderer : IDisposable
         static byte Lerp(byte a, byte b, float t) => (byte)(a + (b - a) * t + 0.5f);
     }
 
-    private sealed class RampKey(GradientStop[] stops) : IEquatable<RampKey>
+    // Look up the caller's span directly. Only a new atlas row needs a snapshot.
+    private sealed class RampComparer : IEqualityComparer<GradientStop[]>,
+        IAlternateEqualityComparer<ReadOnlySpan<GradientStop>, GradientStop[]>
     {
-        private readonly int _hash = Hash(stops);
+        public bool Equals(GradientStop[]? x, GradientStop[]? y) =>
+            ReferenceEquals(x, y) || (x is not null && y is not null && x.AsSpan().SequenceEqual(y));
 
-        public bool Equals(RampKey? other) => other is not null && stops.AsSpan().SequenceEqual(other.Stops);
+        public bool Equals(ReadOnlySpan<GradientStop> stops, GradientStop[] other) => stops.SequenceEqual(other);
 
-        public override bool Equals(object? obj) => Equals(obj as RampKey);
+        public GradientStop[] Create(ReadOnlySpan<GradientStop> stops) => stops.ToArray();
 
-        public override int GetHashCode() => _hash;
+        public int GetHashCode(GradientStop[] stops) => GetHashCode((ReadOnlySpan<GradientStop>)stops);
 
-        private GradientStop[] Stops => stops;
-
-        private static int Hash(GradientStop[] stops)
+        public int GetHashCode(ReadOnlySpan<GradientStop> stops)
         {
             var hash = new HashCode();
             foreach (GradientStop stop in stops) hash.Add(stop);
@@ -771,6 +778,7 @@ internal sealed unsafe class GlesRenderer : IDisposable
         }
 
         uint id = _gl.GenTexture();
+        _imageTextures.Add(id);
 
         _gl.ActiveTexture(Gl.GL_TEXTURE0);
         _gl.BindTexture(Gl.GL_TEXTURE_2D, id);
@@ -1085,11 +1093,17 @@ internal sealed unsafe class GlesRenderer : IDisposable
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
+
         foreach (LayerTexture layer in _layers) layer.Delete(_gl);
         _layers.Clear();
 
-        while (_orphans.TryDequeue(out uint texture))
+        foreach (uint texture in _imageTextures)
             _gl.DeleteTexture(texture);
+        _imageTextures.Clear();
+        _images.Clear();
+        _orphans.Clear();
 
         _gl.DeleteTexture(_white);
         _gl.DeleteTexture(_maskAtlas);

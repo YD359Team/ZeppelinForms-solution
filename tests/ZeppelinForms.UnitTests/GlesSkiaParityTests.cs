@@ -9,6 +9,7 @@ using ZeppelinForms.Forms.Controls.Base;
 using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Forms.Enums;
 using ZeppelinForms.Gles;
+using ZeppelinForms.Gles.Rendering;
 using ZeppelinForms.Headless;
 using ZeppelinForms.Linux;
 using ZeppelinForms.Skia;
@@ -215,6 +216,47 @@ public sealed class GlesSkiaParityTests : IClassFixture<SnapshotFixture>, IClass
         }), 120, 40);
 
         AssertParity(form, "pictures", maxVisibleRatio: 0.002f);
+    }
+
+    [Fact]
+    public void DisposingTheRendererDeletesTexturesOfLiveImages()
+    {
+        _gl.WithCurrentContext(gl =>
+        {
+            const uint TextureBinding2D = 0x8069;
+            var bitmap = new WritableBitmap(4, 4);
+            using (var renderer = new GlesRenderer(gl, true))
+            {
+                uint id = renderer.Texture(bitmap.Image).Id;
+                Assert.NotEqual(0u, id);
+                Assert.Equal(id, (uint)gl.Integer(TextureBinding2D));
+            }
+
+            // Deleting a bound texture restores the default binding in this context.
+            Assert.Equal(0, gl.Integer(TextureBinding2D));
+            GC.KeepAlive(bitmap);
+        });
+    }
+
+    [Fact]
+    public void CachedGradientRowsNeedNoCopiesAndKeepTheirOriginalStops()
+    {
+        _gl.WithCurrentContext(gl =>
+        {
+            using var renderer = new GlesRenderer(gl, true);
+            GradientStop[] stops = [new GradientStop(Red, 0f), new GradientStop(Green, 1f)];
+            float original = renderer.GradientRow(stops);
+            stops[0] = new GradientStop(Accent, 0f);
+            Assert.NotEqual(original, renderer.GradientRow(stops));
+            stops[0] = new GradientStop(Red, 0f);
+            Assert.Equal(original, renderer.GradientRow(stops));
+
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 256; i++)
+                renderer.GradientRow(stops);
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.Equal(0L, allocated);
+        });
     }
 
     [Fact]
@@ -562,8 +604,7 @@ public sealed class GlesSkiaParityTests : IClassFixture<SnapshotFixture>, IClass
 
         private void Release() => Egl.eglMakeCurrent(_display, 0, 0, 0);
 
-        /// <summary>A picture drawn by the GLES backend: RGBA, premultiplied, the top row first.</summary>
-        public Image Render(int width, int height, Action<Graphics> draw)
+        private void RequireContext()
         {
             if (Unavailable is not null)
             {
@@ -572,6 +613,26 @@ public sealed class GlesSkiaParityTests : IClassFixture<SnapshotFixture>, IClass
 
                 Assert.Skip($"No GL context for the GLES backend: {Unavailable}.");
             }
+        }
+
+        internal void WithCurrentContext(Action<Gl> check)
+        {
+            RequireContext();
+            Assert.True(MakeCurrent());
+            try
+            {
+                check(((GlesSurface)_surface!).Renderer.Gl);
+            }
+            finally
+            {
+                Release();
+            }
+        }
+
+        /// <summary>A picture drawn by the GLES backend: RGBA, premultiplied, the top row first.</summary>
+        public Image Render(int width, int height, Action<Graphics> draw)
+        {
+            RequireContext();
 
             // the tests may run on another thread than the one that made the context
             try
