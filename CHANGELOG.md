@@ -21,6 +21,22 @@
 - In the browser, preserve intermediate pen samples and mouse button chords.
   Cancel an unfinished drag once on lost capture or window blur.
 
+### Layout and grids
+
+- Preserve invalidations raised by children during a measure pass.
+- Include the partially visible bottom row of a grid when the horizontal
+  scrollbar is absent and recalculate visible rows after scrolling is clamped.
+- Reduce per-row width calculations and reuse the sibling comparer in
+  TreeDataGrid while preserving the original order of equal keys.
+
+### Code editor and Skia
+
+- Restore explicit search highlights after a temporary selection. Skip
+  highlight layout on lines without a match.
+- Avoid redundant width calculations on left-aligned text runs and release
+  temporary lines outside the text cache.
+- Allow concurrent first use of a shared image on separate Skia canvases.
+
 ### Browser
 
 - Deploy the matching `zf.js` with the assembly. Canvas 2D sends only the

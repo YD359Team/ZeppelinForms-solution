@@ -236,7 +236,7 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
     {
         _rows.Clear();
 
-        Comparison<TreeNode>? order = SiblingOrder();
+        IComparer<TreeNode>? order = SiblingOrder();
         Stack<TreeNode> pending = new();
 
         PushChildren(_root, pending, order);
@@ -267,7 +267,7 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
     }
 
     /// <summary>A node's children onto the walk's stack: backwards, so they come off it in order.</summary>
-    private static void PushChildren(TreeNode node, Stack<TreeNode> pending, Comparison<TreeNode>? order)
+    private static void PushChildren(TreeNode node, Stack<TreeNode> pending, IComparer<TreeNode>? order)
     {
         if (order is null)
         {
@@ -277,31 +277,33 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
             return;
         }
 
-        // stable: siblings the column calls equal keep their own order
-        TreeNode[] sorted = [.. node.Children
-            .Select((child, index) => (child, index))
-            .OrderBy(pair => pair.child, Comparer<TreeNode>.Create(order))
-            .ThenBy(pair => pair.index)
-            .Select(pair => pair.child)];
+        if (node.Children.Count <= 1)
+        {
+            if (node.Children.Count == 1) pending.Push(node.Children[0]);
+            return;
+        }
+
+        // Order is stable. Reuse the same comparer across the entire walk.
+        TreeNode[] sorted = node.Children.Order(order).ToArray();
 
         for (int i = sorted.Length - 1; i >= 0; i--)
             pending.Push(sorted[i]);
     }
 
     /// <summary>The order of siblings by the sort column; null — the nodes' own.</summary>
-    private Comparison<TreeNode>? SiblingOrder()
+    private IComparer<TreeNode>? SiblingOrder()
     {
         if (SortColumnIndex < 0 || SortColumnIndex >= Columns.Count) return null;
 
         DataGridViewColumn column = Columns[SortColumnIndex];
         bool descending = SortDescending;
 
-        return (left, right) =>
+        return Comparer<TreeNode>.Create((left, right) =>
         {
             int result = column.CompareRows(left.Content ?? left, right.Content ?? right);
 
-            return descending ? -result : result;
-        };
+            return descending ? -Math.Sign(result) : result;
+        });
     }
 
     private protected override bool SortsByOrder => false;

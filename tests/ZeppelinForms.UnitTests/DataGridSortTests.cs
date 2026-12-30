@@ -54,6 +54,21 @@ public class DataGridSortTests
     private static string NameAt(DataGridView grid, int row) => ((Person)grid.RowItem(row)).Name;
 
     [Fact]
+    public void ThePartlyVisibleBottomRowIsPaintedWithoutAHorizontalBar()
+    {
+        var (form, grid) = CreateGrid();
+        try
+        {
+            var drawn = new List<string>();
+            grid.RowStyle = item => { drawn.Add(((Person)item).Name); return null; };
+            grid.Arrange(new Rectangle(0, 0, 400, 30 + 2 * 26 + 6));
+            grid.Draw(new HeadlessGraphics());
+            Assert.Contains("Борис", drawn);
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
     public void SortingReordersViewButNotSource()
     {
         var (_, grid) = CreateGrid();

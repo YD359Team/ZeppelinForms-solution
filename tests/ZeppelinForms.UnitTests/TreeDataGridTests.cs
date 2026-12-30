@@ -71,6 +71,25 @@ public class TreeDataGridTests
     }
 
     [Fact]
+    public void EqualSiblingsKeepSourceOrderAcrossBothSortDirections()
+    {
+        var parent = new Entry("parent", 1);
+        parent.Children.Add(new Entry("z", 3));
+        parent.Children.Add(new Entry("a", 3));
+        parent.Children.Add(new Entry("b", 2));
+        var (form, grid) = Show([parent]);
+        try
+        {
+            grid.ExpandAll();
+            grid.SortBy(1);
+            Assert.Equal(["parent", "b", "z", "a"], Rows(grid));
+            grid.SortBy(1, descending: true);
+            Assert.Equal(["parent", "z", "a", "b"], Rows(grid));
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
     public void TheRowsAreTheExpandedNodes()
     {
         var (_, grid) = Show(Entries(out Entry src, out _, out _, out _));

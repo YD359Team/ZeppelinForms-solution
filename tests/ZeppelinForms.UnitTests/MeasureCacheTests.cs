@@ -57,6 +57,32 @@ public class MeasureCacheTests
         return (form, panel, box, label);
     }
 
+    private sealed class ChangingBox : UnitControl
+    {
+        public override void Draw(Graphics g) { }
+        public int Measures { get; private set; }
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            if (++Measures == 1) InvalidateMeasure();
+            return new Size(40, Measures == 1 ? 10 : 20);
+        }
+    }
+
+    [Fact]
+    public void InvalidationDuringChildMeasureSurvivesTheParentPass()
+    {
+        var box = new ChangingBox();
+        var panel = new StackPanel { Children = { box } };
+        var constraint = new Size(200, 200);
+        panel.Measure(constraint);
+        panel.Measure(constraint);
+        Assert.Equal(20f, box.DesiredSize.Height);
+        int before = box.Measures;
+        panel.Measure(constraint);
+        Assert.Equal(before, box.Measures);
+    }
+
     [Fact]
     public void RepeatedLayoutDoesNotRemeasure()
     {

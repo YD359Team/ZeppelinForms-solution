@@ -16,6 +16,7 @@ public sealed class SkiaTextMeasurer : ITextMeasurer
             return Size.Empty;
 
         CachedLine line = SkiaFontCache.GetLine(text, font);
+        using CachedLine? temporary = text.Length > TextLineLayout.MaxCachedLength ? line : null;
         return new Size(line.Width, line.Height);
     }
 
@@ -28,7 +29,7 @@ public sealed class SkiaTextMeasurer : ITextMeasurer
 
         // the whole line is the already computed width of the line as a whole
         if (length == text.Length)
-            return SkiaFontCache.GetLine(text, font).Width;
+            return MeasureText(text, font).Width;
 
         return SkiaFontCache.MeasurePrefix(text, length, font);
     }
@@ -44,6 +45,7 @@ public sealed class SkiaTextMeasurer : ITextMeasurer
         if (text.Length == 0) return TextLineLayout.Empty(rightToLeft);
 
         CachedLine line = SkiaFontCache.GetLine(text, font, rightToLeft);
+        using CachedLine? temporary = text.Length > TextLineLayout.MaxCachedLength ? line : null;
 
         return line.Layout ??= BuildLayout(line, rightToLeft);
     }
@@ -122,7 +124,9 @@ public sealed class SkiaTextMeasurer : ITextMeasurer
         {
             Font font = run.Font ?? baseFont;
 
-            width += SkiaFontCache.GetLine(run.Text, font, run.ResolvedRtl ?? false).Width;
+            CachedLine line = SkiaFontCache.GetLine(run.Text, font, run.ResolvedRtl ?? false);
+            using CachedLine? temporary = run.Text.Length > TextLineLayout.MaxCachedLength ? line : null;
+            width += line.Width;
 
             SKFontMetrics metrics = SkiaFontCache.Get(font).Metrics;
             ascent = Math.Max(ascent, -metrics.Ascent);

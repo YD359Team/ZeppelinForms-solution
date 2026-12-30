@@ -9,6 +9,24 @@ namespace ZeppelinForms.UnitTests;
 public class WritableBitmapTests
 {
     [Fact]
+    public void SeparateCanvasesCanUploadTheSameImageConcurrently()
+    {
+        const int size = 512;
+        var pixels = new byte[size * size * 4];
+        Array.Fill(pixels, byte.MaxValue);
+        var image = new Image(size, size, pixels);
+        var options = new ParallelOptions { CancellationToken = TestContext.Current.CancellationToken };
+        Parallel.For(0, 16, options, _ =>
+        {
+            using var target = new SKBitmap(8, 8);
+            using var canvas = new SKCanvas(target);
+            new SkiaGraphics(canvas).DrawImage(new Rectangle(0, 0, 8, 8), image);
+            canvas.Flush();
+            Assert.Equal(SKColors.White, target.GetPixel(4, 4));
+        });
+    }
+
+    [Fact]
     public void BrushStampsMergeForEachRendererUntilHistoryExpires()
     {
         var bitmap = new WritableBitmap(64, 64);

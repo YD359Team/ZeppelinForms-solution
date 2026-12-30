@@ -10,7 +10,8 @@ namespace ZeppelinForms.Forms.Controls.Base;
 public abstract partial class UIElement
 {
     private Size _measuredAgainst;
-    private bool _measureValid;
+    private enum MeasureState : byte { Dirty, Measuring, Valid }
+    private MeasureState _measureState;
 
     /// <summary>The measure cache. Turned off when you suspect an Invalidate
     /// is missing somewhere: comparing the behavior with and without
@@ -38,11 +39,14 @@ public abstract partial class UIElement
     public void Measure(Size availableSize)
     {
         bool reusable = MeasureCacheEnabled
-            && _measureValid
+            && _measureState == MeasureState.Valid
             && SameConstraint(_measuredAgainst, availableSize);
 
         if (reusable && !VerifyMeasureCache) return;
 
+        // An invalidation raised by a child during this pass belongs to
+        // the next one. Don't overwrite it when the parent returns.
+        _measureState = MeasureState.Measuring;
         Size measured = MeasureOverride(availableSize);
 
         if (reusable && measured != DesiredSize)
@@ -56,7 +60,8 @@ public abstract partial class UIElement
 
         DesiredSize = measured;
         _measuredAgainst = availableSize;
-        _measureValid = true;
+        if (_measureState == MeasureState.Measuring)
+            _measureState = MeasureState.Valid;
     }
 
     /// <summary>A layout property changed: request a layout pass for this element
@@ -95,7 +100,7 @@ public abstract partial class UIElement
     /// <summary>Reset the measure cache of this element and its whole subtree.</summary>
     internal void InvalidateMeasureSubtree()
     {
-        _measureValid = false;
+        _measureState = MeasureState.Dirty;
         InvalidateDescendantsMeasure();
     }
 
@@ -293,13 +298,13 @@ public abstract partial class UIElement
     /// </remarks>
     internal void InvalidateMeasure()
     {
-        _measureValid = false;
+        _measureState = MeasureState.Dirty;
 
         for (UIElement? current = Parent; current is not null; current = current.Parent)
         {
-            if (!current._measureValid) break;
+            if (current._measureState == MeasureState.Dirty) break;
 
-            current._measureValid = false;
+            current._measureState = MeasureState.Dirty;
         }
     }
 
