@@ -236,7 +236,7 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
     {
         _rows.Clear();
 
-        IComparer<TreeNode>? order = SiblingOrder();
+        Comparer<TreeNode>? order = SiblingOrder();
         Stack<TreeNode> pending = new();
 
         PushChildren(_root, pending, order);
@@ -267,7 +267,7 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
     }
 
     /// <summary>A node's children onto the walk's stack: backwards, so they come off it in order.</summary>
-    private static void PushChildren(TreeNode node, Stack<TreeNode> pending, IComparer<TreeNode>? order)
+    private static void PushChildren(TreeNode node, Stack<TreeNode> pending, Comparer<TreeNode>? order)
     {
         if (order is null)
         {
@@ -291,7 +291,7 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
     }
 
     /// <summary>The order of siblings by the sort column; null — the nodes' own.</summary>
-    private IComparer<TreeNode>? SiblingOrder()
+    private Comparer<TreeNode>? SiblingOrder()
     {
         if (SortColumnIndex < 0 || SortColumnIndex >= Columns.Count) return null;
 
