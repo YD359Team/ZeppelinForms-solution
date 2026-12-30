@@ -16,6 +16,13 @@ The sample lives in `examples/Apple`. Run it interactively with
 `dotnet build examples/Apple/AppleDemo.csproj -t:Run -f net10.0-macos`,
 or choose `net10.0-ios` for the iPhone simulator.
 
+When packaging a macOS app with HarfBuzzSharp 15, the SDK's default install
+name may exceed the space in the arm64 Mach-O header, even on Intel hosts.
+If `install_name_tool` reports that the updated load commands do not fit,
+copy the `UseShortHarfBuzzInstallName` target from
+[`AppleDemo.csproj`](../../examples/Apple/AppleDemo.csproj) into the app project.
+It uses the existing MonoBundle search path for HarfBuzzSharp only.
+
 On Intel and Apple Silicon the following checks launch the sample, wait for a native
 paint with a nonempty form and simulate a press interrupted by focus loss.
 They check that the next tap works, wait for a repaint after restoring the

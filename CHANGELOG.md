@@ -6,6 +6,8 @@
 
 - Update SkiaSharp and its native assets to 4.159.0, HarfBuzzSharp native
   assets to 15.0.0.100 and the test suite to xUnit v3 4.0.4.
+- Use a shorter HarfBuzzSharp install name when bundling the macOS demo
+  so the native library fits within the arm64 header.
 
 ### Meshes and texture painting
 
