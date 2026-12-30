@@ -1,5 +1,74 @@
 # Changes
 
+## [0.22.2]
+
+### Dependencies
+
+- Update SkiaSharp and its native assets to 4.159.0, HarfBuzzSharp native
+  assets to 15.0.0.100 and the test suite to xUnit v3 4.0.4.
+- Use a shorter HarfBuzzSharp install name when bundling the macOS demo
+  so the native library fits within the arm64 header.
+
+### Meshes and texture painting
+
+- Draw projected meshes with 16-bit triangle indices using
+  `Graphics.DrawWireframe`. The drawing canvas demo shows the edge overlay.
+- Skia and GLES combine up to 16 consecutive bitmap edits into one upload
+  per renderer, including transparent brush strokes.
+
+### Pointer input
+
+- Deliver middle and right releases to the captured viewport even when a
+  pan ends over another control or outside the window.
+- In the browser, preserve intermediate pen samples and mouse button chords.
+  Cancel an unfinished drag once on lost capture or window blur.
+
+### Layout and grids
+
+- Preserve invalidations raised by children during a measure pass.
+- Include the partially visible bottom row of a grid when the horizontal
+  scrollbar is absent and recalculate visible rows after scrolling is clamped.
+- Reduce per-row width calculations and reuse the sibling comparer in
+  TreeDataGrid while preserving the original order of equal keys.
+
+### Code editor and Skia
+
+- Restore explicit search highlights after a temporary selection. Skip
+  highlight layout on lines without a match.
+- Avoid redundant width calculations on left-aligned text runs and release
+  temporary lines outside the text cache.
+- Allow concurrent first use of a shared image on separate Skia canvases.
+
+### Browser
+
+- Deploy the matching `zf.js` with the assembly. Canvas 2D sends only the
+  affected pixels for narrow repaints through the new `presentTile` import.
+  Other partial repaints still use `presentBand`.
+- Reuse the window list snapshot and scheduling callbacks during animation.
+- Free the raster buffer if surface creation fails and reject overflowing
+  frame sizes before allocating pixels.
+- Start the app even when a link contains a malformed percent escape.
+  Keep the original fragment as the route in that case.
+- Reuse the canvas byte view when successive partial repaints cover
+  the same rows.
+
+### OpenGL ES and WebGL2
+
+- Reuse cached gradients without copying their stops on every draw.
+- Release image textures when the renderer closes, even if the application
+  still holds the images or the collector has yet to queue them for deletion.
+- Keep atlas and image bindings across batches that only change the clip
+  or blending. Refresh them after uploads that replace the bound picture.
+- Read offscreen images directly into the result and flip rows in place,
+  saving a second full-size RGBA buffer.
+
+### Deferred work
+
+- Release callback references when a scheduled job finishes or the window
+  closes, even if the caller keeps the cancellation handle.
+- Closing a form inside a timer callback cancels the rest of that batch.
+  Nested message loops run only newly due jobs.
+
 ## [0.22.1]
 
 ### macOS and iOS

@@ -11,7 +11,8 @@ public sealed class WritableBitmap
     public int Height => Image.Height;
 
     internal long Version { get; private set; }
-    private PixelPatch _last;
+    private const int HistorySize = 16;
+    private readonly PixelPatch[] _patches = new PixelPatch[HistorySize];
 
     public WritableBitmap(int width, int height)
     {
@@ -55,14 +56,30 @@ public sealed class WritableBitmap
                 pixels.Slice(row * stride, bytes).CopyTo(destination[(((y + row) * Width + x) * 4)..]);
         }
 
-        _last = new PixelPatch(x, y, width, height);
+        _patches[(int)(Version % HistorySize)] = new PixelPatch(x, y, width, height);
         Version++;
     }
 
-    // Each consumer remembers its own version. A renderer that missed a
-    // change must not rely on the last patch alone.
-    internal PixelPatch ChangesSince(long version) =>
-        version == Version - 1 && Version != 0 ? _last : new PixelPatch(0, 0, Width, Height);
+    // Renderers may be several brush stamps apart. Keep only the rectangles,
+    // since the image already contains the latest pixels for their union.
+    internal PixelPatch ChangesSince(long version)
+    {
+        if (version < 0 || version >= Version || Version - version > HistorySize)
+            return new PixelPatch(0, 0, Width, Height);
+
+        PixelPatch first = _patches[(int)(version % HistorySize)];
+        int left = first.X, top = first.Y;
+        int right = left + first.Width, bottom = top + first.Height;
+        for (long i = version + 1; i < Version; i++)
+        {
+            PixelPatch patch = _patches[(int)(i % HistorySize)];
+            left = Math.Min(left, patch.X);
+            top = Math.Min(top, patch.Y);
+            right = Math.Max(right, patch.X + patch.Width);
+            bottom = Math.Max(bottom, patch.Y + patch.Height);
+        }
+        return new PixelPatch(left, top, right - left, bottom - top);
+    }
 }
 
 internal readonly record struct PixelPatch(int X, int Y, int Width, int Height);

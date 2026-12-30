@@ -1,3 +1,4 @@
+import { checkCanvas } from "./canvas.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 
@@ -5,6 +6,7 @@ const browser = await chromium.launch({ channel: "chrome", args: [
     "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--enable-webgl"
 ] });
 try {
+    await checkCanvas(browser);
     for (const gpu of [false, true]) {
         const page = await browser.newPage({ viewport: { width: 900, height: 640 } });
         const errors = [];

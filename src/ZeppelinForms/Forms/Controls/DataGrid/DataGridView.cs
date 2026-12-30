@@ -342,7 +342,7 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
             // from call to call, and rows jump before the eyes
             if (result == 0) return left.CompareTo(right);
 
-            return SortDescending ? -result : result;
+            return SortDescending ? -Math.Sign(result) : result;
         });
 
         _order = order;
@@ -436,27 +436,24 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
     /// Three quantities depend on each other in a circle: Auto widths need the
     /// visible range, the decision about the horizontal bar needs the widths, the
     /// body height needs the bar, and the visible range needs the body height.
-    /// The circle is broken by a pessimistic estimate of the range: we assume the
-    /// horizontal bar is always there. The cost of the mistake is one extra row
-    /// in computing an Auto width, and that one is on the safe side.
+    /// Measure auto columns over the largest possible viewport. After deciding
+    /// on the bars and clamping scroll, use the actual body for painting.
     /// </remarks>
     private void EnsureLayout()
     {
         Rectangle content = this.ContentBounds;
 
-        float bodyHeightGuess = Math.Max(0, content.Height - HeaderHeight - ScrollBarThickness);
-
-        _visibleFirst = RowHeight <= 0 ? 0 : Math.Max(0, (int)(_scrollY / RowHeight));
-        _visibleLast = RowHeight <= 0
-            ? -1
-            : Math.Min(Items.Count - 1, (int)((_scrollY + bodyHeightGuess) / RowHeight));
+        float bodyHeightGuess = Math.Max(0, content.Height - HeaderHeight);
+        float offset = Math.Min(_scrollY, Math.Max(0, TotalHeight - RowHeight));
+        int first = RowHeight <= 0 ? 0 : Math.Max(0, (int)(offset / RowHeight));
+        int last = RowHeight <= 0 ? -1 : Math.Min(Items.Count - 1, (int)((offset + bodyHeightGuess) / RowHeight));
 
         // two passes: the bars take space from each other, and one isn't enough
         _verticalBar = TotalHeight > content.Height - HeaderHeight + OverflowTolerance;
 
         float available = content.Width - (_verticalBar ? ScrollBarThickness : 0);
 
-        ResolveWidths(available, _visibleFirst, _visibleLast);
+        ResolveWidths(available, first, last);
 
         _horizontalBar = TotalWidth > available + OverflowTolerance;
 
@@ -465,12 +462,17 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
             _verticalBar = TotalHeight > content.Height - HeaderHeight - ScrollBarThickness + OverflowTolerance;
 
             if (_verticalBar)
-                ResolveWidths(content.Width - ScrollBarThickness, _visibleFirst, _visibleLast);
+                ResolveWidths(content.Width - ScrollBarThickness, first, last);
         }
 
         // the content may have shrunk — the offset must stay within range
         _scrollX = Math.Clamp(_scrollX, 0, MaxScrollX);
         _scrollY = Math.Clamp(_scrollY, 0, MaxScrollY);
+
+        float top = _scrollY + _overscroll.Y;
+        _visibleFirst = RowHeight <= 0 ? 0 : Math.Max(0, (int)MathF.Floor(top / RowHeight));
+        _visibleLast = RowHeight <= 0 ? -1 :
+            Math.Min(Items.Count - 1, (int)MathF.Ceiling((top + BodyBounds.Height) / RowHeight) - 1);
     }
 
     /// <summary>Distributes the widths: first fixed and Auto,
@@ -1182,10 +1184,11 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
         g.Save();
         g.ClipRect(body);
 
+        float rowWidth = TotalWidth;
         for (int row = first; row <= last; row++)
         {
             float top = body.Y + (row * RowHeight) - _scrollY - _overscroll.Y;
-            var rowRect = new Rectangle(new Point(body.X, top), new Size(TotalWidth, RowHeight));
+            var rowRect = new Rectangle(new Point(body.X, top), new Size(rowWidth, RowHeight));
 
             object item = RowItem(row);
 

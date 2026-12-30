@@ -522,6 +522,7 @@ internal static class SkiaFontCache
     public static float MeasurePrefix(string text, int length, Font font)
     {
         CachedLine line = GetLine(text, font);
+        using CachedLine? temporary = text.Length > TextLineLayout.MaxCachedLength ? line : null;
 
         float width = 0;
 
@@ -767,6 +768,7 @@ internal static class SkiaFontCache
         if (string.IsNullOrEmpty(text)) yield break;
 
         CachedLine line = GetLine(text, font);
+        using CachedLine? temporary = text.Length > TextLineLayout.MaxCachedLength ? line : null;
 
         foreach (FontRun run in line.Runs)
         {

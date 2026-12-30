@@ -6,7 +6,7 @@ namespace ZeppelinForms.Browser;
 
 /// <summary>
 /// The unmanaged raster surface keeps the previous frame. For a clipped repaint
-/// the browser receives one contiguous band, including the stride between rows.
+/// the browser receives a packed tile or a contiguous band in one call.
 /// </summary>
 internal sealed class BrowserSurface(IGraphicsBackend graphics, Func<int, int, GlTarget>? target) : IDisposable
 {
@@ -15,6 +15,7 @@ internal sealed class BrowserSurface(IGraphicsBackend graphics, Func<int, int, G
     public void LoseContext() => Release();
 
     private nint _pixels;
+    private byte[]? _tile;
     private IRenderSurface? _surface;
 
     private int _width;
@@ -46,16 +47,24 @@ internal sealed class BrowserSurface(IGraphicsBackend graphics, Func<int, int, G
         _width = width;
         _height = height;
 
-        int stride = width * 4;
-        _pixels = Marshal.AllocHGlobal(stride * height);
+        int stride = checked(width * 4);
+        _pixels = Marshal.AllocHGlobal(checked(stride * height));
 
-        // Rgba8888, not Bgra: ImageData in a browser stores bytes in RGBA order.
-        // Premul equals Unpremul for an opaque frame, while an Unpremul raster
-        // surface is not supported by Skia everywhere
-        _surface = graphics.CreatePixelSurface(
-            new PixelBuffer(_pixels, width, height, stride, PixelFormat.Rgba8888))
-            ?? throw new ZfPlatformException(
-                $"The {graphics.Name} backend draws on the GPU only, and needs BrowserPlatform.CreateWebGl.");
+        try
+        {
+            // Rgba8888, not Bgra: ImageData in a browser stores bytes in RGBA order.
+            // Premul equals Unpremul for an opaque frame, while an Unpremul raster
+            // surface is not supported by Skia everywhere
+            _surface = graphics.CreatePixelSurface(
+                new PixelBuffer(_pixels, width, height, stride, PixelFormat.Rgba8888))
+                ?? throw new ZfPlatformException(
+                    $"The {graphics.Name} backend draws on the GPU only, and needs BrowserPlatform.CreateWebGl.");
+        }
+        catch
+        {
+            Release();
+            throw;
+        }
     }
 
     public Graphics? BeginFrame()
@@ -72,11 +81,23 @@ internal sealed class BrowserSurface(IGraphicsBackend graphics, Func<int, int, G
         _surface.EndFrame();
         if (UsesWebGl || _pixels == 0) return;
 
-        var pixels = new Span<byte>((void*)_pixels, _width * 4 * _height);
-        if (region is { } dirty)
-            Interop.PresentBand(dirty.Rows(pixels, _width * 4), dirty.X, dirty.Y, dirty.Width, dirty.Height);
-        else
+        int stride = checked(_width * 4);
+        var pixels = new Span<byte>((void*)_pixels, checked(stride * _height));
+        if (region is not { } dirty)
+        {
             Interop.Present(pixels, _width, _height);
+            return;
+        }
+
+        if (dirty.ShouldPack(stride))
+        {
+            _tile ??= new byte[PixelRegion.MaxTileBytes];
+            Interop.PresentTile(dirty.Pack(pixels, stride, _tile), dirty.X, dirty.Y, dirty.Width, dirty.Height);
+        }
+        else
+        {
+            Interop.PresentBand(dirty.Rows(pixels, stride), dirty.X, dirty.Y, dirty.Width, dirty.Height);
+        }
     }
 
     private void Release()
@@ -94,5 +115,9 @@ internal sealed class BrowserSurface(IGraphicsBackend graphics, Func<int, int, G
         _height = 0;
     }
 
-    public void Dispose() => Release();
+    public void Dispose()
+    {
+        _tile = null;
+        Release();
+    }
 }

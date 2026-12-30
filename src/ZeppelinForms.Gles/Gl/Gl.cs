@@ -54,6 +54,10 @@ internal sealed unsafe class Gl
     public const uint GL_INCR = 0x1E02;
 
     public const uint GL_UNPACK_ALIGNMENT = 0x0CF5;
+    public const uint GL_PIXEL_PACK_BUFFER = 0x88EB;
+    public const uint GL_PACK_ROW_LENGTH = 0x0D02;
+    public const uint GL_PACK_SKIP_ROWS = 0x0D03;
+    public const uint GL_PACK_SKIP_PIXELS = 0x0D04;
     public const uint GL_PACK_ALIGNMENT = 0x0D05;
     public const uint GL_UNPACK_ROW_LENGTH = 0x0CF2;
     public const uint GL_MAX_TEXTURE_SIZE = 0x0D33;

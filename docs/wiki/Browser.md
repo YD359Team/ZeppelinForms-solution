@@ -91,15 +91,20 @@ page shorter when the on-screen keyboard opens, so the focused field is lifted a
 
 ## Partial repainting
 
-Deploy the matching `zf.js` with the browser assembly. Since 0.22.1 the
-module also provides `presentBand`. Refresh cached copies when upgrading.
+Deploy the matching `zf.js` with the browser assembly. Version 0.22.1 added
+`presentBand` and 0.22.2 adds `presentTile`. Refresh cached copies when upgrading.
 
-For one form the host combines visual invalidations until the next frame,
-rounds the bounds outward at the current display scale and clips drawing.
-It copies all columns of the affected rows in one call and updates only the
-dirty rectangle on the canvas. A tall, narrow selection can still transfer
-most of the buffer. Initial paint, resizing, full invalidation and stacked
-dialogs use a complete frame.
+For one form the Canvas 2D host combines visual invalidations until the next
+frame, rounds the bounds outward at the current display scale and clips drawing.
+It sends the result in one call. When a band is at least 64 KiB and the dirty
+rectangle covers at most a quarter of the canvas width and fits in 256 KiB,
+the host packs just those pixels into a reusable buffer. For example, a
+4 × 1080 strip on a 1920 × 1080 canvas transfers 17,280 bytes instead of
+8,294,400. Other partial repaints copy the affected rows in full. Both paths
+update only the dirty rectangle on the canvas.
+
+Initial paint, resizing, full invalidation, stacked dialogs and WebGL2 use
+a complete frame.
 
 ## The back button and the address
 

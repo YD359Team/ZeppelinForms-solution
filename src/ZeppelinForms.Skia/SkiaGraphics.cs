@@ -211,9 +211,11 @@ public sealed class SkiaGraphics : Graphics
         if (image.SourceBitmap is { } bitmap)
             return (_bitmaps ??= new()).GetValue(image, static _ => new BitmapCache()).Get(bitmap);
 
-        if (!ImageCache.TryGetValue(image, out SKImage? cached))
+        // Two windows may see the same image for the first time concurrently.
+        // Publish a single entry even if both threads start a pixel copy.
+        return ImageCache.GetValue(image, static source =>
         {
-            var info = new SKImageInfo(image.Width, image.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
+            var info = new SKImageInfo(source.Width, source.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
 
             // FromPixelCopy rather than InstallPixels: pinning the buffer through
             // a GCHandle would be a strong GC root living apart from the table.
@@ -221,15 +223,13 @@ public sealed class SkiaGraphics : Graphics
             // never freed and the pixel array stayed pinned until the process ended.
             // The copy costs one upload per image and is released by the SKImage
             // finalizer together with the table entry.
-            cached = SKImage.FromPixelCopy(info, image.Pixels, info.RowBytes)
+            SKImage cached = SKImage.FromPixelCopy(info, source.Pixels, info.RowBytes)
                 ?? throw new InvalidOperationException(
                     "Could not upload the image into Skia.");
 
-            ImageCache.Add(image, cached);
             Interlocked.Increment(ref _imagesUploaded);
-        }
-
-        return cached;
+            return cached;
+        });
     }
 
     public override void DrawImage(
@@ -830,7 +830,14 @@ public sealed class SkiaGraphics : Graphics
         {
             Font font = run.Font ?? baseFont;
 
-            totalWidth += SkiaFontCache.GetLine(run.Text, font, run.ResolvedRtl ?? IsRightToLeft).Width;
+            // Code editors start at the left edge. They only need the font
+            // metrics here, particularly for long runs that bypass the cache.
+            if (hAlign != HorizontalContentAlignment.Left)
+            {
+                CachedLine line = SkiaFontCache.GetLine(run.Text, font, run.ResolvedRtl ?? IsRightToLeft);
+                using CachedLine? temporary = run.Text.Length > TextLineLayout.MaxCachedLength ? line : null;
+                totalWidth += line.Width;
+            }
 
             SKFontMetrics metrics = SkiaFontCache.Get(font).Metrics;
             maxAscent = Math.Max(maxAscent, -metrics.Ascent);

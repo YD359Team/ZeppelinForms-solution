@@ -41,6 +41,10 @@ internal static class DrawingCanvasPage
                 points[i] = new Point(box.X + t * box.Width,
                     box.Center.Y + box.Height * 0.28f * MathF.Sin(t * 4 * MathF.PI + phase));
             }
+            float x0 = box.Right - 78, y0 = box.Y + 12;
+            ReadOnlySpan<Point> mesh = [new(x0, y0), new(x0 + 60, y0 + 8),
+                new(x0 + 52, y0 + 54), new(x0 + 5, y0 + 46)];
+            e.Graphics.DrawWireframe(mesh, [0, 1, 2, 0, 2, 3], colors.Text, 1);
             e.Graphics.DrawPolyline(points, colors.Accent, 2);
             e.Graphics.DrawPoints(points, colors.Accent, 4);
             if (panel.IsChecked)

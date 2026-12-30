@@ -75,6 +75,11 @@ internal static partial class Interop
         [JSMarshalAs<JSType.MemoryView>] Span<byte> rows,
         int x, int y, int width, int height);
 
+    [JSImport("presentTile", ModuleName)]
+    internal static partial void PresentTile(
+        [JSMarshalAs<JSType.MemoryView>] Span<byte> pixels,
+        int x, int y, int width, int height);
+
     // ==== the page's history ====
 
     /// <summary>A new entry of the page's history, with the location after the #.</summary>

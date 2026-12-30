@@ -361,7 +361,9 @@ public partial class Form
             }
             else
             {
-                hit?.RaiseMouseUp(upArgs);
+                // A captured pan can end outside the viewport. The release
+                // belongs to the drag owner, but click matching still uses hit.
+                (contact.Capture ?? hit)?.RaiseMouseUp(upArgs);
 
                 // the right and the middle button follow the same rule as the left one:
                 // a click is a press and a release on the same element. Previously they

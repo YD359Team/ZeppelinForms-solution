@@ -9,6 +9,39 @@ namespace ZeppelinForms.UnitTests;
 public class WritableBitmapTests
 {
     [Fact]
+    public void SeparateCanvasesCanUploadTheSameImageConcurrently()
+    {
+        const int size = 512;
+        var pixels = new byte[size * size * 4];
+        Array.Fill(pixels, byte.MaxValue);
+        var image = new Image(size, size, pixels);
+        var options = new ParallelOptions { CancellationToken = TestContext.Current.CancellationToken };
+        Parallel.For(0, 16, options, _ =>
+        {
+            using var target = new SKBitmap(8, 8);
+            using var canvas = new SKCanvas(target);
+            new SkiaGraphics(canvas).DrawImage(new Rectangle(0, 0, 8, 8), image);
+            canvas.Flush();
+            Assert.Equal(SKColors.White, target.GetPixel(4, 4));
+        });
+    }
+
+    [Fact]
+    public void BrushStampsMergeForEachRendererUntilHistoryExpires()
+    {
+        var bitmap = new WritableBitmap(64, 64);
+        for (int x = 0; x < 17; x++)
+            bitmap.UpdatePixels(x, 12, 1, 1, [255, 0, 0, 255]);
+
+        Assert.Equal(new PixelPatch(0, 0, 64, 64), bitmap.ChangesSince(0));
+        Assert.Equal(new PixelPatch(1, 12, 16, 1), bitmap.ChangesSince(1));
+        Assert.Equal(new PixelPatch(16, 12, 1, 1), bitmap.ChangesSince(16));
+        bitmap.UpdatePixels(14, 11, 1, 1, [0, 0, 0, 0]);
+        Assert.Equal(new PixelPatch(14, 11, 3, 2), bitmap.ChangesSince(16));
+        Assert.Equal(new PixelPatch(14, 11, 1, 1), bitmap.ChangesSince(17));
+    }
+
+    [Fact]
     public void StrideSkipsPaddingAndTheImageKeepsItsIdentity()
     {
         var bitmap = new WritableBitmap(3, 2);

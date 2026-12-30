@@ -6,8 +6,12 @@ let canvas = null;
 let ctx = null;
 let imageData = null;
 let imageBytes = null;
+let bandBytes = null;
+let tileData = null;
+let tileBytes = null;
 
 function allocateFrame(width, height) {
+    bandBytes = null;
     imageData = ctx.createImageData(width, height);
     // MemoryView<byte>.copyTo needs a Uint8Array. Share the clamped canvas
     // storage and keep only this JS view, never the temporary WASM span.
@@ -28,11 +32,6 @@ function zf() {
 function modifiers(e) {
     return (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.altKey ? 4 : 0);
 }
-
-// coordinates in CSS pixels: the scale lives in the canvas buffer size,
-// not in pointer events
-function localX(e) { return e.clientX - canvas.getBoundingClientRect().left; }
-function localY(e) { return e.clientY - canvas.getBoundingClientRect().top; }
 
 // How many pixels one wheel unit is worth. deltaMode: 0 — pixels, 1 — lines,
 // 2 — pages. Chrome and Safari report pixels (about 100 per notch), Firefox
@@ -386,32 +385,70 @@ export function init(canvasId, webGl = false) {
         return 0;
     }
 
-    canvas.addEventListener("pointermove", e => zf().OnPointerMove(
-        localX(e), localY(e), e.pointerId, pointerKind(e), e.pressure, e.timeStamp, modifiers(e)));
+    // Coordinates are CSS pixels. Read layout once for a whole pen packet.
+    const activePointers = new Set();
+    function move(e, rect) {
+        zf().OnPointerMove(e.clientX - rect.left, e.clientY - rect.top,
+            e.pointerId, pointerKind(e), e.pressure, e.timeStamp, modifiers(e));
+    }
 
-    // the kind of the last press: a held finger or pen opens the context menu in the
-    // form itself, and the browser's own contextmenu for the same hold would open it twice
+    function button(e, down, rect) {
+        const api = zf();
+        const send = down ? api.OnPointerDown : api.OnPointerUp;
+        send.call(api, e.clientX - rect.left, e.clientY - rect.top,
+            e.pointerId, pointerKind(e), e.button, e.pressure, e.timeStamp, modifiers(e));
+    }
+
+    canvas.addEventListener("pointermove", e => {
+        const rect = canvas.getBoundingClientRect();
+        // Pointer Events report intermediate mouse button changes as moves.
+        // A right click can cancel a stroke while the left button stays down.
+        if (e.pointerType === "mouse" && activePointers.has(e.pointerId) &&
+            e.button >= 0 && e.button <= 2) {
+            const mask = e.button === 1 ? 4 : e.button === 2 ? 2 : 1;
+            button(e, (e.buttons & mask) !== 0, rect);
+            return;
+        }
+
+        if (e.pointerType === "pen" && activePointers.has(e.pointerId)) {
+            const samples = e.getCoalescedEvents?.();
+            if (samples?.length) {
+                for (const sample of samples) move(sample, rect);
+                return;
+            }
+        }
+        move(e, rect);
+    });
+
+    // A held finger or pen opens the context menu in the form itself.
     let lastPressKind = "mouse";
-
     canvas.addEventListener("pointerdown", e => {
         lastPressKind = e.pointerType;
-
-        // without capture the browser breaks off the drag as soon as the cursor
-        // leaves the canvas, and the button sticks pressed
+        // Without capture the browser breaks off a drag at the canvas edge.
         canvas.setPointerCapture(e.pointerId);
+        activePointers.add(e.pointerId);
         canvas.focus();
-        zf().OnPointerDown(
-            localX(e), localY(e), e.pointerId, pointerKind(e), e.button, e.pressure, e.timeStamp, modifiers(e));
+        button(e, true, canvas.getBoundingClientRect());
     });
 
     canvas.addEventListener("pointerup", e => {
-        canvas.releasePointerCapture(e.pointerId);
-        zf().OnPointerUp(
-            localX(e), localY(e), e.pointerId, pointerKind(e), e.button, e.pressure, e.timeStamp, modifiers(e));
+        if (!activePointers.delete(e.pointerId)) return;
+        // Implicit release after pointerup is sufficient. A later
+        // lostpointercapture must not cancel an already committed stroke.
+        button(e, false, canvas.getBoundingClientRect());
     });
 
-    // the system took the contact: a shell gesture, a "back" swipe, an incoming call
-    canvas.addEventListener("pointercancel", e => zf().OnPointerCancel(e.pointerId));
+    function cancelPointer(e) {
+        if (activePointers.delete(e.pointerId)) zf().OnPointerCancel(e.pointerId);
+    }
+    canvas.addEventListener("pointercancel", cancelPointer);
+    canvas.addEventListener("lostpointercapture", cancelPointer);
+    window.addEventListener("blur", () => {
+        for (const id of activePointers) {
+            activePointers.delete(id);
+            zf().OnPointerCancel(id);
+        }
+    });
 
     // the cursor leaving is a mouse concept; for touch pointerleave comes
     // right after every pointerup and must not reset hover
@@ -424,7 +461,8 @@ export function init(canvasId, webGl = false) {
         e.preventDefault();
 
         const scale = wheelScale(e);
-        zf().OnWheel(localX(e), localY(e), e.deltaY * scale, e.deltaX * scale);
+        const rect = canvas.getBoundingClientRect();
+        zf().OnWheel(e.clientX - rect.left, e.clientY - rect.top, e.deltaY * scale, e.deltaX * scale);
     }, { passive: false });
 
     canvas.addEventListener("contextmenu", e => {
@@ -434,7 +472,8 @@ export function init(canvasId, webGl = false) {
         const kind = e.pointerType || lastPressKind;
         if (kind === "touch" || kind === "pen") return;
 
-        zf().OnContextMenu(localX(e), localY(e));
+        const rect = canvas.getBoundingClientRect();
+        zf().OnContextMenu(e.clientX - rect.left, e.clientY - rect.top);
     });
 
     canvas.addEventListener("keydown", forwardKeyDown);
@@ -489,7 +528,18 @@ export function init(canvasId, webGl = false) {
 // and how far. The stack's own backs go through history.go too, and the popstate they
 // cause is ours, not the user's — it is counted and kept from .NET.
 
-const initialHash = location.hash.length > 1 ? decodeURIComponent(location.hash.slice(1)) : "";
+function readInitialRoute() {
+    const route = location.hash.slice(1);
+    try {
+        return decodeURIComponent(route);
+    } catch (error) {
+        // A pasted fragment with a literal percent must not prevent module startup.
+        if (error instanceof URIError) return route;
+        throw error;
+    }
+}
+
+const initialHash = readInitialRoute();
 let historyIndex = 0;
 let ignoredPops = 0;
 
@@ -747,7 +797,7 @@ function resize() {
     canvas.height = height;
     canvasScale = dpr;
     // OnResize synchronously supplies a complete replacement frame.
-    imageData = imageBytes = null;
+    imageData = imageBytes = bandBytes = null;
 
     zf().OnResize(width, height, dpr);
 }
@@ -765,34 +815,47 @@ export function presentBand(rows, x, y, width, height) {
     // A resize always presents the full frame first. Copy whole rows in one
     // interop call, but submit only the clipped rectangle to the canvas.
     const stride = imageData.width * 4;
-    rows.copyTo(imageBytes.subarray(y * stride, (y + height) * stride));
+    const start = y * stride;
+    const length = height * stride;
+    if (!bandBytes || bandBytes.byteOffset !== imageBytes.byteOffset + start || bandBytes.byteLength !== length) {
+        bandBytes = imageBytes.subarray(start, start + length);
+    }
+    rows.copyTo(bandBytes);
     ctx.putImageData(imageData, 0, 0, x, y, width, height);
 }
 
-export function requestFrame() {
-    if (frameRequested) {
-        return;
+// A packed tile has no row padding. The raster surface in WASM remains the
+// source of truth. Full frames and bands always overwrite the bytes they show.
+export function presentTile(pixels, x, y, width, height) {
+    if (!tileData || tileData.width !== width || tileData.height !== height) {
+        tileData = ctx.createImageData(width, height);
+        const data = tileData.data;
+        tileBytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
     }
+    pixels.copyTo(tileBytes);
+    ctx.putImageData(tileData, x, y);
+}
 
+function deliverFrame(timestamp) {
+    frameRequested = false;
+    zf().OnFrame(timestamp);
+}
+
+export function requestFrame() {
+    if (frameRequested) return;
     frameRequested = true;
+    requestAnimationFrame(deliverFrame);
+}
 
-    requestAnimationFrame(timestamp => {
-        frameRequested = false;
-        zf().OnFrame(timestamp);
-    });
+function drainInvokes() {
+    drainScheduled = false;
+    zf().OnDrain();
 }
 
 export function scheduleDrain() {
-    if (drainScheduled) {
-        return;
-    }
-
+    if (drainScheduled) return;
     drainScheduled = true;
-
-    queueMicrotask(() => {
-        drainScheduled = false;
-        zf().OnDrain();
-    });
+    queueMicrotask(drainInvokes);
 }
 
 export function setCursor(cssCursor) {

@@ -19,4 +19,16 @@
   <ItemGroup>
     <ProjectReference Include="../../src/ZeppelinForms.Apple/ZeppelinForms.Apple.csproj" />
   </ItemGroup>
+  <!-- The arm64 slice of HarfBuzzSharp 15 has too little Mach-O header padding
+       for the SDK's full install name. MonoBundle is already on the run path. -->
+  <Target Name="UseShortHarfBuzzInstallName" BeforeTargets="_InstallNameTool"
+          Condition="'$(TargetFramework)' == 'net10.0-macos'">
+    <ItemGroup>
+      <_DynamicLibraryToReidentify Update="@(_DynamicLibraryToReidentify)"
+          Condition="'%(_DynamicLibraryToReidentify.Filename)%(_DynamicLibraryToReidentify.Extension)' == 'libHarfBuzzSharp.dylib'">
+        <DynamicLibraryId>@rpath/libHarfBuzzSharp.dylib</DynamicLibraryId>
+        <UpdatedId>@rpath/libHarfBuzzSharp.dylib</UpdatedId>
+      </_DynamicLibraryToReidentify>
+    </ItemGroup>
+  </Target>
 </Project>

@@ -15,6 +15,41 @@ public class BrowserDamageTests
     }
 
     [Fact]
+    public void NarrowRepaintsTransferOnlyTheDirtyPixelsIncludingTheLastCorner()
+    {
+        const int stride = 1920 * 4;
+        var region = new PixelRegion(1916, 0, 4, 1080);
+        Assert.True(region.ShouldPack(stride));
+        byte[] frame = new byte[stride * 1080];
+        for (int row = 0; row < 1080; row++)
+            frame.AsSpan((row + 1) * stride - 16, 16).Fill((byte)(1 + row % 255));
+
+        byte[] scratch = new byte[PixelRegion.MaxTileBytes];
+        Span<byte> packed = region.Pack(frame, stride, scratch);
+        Assert.Equal(17280, packed.Length);
+        for (int row = 0; row < 1080; row++)
+            Assert.True(packed.Slice(row * 16, 16).SequenceEqual(frame.AsSpan((row + 1) * stride - 16, 16)));
+
+        frame[41 * stride + 1918 * 4] = 123;
+        var middle = new PixelRegion(1918, 41, 1, 12);
+        Assert.True(middle.ShouldPack(stride));
+        Span<byte> reused = middle.Pack(frame, stride, scratch);
+        Assert.Equal(48, reused.Length);
+        Assert.Equal(123, reused[0]);
+        Assert.Equal(53, reused[^1]);
+    }
+
+    [Fact]
+    public void WideShortAndOversizedRepaintsUseTheOriginalBand()
+    {
+        const int stride = 1024 * 4;
+        Assert.False(new PixelRegion(0, 0, 257, 16).ShouldPack(stride));
+        Assert.False(new PixelRegion(0, 0, 1, 15).ShouldPack(stride));
+        Assert.True(new PixelRegion(0, 0, 256, 256).ShouldPack(stride));
+        Assert.False(new PixelRegion(0, 0, 256, 257).ShouldPack(stride));
+    }
+
+    [Fact]
     public void DirtyBoundsAreMergedRoundedOutAndClamped()
     {
         BrowserDamage damage = AfterFirstFrame();

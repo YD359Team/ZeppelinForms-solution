@@ -326,8 +326,40 @@ public sealed class TextBufferTests
         Assert.Equal(30_000, editor.VisualToDocumentLine(10_000));
     }
 
+    private sealed class Highlights(Color brush) : HeadlessGraphics
+    {
+        public int Count { get; set; }
+        public override void FillRectangle(Rectangle rect, Color color)
+        {
+            if (color == brush) Count++;
+        }
+    }
+
+    [Fact]
+    public void ClearingAWordSelectionRestoresOnlyAnExplicitSearch()
+    {
+        var editor = new DrawingEditor { Text = "one one two" };
+        editor.Measure(new Size(400, 240));
+        editor.Arrange(new Rectangle(0, 0, 400, 240));
+        var highlights = new Highlights(editor.OccurrenceBrush);
+        editor.Document.SetCaret(0);
+        editor.Document.SetCaret(3, extendSelection: true);
+        editor.DrawFrame(highlights);
+        Assert.Equal(1, highlights.Count);
+        highlights.Count = 0;
+        editor.Document.SetCaret(5);
+        editor.DrawFrame(highlights);
+        Assert.Equal(0, highlights.Count);
+        editor.HighlightOccurrences("two");
+        editor.Document.SetCaret(0);
+        editor.Document.SetCaret(3, extendSelection: true);
+        editor.Document.SetCaret(5);
+        editor.DrawFrame(highlights);
+        Assert.Equal(1, highlights.Count);
+    }
+
     private sealed class DrawingEditor : CodeEdit
     {
-        internal void DrawFrame() => DrawContent(new HeadlessGraphics());
+        internal void DrawFrame(HeadlessGraphics? graphics = null) => DrawContent(graphics ?? new HeadlessGraphics());
     }
 }

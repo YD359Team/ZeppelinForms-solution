@@ -1,7 +1,7 @@
 name: WebGL2
 on:
   push:
-    branches: [DEV_0.22.1, master]
+    branches: [DEV_0.22.1, DEV_0.22.2, master]
     paths:
       - 'examples/ZF Wasm/**'
       - 'src/ZeppelinForms.Browser/**'

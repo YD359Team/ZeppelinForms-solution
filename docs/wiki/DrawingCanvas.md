@@ -74,3 +74,14 @@ The overlay displays the last 120 completed frames. Cyan measures CPU time,
 green tracks allocated bytes and orange marks collections since the previous
 sample (taller for older generations). Collections are process-wide. The
 overlay itself contributes to the current frame. Call `Reset()` between runs.
+
+## Viewport input
+
+For orbit or pan gestures, subclass `DrawingCanvas` and call `CaptureMouse()`
+in `OnMouseDown`. Check the initiating button in `OnMouseUp`, even when the
+cursor is outside the viewport. Call `ReleaseMouseCapture()` on completion.
+In `OnPointerCanceled`, discard the pending operation and clear drag state.
+
+In the browser, a second mouse button can interrupt a drag. A pen stroke
+receives the intermediate positions and pressures when the browser provides
+coalesced samples. Loss of capture or window focus cancels the stroke.

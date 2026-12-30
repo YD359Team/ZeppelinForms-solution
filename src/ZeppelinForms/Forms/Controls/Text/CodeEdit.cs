@@ -46,10 +46,8 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     private int _completionIndex = -1;
     private bool _completionOpen;
     private string _completionPrefix = string.Empty;
-#pragma warning disable CS0414
-    private int _occurrenceStart = -1;
-    private int _occurrenceLength;
-#pragma warning restore CS0414
+    private string? _explicitOccurrenceTerm;
+    private string? _occurrenceTerm;
 
     public CodeEdit()
     {
@@ -1112,43 +1110,21 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     /// <summary>Highlight every occurrence of <paramref name="term"/> (case-sensitive).</summary>
     public void HighlightOccurrences(string? term)
     {
-        if (string.IsNullOrEmpty(term))
-        {
-            _occurrenceTerm = null;
-            _occurrenceStart = -1;
-            _occurrenceLength = 0;
-        }
-        else
-        {
-            _occurrenceStart = 0; // flag: search whole text
-            _occurrenceLength = term.Length;
-            _occurrenceTerm = term;
-        }
+        _explicitOccurrenceTerm = string.IsNullOrEmpty(term) ? null : term;
+        _occurrenceTerm = _explicitOccurrenceTerm;
         InvalidateVisual();
     }
 
-    private string? _occurrenceTerm;
-
     private void UpdateOccurrencesFromSelection()
     {
+        // The selection temporarily overrides an explicit search. Clearing it
+        // should never leave the last selected word highlighted by accident.
+        _occurrenceTerm = _explicitOccurrenceTerm;
         if (SelectionLength is > 0 and < 64)
         {
             string term = SelectedText;
             if (!term.Contains('\n') && !string.IsNullOrWhiteSpace(term))
-            {
                 _occurrenceTerm = term;
-                _occurrenceLength = term.Length;
-                _occurrenceStart = 0;
-                return;
-            }
-        }
-        // keep explicit HighlightOccurrences term if selection is empty
-        if (SelectionLength == 0 && _occurrenceTerm is not null)
-            return;
-        if (SelectionLength == 0)
-        {
-            _occurrenceTerm = null;
-            _occurrenceLength = 0;
         }
     }
 
@@ -1613,7 +1589,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                     // Draw a disclosure triangle rather than a text glyph:
                     // its shape and alignment must not depend on the font.
                     float centerY = y + lineHeight * 0.5f;
-                    Point[] marker = _foldedLines.Contains(line)
+                    ReadOnlySpan<Point> marker = _foldedLines.Contains(line)
                         ? [new Point(5, centerY - 4), new Point(5, centerY + 4), new Point(11, centerY)]
                         : [new Point(4, centerY - 2.5f), new Point(12, centerY - 2.5f), new Point(8, centerY + 3.5f)];
                     g.FillPolygon(marker, LineNumberColor);
@@ -1632,8 +1608,9 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
     private void DrawLineHighlights(Graphics g, int lineStart, int lineLen, string lineText, float x0, float y, float lineHeight, Font font)
     {
-        if (lineLen < 0 || (SelectionLength == 0 && string.IsNullOrEmpty(_occurrenceTerm))) return;
-        TextLineLayout layout = TextMeasurer.LayOutLine(lineText, font, Core.Text.FlowDirection.LeftToRight);
+        if (lineLen == 0 || (SelectionLength == 0 && string.IsNullOrEmpty(_occurrenceTerm))) return;
+        // Only shape a highlight when this particular line has a visible match.
+        TextLineLayout? layout = null;
 
         int selA = SelectionStart;
         int selB = selA + SelectionLength;
@@ -1644,6 +1621,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             int to = Math.Min(selB, lineStart + lineText.Length) - lineStart;
             if (from < to)
             {
+                layout = TextMeasurer.LayOutLine(lineText, font, Core.Text.FlowDirection.LeftToRight);
                 foreach ((float left, float right) in layout.SelectionBounds(from, to))
                     g.FillRectangle(new Rectangle(x0 + left, y, Math.Max(1, right - left), lineHeight), SelectionBrush);
             }
@@ -1657,6 +1635,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 int abs = lineStart + idx;
                 if (!(abs >= selA && abs < selB))
                 {
+                    layout ??= TextMeasurer.LayOutLine(lineText, font, Core.Text.FlowDirection.LeftToRight);
                     foreach ((float left, float right) in layout.SelectionBounds(idx, idx + term.Length))
                         g.FillRectangle(new Rectangle(x0 + left, y, Math.Max(1, right - left), lineHeight), OccurrenceBrush);
                 }
