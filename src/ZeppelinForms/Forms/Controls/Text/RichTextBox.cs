@@ -218,11 +218,13 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
         switch (e.Key)
         {
             case Key.Backspace when !IsReadOnly:
-                TrackDelete(() => _document.Text.Backspace());
+                if (ctrl) TrackDelete(() => _document.Text.DeleteWord(backward: true));
+                else TrackDelete(() => _document.Text.Backspace());
                 e.Handled = true;
                 break;
             case Key.Delete when !IsReadOnly:
-                TrackDelete(() => _document.Text.Delete());
+                if (ctrl) TrackDelete(() => _document.Text.DeleteWord(backward: false));
+                else TrackDelete(() => _document.Text.Delete());
                 e.Handled = true;
                 break;
             case Key.Left when ctrl:

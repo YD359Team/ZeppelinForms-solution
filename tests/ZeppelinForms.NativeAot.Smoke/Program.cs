@@ -1,4 +1,7 @@
 ﻿using System.Runtime.CompilerServices;
+using SkiaSharp;
+using ZeppelinForms.Drawing;
+using ZeppelinForms.Skia;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms;
 using ZeppelinForms.Forms.Controls;
@@ -13,7 +16,9 @@ var button = new Button { Text = "Library", Docking = Dock.Fill };
 var form = new Form { Size = new Size(800, 600), Content = button };
 int clicks = 0;
 button.Click += (_, _) => clicks++;
-var window = new HeadlessPlatform().CreateWindow(form);
+var platform = new HeadlessPlatform();
+SkiaGraphicsBackend.Instance.Register();
+var window = platform.CreateWindow(form);
 try
 {
     form.UpdateLayout();
@@ -26,9 +31,15 @@ try
     var grid = form.Overlays.OfType<PropertyGrid>().Single();
     if (grid.SelectedObject != button || !grid.IsVisible)
         throw new InvalidOperationException("Inspector selection failed.");
+    using var surface = SKSurface.Create(new SKImageInfo(800, 600));
+    FormRenderer.Render(form, new SkiaGraphics(surface.Canvas));
+    using var frame = surface.Snapshot();
+    using var png = frame.Encode(SKEncodedImageFormat.Png, 100);
+    if (png.Size <= 0) throw new InvalidOperationException("Empty inspector frame.");
+    File.WriteAllBytes("inspector.png", png.ToArray());
     HeadlessInput.PressKey(form, Key.F12);
     if (form.IsInspectorEnabled || form.InspectedElement is not null)
         throw new InvalidOperationException("Inspector did not close.");
 }
 finally { window.Close(); }
-Console.WriteLine("NativeAOT headless controls and inspector passed.");
+Console.WriteLine("NativeAOT controls, inspector and Skia rendering passed.");

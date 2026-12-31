@@ -44,7 +44,7 @@ public sealed class RichTextDocument
     {
         if (length <= 0) return;
 
-        int end = Math.Min(start + length, Text.Buffer.Length);
+        int end = (int)Math.Min((long)start + length, Text.Buffer.Length);
         start = Math.Clamp(start, 0, Text.Buffer.Length);
         length = end - start;
         if (length <= 0) return;

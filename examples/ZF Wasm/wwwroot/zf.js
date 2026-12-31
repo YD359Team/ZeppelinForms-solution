@@ -457,12 +457,22 @@ export function init(canvasId, webGl = false) {
         zf().OnPointerLeave();
     });
 
+    // The managed wheel API still takes whole units. Carry subpixel trackpad
+    // motion across events instead of discarding it on every conversion.
+    let remainderX = 0, remainderY = 0;
+    window.addEventListener("blur", () => { remainderX = remainderY = 0; });
     canvas.addEventListener("wheel", e => {
         e.preventDefault();
 
         const scale = wheelScale(e);
+        remainderX += e.deltaX * scale;
+        remainderY += e.deltaY * scale;
+        const x = Math.trunc(remainderX), y = Math.trunc(remainderY);
+        if (!x && !y) return;
+        remainderX -= x;
+        remainderY -= y;
         const rect = canvas.getBoundingClientRect();
-        zf().OnWheel(e.clientX - rect.left, e.clientY - rect.top, e.deltaY * scale, e.deltaX * scale);
+        zf().OnWheel(e.clientX - rect.left, e.clientY - rect.top, y, x);
     }, { passive: false });
 
     canvas.addEventListener("contextmenu", e => {
@@ -701,6 +711,16 @@ function ensureImeInput() {
         imeInput.value = "";
     });
 
+    // A native Paste command supplies text even without clipboard-read permission.
+    // Cancel its default insertion so it cannot produce a second beforeinput.
+    imeInput.addEventListener("paste", e => {
+        if (composing || !e.clipboardData) return;
+        const text = e.clipboardData.getData("text/plain");
+        if (!text) return;
+        e.preventDefault();
+        zf().OnPaste(text);
+    });
+
     // a phone's keyboard: no keydown worth reading, the text comes here
     imeInput.addEventListener("beforeinput", e => {
         if (e.isComposing || composing ||
@@ -711,6 +731,23 @@ function ensureImeInput() {
         e.preventDefault();
 
         switch (e.inputType) {
+            case "insertFromPaste": {
+                const text = e.dataTransfer?.getData("text/plain") || e.data;
+                if (text) zf().OnPaste(text);
+                break;
+            }
+            case "historyUndo":
+                pressKey("KeyZ", 2);
+                break;
+            case "historyRedo":
+                pressKey("KeyY", 2);
+                break;
+            case "deleteWordBackward":
+                pressKey("Backspace", 2);
+                break;
+            case "deleteWordForward":
+                pressKey("Delete", 2);
+                break;
             case "insertText":
             case "insertReplacementText":
                 if (e.data) zf().OnTextInput(e.data);
@@ -747,9 +784,9 @@ function ensureImeInput() {
     return imeInput;
 }
 
-function pressKey(code) {
-    zf().OnKeyDown(code, code, 0, false);
-    zf().OnKeyUp(code, 0);
+function pressKey(code, mods = 0) {
+    zf().OnKeyDown(code, code, mods, false);
+    zf().OnKeyUp(code, mods);
 }
 
 // The focused field's caret, in the canvas's logical units: the hidden area goes there

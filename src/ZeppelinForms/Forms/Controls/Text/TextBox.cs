@@ -1163,11 +1163,13 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
                 break;
 
             case Key.Backspace when !IsReadOnly:
-                _document.Backspace();
+                if (ctrl) _document.DeleteWord(backward: true);
+                else _document.Backspace();
                 break;
 
             case Key.Delete when !IsReadOnly:
-                _document.Delete();
+                if (ctrl) _document.DeleteWord(backward: false);
+                else _document.Delete();
                 break;
 
             case Key.Left when !shift && virtualBefore > 0:

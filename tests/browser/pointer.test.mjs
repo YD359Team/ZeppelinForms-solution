@@ -43,6 +43,12 @@ test("canvas preserves pen samples, mouse chords and one terminal event per capt
             button: 0, buttons: 1, pressure: 0.5
         }, data));
     }
+    globalThis.zfExports.OnWheel = (x, y, dy, dx) => calls.push([dy, dx]);
+    for (let i = 0; i < 10; i++)
+        send("wheel", { deltaMode: 0, deltaX: -0.5, deltaY: 0.4 });
+    assert.equal(calls.reduce((sum, [dy]) => sum + dy, 0), 4);
+    assert.equal(calls.reduce((sum, [, dx]) => sum + dx, 0), -5);
+    calls.length = 0;
     send("pointerdown");
     send("pointermove", { button: 2, buttons: 3 });
     send("pointermove", { button: 2, buttons: 1 });

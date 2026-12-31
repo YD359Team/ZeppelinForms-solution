@@ -309,6 +309,16 @@ internal static partial class Interop
     internal static void OnKeyUp(string code, int modifiers) =>
         App.RunGuarded(() => Platform?.InputTarget()?.HandleKeyUp(code, modifiers));
 
+    [JSExport]
+    internal static void OnPaste(string text) => App.RunGuarded(() =>
+    {
+        if (Platform?.InputTarget() is not { } target || text.Length == 0) return;
+        BrowserClipboard.ReceivePaste(text);
+        // Use the focused editor's paste path for newlines, limits and undo.
+        target.HandleKeyDown("KeyV", "v", 2, false);
+        if (Platform?.InputTarget() == target) target.HandleKeyUp("KeyV", 2);
+    });
+
     // One hidden textarea serves every field, including dialogs. Its DOM
     // focus need not change when the user clicks a different editor.
     private static WeakReference<BrowserWindow>? s_composingWindow;

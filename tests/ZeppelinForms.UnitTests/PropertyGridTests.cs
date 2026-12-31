@@ -188,6 +188,17 @@ public class PropertyGridTests
     }
 
     [Fact]
+    public void VectorFieldsWrapAndReturnToOneLineWhenTheGridWidens()
+    {
+        _ = new HeadlessPlatform();
+        var row = Row(Grid(new Bone()), "Position");
+        row.Measure(new Size(260, float.PositiveInfinity));
+        Assert.True(row.DesiredSize.Height >= 2 * PropertyGrid.RowHeight);
+        row.Measure(new Size(600, float.PositiveInfinity));
+        Assert.Equal(PropertyGrid.RowHeight, row.DesiredSize.Height);
+    }
+
+    [Fact]
     public void AVectorIsEditedByItsParts()
     {
         var bone = new Bone { Position = new Vector3(1, 2, 3) };

@@ -435,11 +435,13 @@ public partial class DocumentEdit : TextInputControl, ITextCompositionTarget
                 e.Handled = true;
                 break;
             case Key.Backspace when !IsReadOnly:
-                EditDelete(() => _document.Text.Backspace());
+                if (ctrl) EditDelete(() => _document.Text.DeleteWord(backward: true));
+                else EditDelete(() => _document.Text.Backspace());
                 e.Handled = true;
                 break;
             case Key.Delete when !IsReadOnly:
-                EditDelete(() => _document.Text.Delete());
+                if (ctrl) EditDelete(() => _document.Text.DeleteWord(backward: false));
+                else EditDelete(() => _document.Text.Delete());
                 e.Handled = true;
                 break;
             case Key.Left:

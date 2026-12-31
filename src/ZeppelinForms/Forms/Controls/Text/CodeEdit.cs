@@ -1286,12 +1286,14 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 e.Handled = true;
                 break;
             case Key.Backspace when !IsReadOnly:
-                _document.Backspace();
+                if (ctrl) _document.DeleteWord(backward: true);
+                else _document.Backspace();
                 TryOpenCompletion();
                 e.Handled = true;
                 break;
             case Key.Delete when !IsReadOnly:
-                _document.Delete();
+                if (ctrl) _document.DeleteWord(backward: false);
+                else _document.Delete();
                 e.Handled = true;
                 break;
             case Key.Left when ctrl:

@@ -2,6 +2,13 @@
 
 ## [0.23.0] — The Library of Alexandria
 
+### Browser and text editing
+
+- Carry fractional trackpad movement across wheel events on both axes.
+- Handle native paste events, undo, redo and word deletion from on-screen keyboards.
+- Use Ctrl+Backspace and Ctrl+Delete in all four editors. Keep a selection
+  intact on undo and clamp oversized rich text formatting ranges to the document.
+
 ### macOS
 
 - Use `ApplePlatform.CreateDesktop()` to give each form its own AppKit window.
@@ -12,6 +19,7 @@
 - Keep the property grid and audit list apart when the form shrinks.
   Draw the selection underneath the cards and keep the label inside the window.
   Closing the inspector releases the inspected element.
+- Wrap vector and spacing fields when the value column is too narrow.
 
 ### TreeDataGrid
 

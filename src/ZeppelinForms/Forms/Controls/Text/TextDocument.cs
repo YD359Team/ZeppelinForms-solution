@@ -485,23 +485,35 @@ public sealed class TextDocument
         SetCaret(FromPosition(line, LineLength(line)), extendSelection: true);
     }
 
-    public void MoveWordLeft(bool extend)
+    public void MoveWordLeft(bool extend) => SetCaret(PreviousWord(), extend);
+
+    private int PreviousWord()
     {
         int index = CaretIndex;
 
         while (index > 0 && char.IsWhiteSpace(_text[index - 1])) index--;
         while (index > 0 && !char.IsWhiteSpace(_text[index - 1])) index--;
 
-        SetCaret(index, extend);
+        return index;
     }
 
-    public void MoveWordRight(bool extend)
+    public void MoveWordRight(bool extend) => SetCaret(NextWord(), extend);
+
+    private int NextWord()
     {
         int index = CaretIndex;
 
         while (index < _text.Length && !char.IsWhiteSpace(_text[index])) index++;
         while (index < _text.Length && char.IsWhiteSpace(_text[index])) index++;
 
-        SetCaret(index, extend);
+        return index;
+    }
+
+    internal void DeleteWord(bool backward)
+    {
+        if (DeleteSelection()) return;
+        int start = backward ? PreviousWord() : CaretIndex;
+        int end = backward ? CaretIndex : NextWord();
+        if (end > start) Replace(start, end - start, string.Empty);
     }
 }

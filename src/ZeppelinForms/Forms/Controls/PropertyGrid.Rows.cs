@@ -269,11 +269,13 @@ internal sealed class PropertyGridRow : DecoratedPanel
     protected override Size MeasureContentOverride(Size availableSize)
     {
         float width = float.IsFinite(availableSize.Width) ? availableSize.Width : 320f;
-        float editorWidth = Math.Max(0, width * (1f - _grid.NameColumnRatio) - 8f);
+        float editorWidth = Math.Max(0, width * (1f - _grid.NameColumnRatio) - 6f);
 
-        Editor.Measure(new Size(editorWidth, PropertyGrid.RowHeight - 4f));
+        int lines = Editor is PropertyGridComponents parts ? parts.LinesFor(editorWidth) : 1;
+        float height = PropertyGrid.RowHeight * lines;
+        Editor.Measure(new Size(editorWidth, height - 4f));
 
-        return ResolveSize(new Size(width, PropertyGrid.RowHeight), availableSize);
+        return ResolveSize(new Size(width, height), availableSize);
     }
 
     protected override void ArrangeContentOverride(Size contentSize)
@@ -372,37 +374,55 @@ internal sealed class PropertyGridComponents : DecoratedPanel
             ? Math.Round(value, decimals).ToString("0." + new string('#', Math.Max(1, decimals)), CultureInfo.CurrentCulture)
             : string.Empty;
 
+    // Keep enough space for a signed value and the field's own padding.
+    // Prefer two equal rows to a lone fourth value on a second row.
+    private int ColumnsFor(float width)
+    {
+        if (_parts.Count <= 1 || width >= (_labelWidth + 48f + Gap) * _parts.Count - Gap)
+            return Math.Max(1, _parts.Count);
+        return width >= 2 * (_labelWidth + 48f) + Gap ? 2 : 1;
+    }
+
+    internal int LinesFor(float width)
+    {
+        int columns = ColumnsFor(width);
+        return Math.Max(1, (_parts.Count + columns - 1) / columns);
+    }
+
+    private (int Columns, float Width, float Height) Cells(float width, float height)
+    {
+        int columns = ColumnsFor(width);
+        int lines = LinesFor(width);
+        return (columns, Math.Max(0, (width - Gap * (columns - 1)) / columns),
+            Math.Max(0, (height - Gap * (lines - 1)) / lines));
+    }
+
     protected override Size MeasureContentOverride(Size availableSize)
     {
         float width = float.IsFinite(availableSize.Width) ? availableSize.Width : 160f;
-        float height = float.IsFinite(availableSize.Height) ? availableSize.Height : PropertyGrid.RowHeight;
-        float each = PartWidth(width);
+        float height = float.IsFinite(availableSize.Height) ? availableSize.Height : PropertyGrid.RowHeight * LinesFor(width) - Gap;
+        var cell = Cells(width, height);
 
         foreach ((Label axis, TextBox field) in _parts)
         {
-            axis.Measure(new Size(_labelWidth, height));
-            field.Measure(new Size(Math.Max(0, each - _labelWidth), height));
+            axis.Measure(new Size(Math.Min(_labelWidth, cell.Width), cell.Height));
+            field.Measure(new Size(Math.Max(0, cell.Width - _labelWidth), cell.Height));
         }
 
         return ResolveSize(new Size(width, height), availableSize);
     }
 
-    private float PartWidth(float width) =>
-        _parts.Count == 0 ? 0 : Math.Max(0, (width - Gap * (_parts.Count - 1)) / _parts.Count);
-
     protected override void ArrangeContentOverride(Size contentSize)
     {
-        float each = PartWidth(contentSize.Width);
-        float x = 0;
-
-        foreach ((Label axis, TextBox field) in _parts)
+        var cell = Cells(contentSize.Width, contentSize.Height);
+        float label = Math.Min(_labelWidth, cell.Width);
+        for (int i = 0; i < _parts.Count; i++)
         {
-            axis.Arrange(new Rectangle(new Point(x, 0), new Size(_labelWidth, contentSize.Height)));
-            field.Arrange(new Rectangle(
-                new Point(x + _labelWidth, 0),
-                new Size(Math.Max(0, each - _labelWidth), contentSize.Height)));
-
-            x += each + Gap;
+            var (axis, field) = _parts[i];
+            float x = i % cell.Columns * (cell.Width + Gap);
+            float y = i / cell.Columns * (cell.Height + Gap);
+            axis.Arrange(new Rectangle(new Point(x, y), new Size(label, cell.Height)));
+            field.Arrange(new Rectangle(new Point(x + label, y), new Size(cell.Width - label, cell.Height)));
         }
     }
 }
