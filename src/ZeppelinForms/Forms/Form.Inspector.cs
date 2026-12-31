@@ -114,7 +114,10 @@ public partial class Form
         float top = gap + actionHeight;
         if (_inspectorTree is { } tree)
         {
-            float treeHeight = InspectedElement is null ? gridHeight : Math.Min(220, gridHeight * 0.36f);
+            tree.Background = _inspectorGrid.Background;
+            float rowsHeight = Math.Max(1, tree.VisibleNodeCount) * tree.ItemHeight + tree.Padding.Vertical;
+            float limit = InspectedElement is null ? gridHeight : Math.Min(220, gridHeight * 0.36f);
+            float treeHeight = Math.Min(rowsHeight, limit);
             tree.Position = new Point(left, top);
             tree.Size = new Size(gridWidth, treeHeight);
             tree.IsVisible = !_picking;

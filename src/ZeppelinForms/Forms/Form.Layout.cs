@@ -248,7 +248,12 @@ public partial class Form
             Content.Arrange(new Rectangle(Point.Empty, ClientSize));
         }
 
-        RefreshInspectorTree();
+        if (_inspectorTree is not null)
+        {
+            RefreshInspectorTree();
+            // The number of rows can change without a new selection.
+            LayoutInspector();
+        }
         foreach (var overlay in _overlays)
         {
             overlay.Measure(new Size(float.PositiveInfinity, float.PositiveInfinity));

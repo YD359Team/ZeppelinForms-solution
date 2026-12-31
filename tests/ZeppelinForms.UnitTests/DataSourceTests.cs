@@ -120,7 +120,7 @@ public class DataSourceTests
     }
 
     [Fact]
-    public async Task AChangeFromAnotherThreadReachesTheRowsOnTheUIThread()
+    public void AChangeFromAnotherThreadReachesTheRowsOnTheUIThread()
     {
         var people = new ObservableCollection<Person>(People(2));
         DataGridView grid = Grid();
@@ -128,17 +128,35 @@ public class DataSourceTests
 
         var platform = new HeadlessPlatform();
         var form = new Form { Size = new Size(400, 300), Content = grid };
-        platform.CreateWindow(form);
+        var window = platform.CreateWindow(form);
+        try
+        {
+            // Task.Run can reuse the pool thread that just yielded the test.
+            // Keep the dispatcher on this thread until both assertions finish.
+            Exception? failure = null;
+            bool hadAccess = true;
+            var worker = new Thread(() =>
+            {
+                try
+                {
+                    hadAccess = form.Dispatcher.CheckAccess();
+                    people.Add(new Person("from a worker", 7));
+                }
+                catch (Exception error) { failure = error; }
+            }) { IsBackground = true };
+            worker.Start();
+            Assert.True(worker.Join(TimeSpan.FromSeconds(10)), "The collection change did not finish.");
+            Assert.Null(failure);
+            Assert.False(hadAccess);
+            Assert.True(form.Dispatcher.CheckAccess());
 
-        await Task.Run(() => people.Add(new Person("from a worker", 7)), TestContext.Current.CancellationToken);
-
-        // not applied on the worker: queued to the form's dispatcher
-        Assert.Equal(2, grid.Items.Count);
-
-        platform.PumpAll();
-
-        Assert.Equal(3, grid.Items.Count);
-        Assert.Same(people[2], grid.Items[2]);
+            // not applied on the worker: queued to the form's dispatcher
+            Assert.Equal(2, grid.Items.Count);
+            platform.PumpAll();
+            Assert.Equal(3, grid.Items.Count);
+            Assert.Same(people[2], grid.Items[2]);
+        }
+        finally { window.Close(); }
     }
 
     // ===== DataSource<T> =====

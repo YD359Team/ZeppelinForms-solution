@@ -24,6 +24,7 @@ public partial class Form
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,
                 BoxShadow = BoxShadow.Large,
+                Padding = new Thickness(4),
                 ItemText = static node =>
                 {
                     if (node.Content is not UIElement element) return string.Empty;

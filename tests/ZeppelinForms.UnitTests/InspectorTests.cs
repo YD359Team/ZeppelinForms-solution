@@ -51,6 +51,12 @@ public class InspectorTests
             Assert.Contains("#save", tree.GetItemText(tree.SelectedNode!));
             Assert.Empty(node.Children[0].Children);
             Assert.True(tree.Position.Y + tree.Size.Height < grid.Position.Y);
+            Assert.Equal(grid.Background, tree.Background);
+            Assert.True(tree.Background.A > 0);
+            Assert.Equal(4 * tree.ItemHeight + tree.Padding.Vertical, tree.Size.Height);
+            node.Children[0].Expand();
+            form.UpdateLayout();
+            Assert.Equal(5 * tree.ItemHeight + tree.Padding.Vertical, tree.Size.Height);
 
             tree.SelectedNode = node.Children[1];
             Assert.Same(branch, grid.SelectedObject);
