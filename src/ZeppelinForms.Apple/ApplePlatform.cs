@@ -18,8 +18,8 @@ using SkiaSharp.Views.Mac;
 
 namespace ZeppelinForms.Apple;
 
-/// <summary>Embeds one form in a native view. The application owns the
-/// AppKit or UIKit event loop and the enclosing window.</summary>
+/// <summary>Host an embedded view or own AppKit windows in desktop mode.
+/// The application runs the AppKit or UIKit event loop.</summary>
 public sealed partial class ApplePlatform : IPlatform
 {
     private HostWindow? _window;
@@ -87,7 +87,7 @@ public sealed partial class ApplePlatform : IPlatform
         _window?.Close();
     }
 
-    private sealed partial class HostWindow(ApplePlatform host, Form form) : IPlatformWindow, IFrameDriver
+    private partial class HostWindow(ApplePlatform host, Form form) : IPlatformWindow, IFrameDriver
     {
         private NSTimer? _timer;
         private bool _closed;
@@ -96,8 +96,8 @@ public sealed partial class ApplePlatform : IPlatform
 #if IOS
         private HostView KeyboardView => (HostView)host.View;
 #endif
-        private bool Active => host._active && host._visible && !_closed;
-        internal Form? Input => _enabled && Active ? form : null;
+        private bool Active => _enabled && host._active && host._visible && !_closed;
+        internal Form? Input => Active ? form : null;
         internal Form Content => form;
         public float Scale { get; internal set; } = 1;
         public IFrameDriver Frames => this;
@@ -188,14 +188,7 @@ public sealed partial class ApplePlatform : IPlatform
         {
             if (_closed || _enabled == enabled) return;
             _enabled = enabled;
-            if (!enabled)
-            {
-                if (form.IsActive) form.OnWindowFocusLost();
-                CancelInput();
-            }
-#if IOS
-            SyncKeyboard();
-#endif
+            UpdateActivation();
         }
 
         // The native view receives the rest of a drag begun inside it.
@@ -206,7 +199,12 @@ public sealed partial class ApplePlatform : IPlatform
         public void Activate()
         {
 #if !IOS
-            _native?.MakeKeyAndOrderFront(null);
+            if (!_closed && _enabled && _native is { IsVisible: true } window)
+            {
+                window.MakeKeyAndOrderFront(null);
+                window.MakeFirstResponder(host.View);
+                host.SetActive(window.IsKeyWindow);
+            }
 #endif
         }
     }

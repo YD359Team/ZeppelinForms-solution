@@ -69,7 +69,11 @@ internal sealed class Demo
                     form.ClientSize.Width <= 0 || form.ClientSize.Height <= 0) return;
 
                 scheduled = true;
+#if IOS
                 DispatchQueue.MainQueue.DispatchAsync(() =>
+#else
+                DispatchQueue.MainQueue.DispatchAsync(async () =>
+#endif
                 {
                     if (!resumed)
                     {
@@ -85,19 +89,7 @@ internal sealed class Demo
 
                     CheckKeyboard(editor, button);
 #if !IOS
-                    var original = Platform.GetNativeWindow(form);
-                    var second = new Form { Title = "Second" };
-                    var secondary = Platform.CreateWindow(second);
-                    secondary.Show();
-                    var other = Platform.GetNativeWindow(second);
-                    if (original is null || other is null || other == original ||
-                        other.Title != "Second" || !other.IsVisible || Platform.View.Window != original)
-                        throw new InvalidOperationException("The forms did not get independent windows.");
-                    other.Close();
-                    secondary.Close();
-                    if (closed != 0 || Platform.GetNativeWindow(second) is not null ||
-                        Platform.GetNativeWindow(form) != original)
-                        throw new InvalidOperationException("Closing a secondary window affected the wrong form.");
+                    await CheckDesktopAsync(form, editor);
 #endif
                     Platform.Exit();
                     Platform.Exit();
@@ -171,6 +163,68 @@ internal sealed class Demo
     }
 
 #if !IOS
+    private async Task CheckDesktopAsync(Form form, TextBox editor)
+    {
+        var original = Platform.GetNativeWindow(form) ?? throw new InvalidOperationException("Missing main window.");
+        var second = new Form { Title = "Second" };
+        int requests = 0, closed = 0;
+        second.Closing += (_, e) => e.Cancel = ++requests == 1;
+        second.Closed += (_, _) => closed++;
+        second.Show(form);
+        var other = Platform.GetNativeWindow(second);
+        if (other is null || other == original || other.ParentWindow != original ||
+            other.Title != "Second" || !other.IsVisible || Platform.View.Window != original)
+            throw new InvalidOperationException("The forms did not get independent owned windows.");
+
+        second.Title = "Updated";
+        second.Opacity = 0.75f;
+        second.Size = new(420, 260);
+        if (other.Title != "Updated" || (double)other.AlphaValue != 0.75 ||
+            other.ContentView?.Bounds.Width != 420 || other.ContentView?.Bounds.Height != 260)
+            throw new InvalidOperationException("The desktop properties were not applied.");
+
+        second.Hide();
+        if (other.IsVisible || second.Visible || !Form.OpenForms.Contains(second) || closed != 0)
+            throw new InvalidOperationException("Hiding the form destroyed it or left it visible.");
+        second.Show();
+        if (!other.IsVisible || other.ParentWindow != original || Platform.GetNativeWindow(second) != other)
+            throw new InvalidOperationException("Showing the form lost its window or owner.");
+
+        other.PerformClose(null);
+        if (requests != 1 || closed != 0 || !other.IsVisible)
+            throw new InvalidOperationException("A cancelled native close destroyed the form.");
+        other.PerformClose(null);
+        second.Close();
+        if (requests != 2 || closed != 1 || Platform.GetNativeWindow(second) is not null ||
+            Platform.GetNativeWindow(form) != original || form.OwnedForms.Count != 0)
+            throw new InvalidOperationException("Closing a secondary window affected the wrong form.");
+
+        editor.Focus();
+        var before = editor.Text;
+        var dialog = new Form { Title = "Modal" };
+        var result = dialog.ShowDialogAsync<int>(form);
+        var modal = Platform.GetNativeWindow(dialog);
+        if (modal is null || modal.ParentWindow != original || form.IsActive)
+            throw new InvalidOperationException("The dialog did not take ownership of input.");
+        SendKey("x", 7);
+        original.PerformClose(null);
+        if (editor.Text != before || !original.IsVisible || result.IsCompleted)
+            throw new InvalidOperationException("A modal owner accepted keyboard input or closed.");
+        dialog.Accept(42);
+        var answer = await result;
+        if (!answer.IsAccepted || answer.Value != 42 || original.FirstResponder != Platform.View ||
+            Platform.GetNativeWindow(dialog) is not null || form.OwnedForms.Count != 0)
+            throw new InvalidOperationException("The dialog result or first responder was lost.");
+
+        var cancel = new Form { Title = "Cancel" };
+        var pending = cancel.ShowDialogAsync<int>(form);
+        var native = Platform.GetNativeWindow(cancel) ?? throw new InvalidOperationException("Missing cancel dialog.");
+        native.PerformClose(null);
+        if ((await pending).IsAccepted || Platform.GetNativeWindow(cancel) is not null)
+            throw new InvalidOperationException("Native close did not cancel the dialog.");
+        Console.WriteLine("ZF_MACOS_OWNERS_DIALOGS_OK");
+    }
+
     private void SendKey(string text, ushort code)
     {
         using var down = NSEvent.KeyEvent(NSEventType.KeyDown, CGPoint.Empty, 0, 0,

@@ -36,6 +36,10 @@
 
 ### macOS
 
+- Keep owned forms above their AppKit parent, route user close requests through
+  `Form.Closing` and return keyboard focus after asynchronous dialogs.
+- Hide and restore desktop windows and update their title, opacity and content size.
+
 - Use `ApplePlatform.CreateDesktop()` to give each form its own AppKit window.
   Existing applications can keep embedding the view.
 

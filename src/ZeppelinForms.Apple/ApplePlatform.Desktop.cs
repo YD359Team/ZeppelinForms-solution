@@ -2,12 +2,17 @@
 using AppKit;
 using CoreGraphics;
 using ZeppelinForms.Forms;
+using ZeppelinForms.Forms.Enums;
+using ZeppelinForms.Drawing.Primitives;
 
 namespace ZeppelinForms.Apple;
 
 public sealed partial class ApplePlatform
 {
     private HashSet<HostWindow>? _desktopWindows;
+
+    public PlatformCapabilities Capabilities => _desktopWindows is null
+        ? PlatformCapabilities.None : PlatformCapabilities.WindowHiding;
 
     /// <summary>Let ZF own a native window for each form. Call on the AppKit
     /// thread after NSApplication starts. The application owns the event loop.</summary>
@@ -25,14 +30,76 @@ public sealed partial class ApplePlatform
     {
         // Each window needs independent capture, tracking, keyboard and timer state.
         var surface = _window is null ? this : new ApplePlatform();
-        var window = surface.CreateEmbeddedWindow(form);
-        form.Platform = this;
+        var window = new DesktopWindow(surface, form);
         window.BindDesktop(this);
+        window.SetSizeLimits(form.MinimumSize, form.MaximumSize);
+        surface._window = window;
+        form.PlatformWindow = window;
+        form.Platform = this;
         _desktopWindows!.Add(window);
         return window;
     }
 
-    private sealed partial class HostWindow
+    // Only desktop windows expose the desktop contract. Embedded hosts leave
+    // visibility, sizing and chrome to the application that owns the view.
+    private sealed class DesktopWindow(ApplePlatform surface, Form content)
+        : HostWindow(surface, content), IDesktopWindow
+    {
+        public bool SupportsTransparency => false;
+        public bool SupportsPositioning => false;
+
+        public void SetTitle(string? title)
+        {
+            if (NativeWindow is { } window) window.Title = title ?? string.Empty;
+        }
+
+        public void SetOpacity(float opacity)
+        {
+            if (NativeWindow is { } window) window.AlphaValue = opacity;
+        }
+
+        public void SetBounds(Rectangle bounds)
+        {
+            if (NativeWindow is not { } window) return;
+            Size size = Content.ClampToSizeLimits(new Size(bounds.Width, bounds.Height));
+            window.SetContentSize(new CGSize(Math.Max(1, size.Width), Math.Max(1, size.Height)));
+        }
+
+        public void SetSizeLimits(Size minimum, Size maximum)
+        {
+            if (NativeWindow is not { } window) return;
+            window.ContentMinSize = new CGSize(float.IsNaN(minimum.Width) ? 1 : minimum.Width,
+                float.IsNaN(minimum.Height) ? 1 : minimum.Height);
+            window.ContentMaxSize = new CGSize(float.IsNaN(maximum.Width) ? float.MaxValue : maximum.Width,
+                float.IsNaN(maximum.Height) ? float.MaxValue : maximum.Height);
+        }
+
+        public void SetWindowState(WindowState state)
+        {
+            if (NativeWindow is not { } window) return;
+            if (state == WindowState.Minimized)
+            {
+                if (!window.IsMiniaturized) window.Miniaturize(null);
+                return;
+            }
+            if (window.IsMiniaturized) window.Deminiaturize(null);
+            if (window.IsZoomed != (state == WindowState.Maximized)) window.Zoom(null);
+        }
+
+        public void SetVisible(bool visible)
+        {
+            if (NativeWindow is not { } window) return;
+            if (visible) Show();
+            else
+            {
+                window.ParentWindow?.RemoveChildWindow(window);
+                window.OrderOut(null);
+                SetSurfaceHidden();
+            }
+        }
+    }
+
+    private partial class HostWindow
     {
         private ApplePlatform? _desktop;
         private NSWindow? _native;
@@ -41,15 +108,19 @@ public sealed partial class ApplePlatform
         internal void BindDesktop(ApplePlatform desktop)
         {
             _desktop = desktop;
-            var size = Content.Size;
+            var size = Content.ClampToSizeLimits(Content.Size);
             _native = new NSWindow(new CGRect(0, 0, Math.Max(1, size.Width), Math.Max(1, size.Height)),
-                NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Resizable | NSWindowStyle.Miniaturizable,
+                NSWindowStyle.Titled | NSWindowStyle.Closable |
+                (Content.CanResize ? NSWindowStyle.Resizable : 0) |
+                (Content.CanMinimize ? NSWindowStyle.Miniaturizable : 0),
                 NSBackingStore.Buffered, false)
             {
-                Title = Content.Title ?? string.Empty,
+                Title = Content.ShownTitle ?? string.Empty,
                 ContentView = host.View,
                 AcceptsMouseMovedEvents = true,
             };
+            _native.WindowShouldClose = _ => _enabled && Content.RequestClose(CloseReason.UserClosing);
+            _native.DidResize += Resized;
             _native.DidBecomeKey += BecameKey;
             _native.DidResignKey += ResignedKey;
             _native.DidMiniaturize += Minimized;
@@ -58,14 +129,55 @@ public sealed partial class ApplePlatform
             _native.Center();
         }
 
-        private void BecameKey(object? sender, EventArgs e) => host.SetActive(true);
+        internal void SetSurfaceHidden() => host.SetVisible(false);
+
+        private void Resized(object? sender, EventArgs e)
+        {
+            if (_native is not { } window) return;
+            var size = host.View.Bounds.Size;
+            if (size.Width > 0 && size.Height > 0)
+                Content.OnWindowResized(new Size((float)size.Width, (float)size.Height));
+            if (!_closed && !window.IsMiniaturized)
+                Content.SetWindowStateFromPlatform(window.IsZoomed ? WindowState.Maximized : WindowState.Normal);
+        }
+
+        private void BecameKey(object? sender, EventArgs e)
+        {
+            if (!_enabled)
+            {
+                // AppKit can make a disabled owner key from the Window menu.
+                // Return the keyboard to its modal child, including nested dialogs.
+                foreach (Form child in Content.OwnedForms)
+                    if (child.IsDialog && _desktop?.GetNativeWindow(child) is { IsVisible: true } dialog)
+                    {
+                        dialog.MakeKeyAndOrderFront(null);
+                        return;
+                    }
+            }
+            host.SetActive(true);
+        }
         private void ResignedKey(object? sender, EventArgs e) => host.SetActive(false);
-        private void Minimized(object? sender, EventArgs e) => host.SetVisible(false);
-        private void Restored(object? sender, EventArgs e) => host.SetVisible(true);
+        private void Minimized(object? sender, EventArgs e)
+        {
+            host.SetVisible(false);
+            Content.SetWindowStateFromPlatform(WindowState.Minimized);
+        }
+
+        private void Restored(object? sender, EventArgs e)
+        {
+            Content.SetWindowStateFromPlatform(_native?.IsZoomed == true ? WindowState.Maximized : WindowState.Normal);
+            host.SetVisible(true);
+        }
 
         private void ShowDesktopWindow()
         {
             if (_native is not { } window) return;
+            if (Content.Owner is { } owner && _desktop?.GetNativeWindow(owner) is { } parent &&
+                window.ParentWindow != parent)
+            {
+                window.ParentWindow?.RemoveChildWindow(window);
+                parent.AddChildWindow(window, NSWindowOrderingMode.Above);
+            }
             window.MakeKeyAndOrderFront(null);
             window.MakeFirstResponder(host.View);
             host.SetVisible(true);
@@ -92,6 +204,9 @@ public sealed partial class ApplePlatform
             _native = null;
             _desktop?._desktopWindows?.Remove(this);
             _desktop = null;
+            window.WindowShouldClose = null;
+            window.DidResize -= Resized;
+            window.ParentWindow?.RemoveChildWindow(window);
             window.DidBecomeKey -= BecameKey;
             window.DidResignKey -= ResignedKey;
             window.DidMiniaturize -= Minimized;

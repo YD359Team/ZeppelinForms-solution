@@ -12,6 +12,17 @@ new App(platform) { MainForm = new Form { Title = "Library" } }.Run();
 Use `platform.GetNativeWindow(form)` for AppKit integration while a desktop
 form is open. It returns null after closing and for embedded views.
 
+Use `tool.Show(owner)` for a modeless child or `await dialog.ShowDialogAsync<T>(owner)`
+for a result. The desktop host attaches the child above its native parent.
+A modal owner ignores input and native close requests until the dialog ends.
+Use `Accept(value)` or `Cancel()`. The native close button invokes `Form.Closing`
+and a handler can cancel it. A direct AppKit `NSWindow.Close()` bypasses that
+request. Use `Form.Close()` for a cancellable programmatic close.
+
+`Hide()` and `Show()` keep the same desktop window. The host updates the title,
+opacity and content size of an open window. Manual screen positioning and a
+synchronous nested dialog loop are not provided.
+
 The default constructor continues to embed one form in an AppKit or UIKit view.
 In embedded mode the application owns both the native window and event loop.
 
@@ -39,7 +50,8 @@ On Intel and Apple Silicon the following checks launch the sample, wait for a na
 paint with a nonempty form and simulate a press interrupted by focus loss.
 They check that the next tap works, wait for a repaint after restoring the
 view and check Cyrillic input, emoji deletion and input while inactive.
-The macOS check constructs key events. The iOS check calls the view's
+The macOS check constructs key events, hides and restores an owned window,
+cancels a native close, then accepts and cancels asynchronous dialogs. The iOS check calls the view's
 `UIKeyInput` methods directly. Both verify that closing twice raises one
 `Closed` event and removes the form from `Form.OpenForms`.
 
