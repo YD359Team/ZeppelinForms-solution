@@ -34,8 +34,14 @@
 - Use Ctrl+Backspace and Ctrl+Delete in all four editors. Keep a selection
   intact on undo and clamp oversized rich text formatting ranges to the document.
 
+### Dialogs
+
+- Keep an owner disabled until its last modal dialog closes. Reject cyclic
+  ownership and repeated dialog opens without losing the pending result.
+
 ### macOS
 
+- Redirect activation of a blocked AppKit window to its deepest visible dialog.
 - Keep owned forms above their AppKit parent, route user close requests through
   `Form.Closing` and return keyboard focus after asynchronous dialogs.
 - Hide and restore desktop windows and update their title, opacity and content size.

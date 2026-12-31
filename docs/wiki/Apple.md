@@ -14,7 +14,10 @@ form is open. It returns null after closing and for embedded views.
 
 Use `tool.Show(owner)` for a modeless child or `await dialog.ShowDialogAsync<T>(owner)`
 for a result. The desktop host attaches the child above its native parent.
-A modal owner ignores input and native close requests until the dialog ends.
+A modal owner ignores input and native close requests until its last dialog ends.
+If you open a dialog from another dialog, activating the blocked owner redirects
+keyboard focus to the innermost visible dialog. Use a separate form for each
+pending result.
 Use `Accept(value)` or `Cancel()`. The native close button invokes `Form.Closing`
 and a handler can cancel it. A direct AppKit `NSWindow.Close()` bypasses that
 request. Use `Form.Close()` for a cancellable programmatic close.
@@ -56,7 +59,8 @@ paint with a nonempty form and simulate a press interrupted by focus loss.
 They check that the next tap works, wait for a repaint after restoring the
 view and check Cyrillic input, emoji deletion and input while inactive.
 The macOS check constructs key events, hides and restores an owned window,
-cancels a native close, then accepts and cancels asynchronous dialogs. The iOS check calls the view's
+cancels a native close, then checks acceptance, cancellation, overlapping dialogs and
+focus restoration through nested windows. The iOS check calls the view's
 `UIKeyInput` methods directly. Both verify that closing twice raises one
 `Closed` event and removes the form from `Form.OpenForms`.
 

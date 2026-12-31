@@ -33,14 +33,7 @@ public partial class Form
     /// <exception cref="InvalidOperationException">The owner has no window yet.</exception>
     public void Show(Form owner)
     {
-        ArgumentNullException.ThrowIfNull(owner);
-
-        for (Form? current = owner; current is not null; current = current.Owner)
-        {
-            if (ReferenceEquals(current, this))
-                throw new ArgumentException("A form can't own itself, directly or through its owners.", nameof(owner));
-        }
-
+        ValidateOwner(owner);
         SetOwner(owner);
 
         if (PlatformWindow is null || _isClosed)
@@ -64,6 +57,17 @@ public partial class Form
         }
 
         Show();
+    }
+
+    private void ValidateOwner(Form owner)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+
+        for (Form? current = owner; current is not null; current = current.Owner)
+        {
+            if (ReferenceEquals(current, this))
+                throw new ArgumentException("A form can't own itself, directly or through its owners.", nameof(owner));
+        }
     }
 
     private void SetOwner(Form? owner)

@@ -92,7 +92,8 @@ public partial class Form
             // window came up over the owner for a moment — a dark editor, a black flash —
             // before EndDialog enabled and activated the owner again. Win32's own
             // EndDialog enables the owner first for the same reason
-            if (IsDialog && Owner?.PlatformWindow is { } ownerWindow)
+            if (_dialogClosed is not null && Owner is { PlatformWindow: { } ownerWindow } owner &&
+                !owner._isClosed && !owner.BlocksOwnerBesides(this))
                 ownerWindow.SetEnabled(true);
 
             return true;

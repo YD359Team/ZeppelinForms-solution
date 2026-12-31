@@ -147,12 +147,20 @@ public sealed partial class ApplePlatform
             {
                 // AppKit can make a disabled owner key from the Window menu.
                 // Return the keyboard to its modal child, including nested dialogs.
-                foreach (Form child in Content.OwnedForms)
-                    if (child.IsDialog && _desktop?.GetNativeWindow(child) is { IsVisible: true } dialog)
-                    {
-                        dialog.MakeKeyAndOrderFront(null);
-                        return;
-                    }
+                Form target = Content;
+                NSWindow? dialog = null;
+                while (target.OwnedForms.LastOrDefault(child => child.IsDialog &&
+                    _desktop?.GetNativeWindow(child) is { IsVisible: true }) is { } next)
+                {
+                    target = next;
+                    dialog = _desktop?.GetNativeWindow(next);
+                }
+                if (dialog is not null)
+                {
+                    dialog.MakeKeyAndOrderFront(null);
+                    dialog.MakeFirstResponder(dialog.ContentView);
+                    return;
+                }
             }
             host.SetActive(true);
         }

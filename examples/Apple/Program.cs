@@ -248,6 +248,33 @@ internal sealed class Demo
         native.PerformClose(null);
         if ((await pending).IsAccepted || Platform.GetNativeWindow(cancel) is not null)
             throw new InvalidOperationException("Native close did not cancel the dialog.");
+        var first = new Form { Title = "First" };
+        var firstResult = first.ShowDialogAsync<int>(form);
+        var sibling = new Form { Title = "Sibling" };
+        var siblingResult = sibling.ShowDialogAsync<int>(form);
+        first.Cancel();
+        if ((await firstResult).IsAccepted || form.IsActive || siblingResult.IsCompleted)
+            throw new InvalidOperationException("Closing a sibling released a modal owner.");
+
+        var nested = new Form { Title = "Nested" };
+        var nestedResult = nested.ShowDialogAsync<int>(sibling);
+        var parent = Platform.GetNativeWindow(sibling) ?? throw new InvalidOperationException("Missing sibling.");
+        var leaf = Platform.GetNativeWindow(nested) ?? throw new InvalidOperationException("Missing nested dialog.");
+        original.MakeKeyAndOrderFront(null);
+        original.PerformClose(null);
+        parent.PerformClose(null);
+        if (!original.IsVisible || !parent.IsVisible || leaf.ParentWindow != parent ||
+            form.IsActive || sibling.IsActive || siblingResult.IsCompleted || nestedResult.IsCompleted)
+            throw new InvalidOperationException("An ancestor accepted input during a nested dialog.");
+        leaf.PerformClose(null);
+        if ((await nestedResult).IsAccepted || parent.FirstResponder != parent.ContentView ||
+            Platform.GetNativeWindow(nested) is not null)
+            throw new InvalidOperationException("The nested dialog did not return focus to its parent.");
+        sibling.Accept(17);
+        var final = await siblingResult;
+        if (!final.IsAccepted || final.Value != 17 || original.FirstResponder != Platform.View ||
+            form.OwnedForms.Count != 0 || Platform.GetNativeWindow(sibling) is not null)
+            throw new InvalidOperationException("The last dialog did not release its owner.");
         Console.WriteLine("ZF_MACOS_OWNERS_DIALOGS_OK");
     }
 
