@@ -1,5 +1,13 @@
 # Changes
 
+## [0.23.0] — The Library of Alexandria
+
+### TreeDataGrid
+
+- Refresh rows when a node receives a replacement record. Right Arrow
+  follows the first visible child after sorting.
+- Include the expander and indentation when sizing tree columns automatically.
+
 ## [0.22.2]
 
 ### Dependencies

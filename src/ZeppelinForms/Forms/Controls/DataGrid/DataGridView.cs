@@ -498,7 +498,7 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
             }
 
             float width = column.Width.IsAuto
-                ? MeasureAuto(column, firstRow, lastRow)
+                ? MeasureAuto(column, _widths.Count, firstRow, lastRow)
                 : column.Width.Value;
 
             _widths.Add(width);
@@ -518,7 +518,7 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
     }
 
     /// <summary>The width by the header and the visible rows — not by all of them.</summary>
-    private float MeasureAuto(DataGridViewColumn column, int firstRow, int lastRow)
+    private float MeasureAuto(DataGridViewColumn column, int columnIndex, int firstRow, int lastRow)
     {
         Font font = this.EffectiveFont;
 
@@ -528,7 +528,7 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
 
         for (int i = firstRow; i <= lastRow && i < Items.Count; i++)
         {
-            float cell = TextMeasurer.Current.MeasureText(column.TextOf(RowItem(i)), font).Width;
+            float cell = TextMeasurer.Current.MeasureText(column.TextOf(RowItem(i)), font).Width + CellIndent(i, columnIndex);
 
             if (cell > width) width = cell;
         }

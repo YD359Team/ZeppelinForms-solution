@@ -159,6 +159,55 @@ public class TreeDataGridTests
     }
 
     [Fact]
+    public void AutomaticTreeWidthReservesTheChildIndent()
+    {
+        var (form, grid) = Show(Entries(out _, out _, out _, out _));
+        try
+        {
+            grid.Columns[0].Width = GridLength.Auto;
+            grid.Indent = 500;
+            grid.ExpandAll();
+            form.UpdateLayout();
+            Assert.True(grid.ScrollState.HorizontalBar);
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
+    public void ReplacingNodeContentRefreshesTheSortedRows()
+    {
+        var grid = new TreeDataGrid
+        {
+            Columns = { new DataGridViewColumn<Entry, long>(e => e.Size) }
+        };
+        var first = new TreeNode(new Entry("old", 1));
+        grid.Nodes.Add(first);
+        grid.Nodes.Add(new TreeNode(new Entry("other", 2)));
+        grid.SortBy(0, descending: false);
+        var replacement = new Entry("new", 3);
+        first.Content = replacement;
+        Assert.Same(first, grid.NodeAt(1));
+        Assert.Same(replacement, grid.RowItem(1));
+    }
+
+    [Fact]
+    public void RightFollowsTheFirstVisibleChildAfterSorting()
+    {
+        var (form, grid) = Show(Entries(out Entry src, out _, out Entry a, out _));
+        try
+        {
+            grid.ExpandAll();
+            grid.SortBy(1, descending: false);
+            grid.Focus();
+            grid.SelectedNode = grid.NodeAt(1);
+            Assert.Same(src, grid.SelectedItem);
+            HeadlessInput.PressKey(form, Key.Right);
+            Assert.Same(a, grid.SelectedItem);
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
     public void RightAndLeftOpenAndCloseTheTree()
     {
         var (form, grid) = Show(Entries(out Entry src, out Entry b, out _, out _));

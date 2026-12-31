@@ -9,7 +9,7 @@ on:
         options: [macos-latest, macos-15, macos-15-intel]
         default: macos-latest
   push:
-    branches: [DEV_0.22.0, DEV_0.22.1, master]
+    branches: [DEV_0.23.0, DEV_0.22.0, DEV_0.22.1, master]
     paths:
       - 'src/ZeppelinForms.Apple/**'
       - 'examples/Apple/**'

@@ -200,8 +200,13 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
     {
         if (kind == TreeChangeKind.Content)
         {
-            InvalidateVisual();
-            return;
+            int row = RowOf(node);
+            if (row < 0 || (row < Items.Count && ReferenceEquals(RowItem(row), node.Content ?? node)))
+            {
+                InvalidateVisual();
+                return;
+            }
+            // A replacement record can also change the order of siblings.
         }
 
         if (_updateDepth > 0)
@@ -370,7 +375,7 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
                     return;
 
                 case Key.Right when node.IsExpanded && node.Children.Count > 0:
-                    SelectedNode = node.Children[0];
+                    SelectedNode = NodeAt(SelectedIndex + 1);
                     e.Handled = true;
                     return;
 

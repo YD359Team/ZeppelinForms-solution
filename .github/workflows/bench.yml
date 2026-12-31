@@ -2,7 +2,7 @@ name: Benchmarks
 
 on:
   push:
-    branches: [DEV_0.22.0, DEV_0.22.1, DEV_0.22.2]
+    branches: [DEV_0.23.0, DEV_0.22.0, DEV_0.22.1, DEV_0.22.2]
     paths:
       - '.github/workflows/bench.yml'
       - 'src/ZeppelinForms/Drawing/Graphics.cs'
