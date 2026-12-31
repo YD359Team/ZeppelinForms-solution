@@ -142,11 +142,15 @@ public class InspectorTests
     public void LongSelectionCaptionFitsBesideTheCardsAndKeepsItsDimensions()
     {
         var previous = App.RequestedTheme;
+        var previousMeasurer = TextMeasurer.Current;
         var child = new Button { Docking = Dock.Fill, Text = "Open", Name = new string('W', 150) };
         var form = new Form { Size = new Size(720, 340), Content = child };
         var window = new HeadlessPlatform().CreateWindow(form);
         try
         {
+            // The headless measurer estimates glyph widths. Use the same
+            // shaped text for the recorded geometry and the pixel assertions.
+            SkiaTextMeasurer.Register();
             form.UpdateLayout();
             HeadlessInput.PressKey(form, Key.F12);
             HeadlessInput.Click(form, 32, 90);
@@ -175,6 +179,7 @@ public class InspectorTests
         }
         finally
         {
+            TextMeasurer.Current = previousMeasurer;
             window.Close();
             App.Theme = previous;
         }

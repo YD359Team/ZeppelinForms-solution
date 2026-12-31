@@ -171,7 +171,9 @@ public static class FormRenderer
 
         g.FillRoundRectangle(chip, new CornerRadius(4f), colors.Accent);
         g.Save();
-        g.ClipRect(chip);
+        // Keep glyph overhangs inside the inset even when a backend rounds
+        // text metrics differently from its rasterizer.
+        g.ClipRect(new Rectangle(chip.X + 6, chip.Y, Math.Max(0, chip.Width - 12), chip.Height));
         g.DrawText(info, chip, colors.TextOnAccent, font, HorizontalContentAlignment.Center, VerticalContentAlignment.Center);
         g.Restore();
     }
