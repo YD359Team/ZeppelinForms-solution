@@ -48,6 +48,7 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
 
     private int _updateDepth;
     private bool _rebuildPending;
+    private TreeNode? _expanding;
 
     /// <summary>The rows are being written: the grid asking for the order back is the
     /// tree's own write coming round, not a sort.</summary>
@@ -199,6 +200,10 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
 
     private void OnTreeChanged(TreeNode node, TreeChangeKind kind)
     {
+        // Children realized by this expansion are not in the visible list yet.
+        // OnExpansionChanged publishes them together in their final order.
+        if (kind == TreeChangeKind.Structure && ReferenceEquals(node, _expanding)) return;
+
         if (kind == TreeChangeKind.Content)
         {
             int row = RowOf(node);
@@ -251,6 +256,10 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
             }
             else
             {
+                // An expanding handler can collapse the node before any children
+                // have reached the grid. The next visible row is then a sibling.
+                if (start >= _rows.Count || !ReferenceEquals(_rows[start].Parent, node)) return;
+
                 // The old rows are in preorder. Count pending children instead
                 // of walking the parent chain for every row in a deep branch.
                 int remaining = node.Children.Count;
@@ -278,6 +287,8 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
         if (NodeExpanding is null && _itemsSource is null) return;
 
         BeginUpdate();
+        var previous = _expanding;
+        _expanding = node;
 
         try
         {
@@ -286,6 +297,7 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
         }
         finally
         {
+            _expanding = previous;
             EndUpdate();
         }
     }

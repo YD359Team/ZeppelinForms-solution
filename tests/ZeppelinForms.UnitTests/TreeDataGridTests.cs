@@ -284,6 +284,23 @@ public class TreeDataGridTests
     }
 
     [Fact]
+    public void CancelingExpansionDuringRealizationKeepsTheNextSibling()
+    {
+        var grid = new TreeDataGrid();
+        var parent = new TreeNode("parent") { HasUnrealizedChildren = true };
+        grid.Nodes.Add(parent);
+        grid.Nodes.Add(new TreeNode("tail"));
+        grid.NodeExpanding += (_, node) =>
+        {
+            node.Children.Add(new TreeNode("child"));
+            node.Collapse();
+        };
+        parent.Expand();
+        Assert.Equal(["parent", "tail"], grid.Items.Cast<string>());
+        Assert.False(parent.IsExpanded);
+    }
+
+    [Fact]
     public void TheDataFollowsTheSource()
     {
         ObservableCollection<Entry> entries = Entries(out Entry src, out _, out _, out _);

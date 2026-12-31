@@ -31,6 +31,8 @@ lists the packages and extensions available to install.
 | iOS | UIKit | Experimental single-form view, tested in the iPhone simulator |
 | Headless | In-process | Layout, input and drawing tests without a native window |
 
+[NativeAOT smoke tests](docs/wiki/Testing.md#nativeaot) open and paint Win32 and X11 windows on x64 and render the F12 inspector through Skia.
+
 On macOS, [ApplePlatform.CreateDesktop()](docs/wiki/Apple.md) creates an AppKit window per form. The default constructor retains the embedded view on both Apple platforms.
 AppKit forwards hover, three mouse buttons and two-axis scrolling.
 UIKit tracks simultaneous touches. Both hosts support drawing, timers and plain text clipboard access.
