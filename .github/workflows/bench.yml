@@ -5,6 +5,8 @@ on:
     branches: [DEV_0.23.0, DEV_0.22.0, DEV_0.22.1, DEV_0.22.2]
     paths:
       - '.github/workflows/bench.yml'
+      - 'src/ZeppelinForms/Forms/Controls/Text/TextDocument.cs'
+      - 'src/ZeppelinForms/Forms/Controls/Text/CodeEdit.cs'
       - 'src/ZeppelinForms/Drawing/Graphics.cs'
       - 'src/ZeppelinForms.Skia/SkiaGraphics.cs'
       - 'src/ZeppelinForms.Browser/zf.js'

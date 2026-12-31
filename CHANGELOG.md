@@ -9,6 +9,7 @@
 
 ### Browser and text editing
 
+- Reuse the line index when splitting and joining lines near the caret.
 - Carry fractional trackpad movement across wheel events on both axes.
 - Handle native paste events, undo, redo and word deletion from on-screen keyboards.
 - Use Ctrl+Backspace and Ctrl+Delete in all four editors. Keep a selection

@@ -105,6 +105,68 @@ public sealed class TextBufferTests
     }
 
     [Fact]
+    public void SplittingAndJoiningALargeDocumentReusesTheLineIndex()
+    {
+        var document = new TextDocument { IsMultiline = true, Text = string.Concat(Enumerable.Repeat("abc\n", 50_000)) };
+        document.SetCaret(document.FromPosition(25_000, 2));
+        document.Insert("\n");
+        document.Backspace();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 64; i++)
+        {
+            document.Insert("\n");
+            _ = document.FromPosition(49_999, 1);
+            document.Backspace();
+            _ = document.ToPosition(document.CaretIndex);
+            document.ClearHistory();
+        }
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(bytes < 100_000, $"64 line splits and joins allocated {bytes} bytes.");
+        Assert.Equal(50_001, document.LineCount);
+        Assert.Equal((25_000, 2), document.ToPosition(document.CaretIndex));
+    }
+
+    [Fact]
+    public void MovingTheLineGapPreservesLazyShiftsAcrossUndoAndRedo()
+    {
+        var random = new Random(230);
+        string text = string.Concat(Enumerable.Repeat("abc\n", 1200));
+        var document = new TextDocument { IsMultiline = true, Text = text, MergeWindow = TimeSpan.MinValue };
+        Assert.Equal(1201, document.LineCount);
+        string[] pieces = ["\n", "\n\n", "a", "abc\ndef", "", "\r\n", "🚀"];
+        for (int i = 0; i < 400; i++)
+        {
+            int start = random.Next(text.Length);
+            int length = Math.Min(text.Length - start, random.Next(1, 7));
+            string piece = pieces[random.Next(pieces.Length)];
+            document.SetCaret(start);
+            document.SetCaret(start + length, extendSelection: true);
+            document.Insert(piece);
+            string next = text.Remove(start, length).Insert(start, piece);
+            Check(next);
+            Assert.True(document.Undo());
+            Check(text);
+            Assert.True(document.Redo());
+            Check(next);
+            text = next;
+        }
+
+        void Check(string expected)
+        {
+            int[] starts = [0, .. Enumerable.Range(0, expected.Length).Where(i => expected[i] == '\n').Select(i => i + 1)];
+            Assert.Equal(starts.Length, document.LineCount);
+            foreach (int line in new[] { 0, random.Next(starts.Length), starts.Length - 1 })
+            {
+                int offset = starts[line];
+                Assert.Equal(offset, document.FromPosition(line, 0));
+                Assert.Equal((line, 0), document.ToPosition(offset));
+                int end = line + 1 == starts.Length ? expected.Length : starts[line + 1] - 1;
+                Assert.Equal((line, end - offset), document.ToPosition(end));
+            }
+        }
+    }
+
+    [Fact]
     public void RandomEditsKeepLinesAndSnapshotsConsistent()
     {
         var random = new Random(57);

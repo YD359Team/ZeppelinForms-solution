@@ -44,6 +44,8 @@ public static class Scenarios
         LineBlobPressure(),
         AnimationFrame(),
         TypingLongDocument(),
+        TypingDocument("text.line-split-50k", 50_000, 100, 5, "\n"),
+        TypingDocument("text.line-split-500k", 500_000, 100, 5, "\n"),
         TypingMediumDocument(),
         TypingShortDocument(),
         TypingCodeEdit(100, highlight: true),
@@ -838,7 +840,8 @@ public static class Scenarios
         string name,
         int lineCount,
         int iterations,
-        int warmupIterations) => new()
+        int warmupIterations,
+        string key = "x") => new()
     {
         Name = name,
         Description = $"Insert + Backspace in the middle of a {lineCount}-line TextDocument, the caret's line after each",
@@ -860,7 +863,7 @@ public static class Scenarios
         {
             var document = (TextDocument)state;
 
-            document.Insert("x");
+            document.Insert(key);
             _ = document.ToPosition(document.CaretIndex);
 
             document.Backspace();
