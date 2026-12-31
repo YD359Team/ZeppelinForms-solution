@@ -41,6 +41,25 @@ public partial class PropertyGrid : DecoratedPanel
     private const float TitleHeight = 22f;
     private const float FilterHeight = 28f;
     private const float ToolbarGap = 6f;
+    private const float MetricsHeight = 42f;
+
+    // Leave ordinary property grids and their search syntax unchanged.
+    internal bool InspectorMode
+    {
+        get;
+        init
+        {
+            field = value;
+            if (!value) return;
+            _filter.Watermark = "Filter properties or @source";
+            _filter.ToolTip = "Try @local Padding, @binding, @style, @theme, @control or @default";
+        }
+    }
+
+    private float InspectorHeight => InspectorMode && Size.Height >= 210 ? MetricsHeight : 0f;
+    private (Point Position, Size Desired, Size Actual)? _metrics;
+    private string _sizes = string.Empty;
+    private string _position = string.Empty;
 
     /// <summary>The editors every grid has, by type — what a library of models adds for
     /// its vectors, before any grid is made.</summary>
@@ -317,13 +336,32 @@ public partial class PropertyGrid : DecoratedPanel
         }
 
         string filter = Filter.Trim();
+        ValueSource? source = null;
+        if (InspectorMode && filter.StartsWith('@'))
+        {
+            int end = filter.IndexOf(' ');
+            string token = end < 0 ? filter : filter[..end];
+            source = token.ToLowerInvariant() switch
+            {
+                "@local" => ValueSource.Local,
+                "@theme" => ValueSource.Theme,
+                "@binding" => ValueSource.Binding,
+                "@style" => ValueSource.Style,
+                "@control" => ValueSource.ControlDefault,
+                "@default" => ValueSource.Default,
+                _ => null,
+            };
+            if (source.HasValue) filter = filter[token.Length..].TrimStart();
+        }
 
         // a row is the descriptors of one property, a descriptor per object: objects of
         // different kinds read and write the same-named property each its own way
         List<PropertyDescriptor[]> rows = [.. RowsOf(_targets).Where(row =>
-            filter.Length == 0 ||
-            row[0].Name.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
-            (row[0].DisplayName?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false))];
+            (source is null || (_targets is [UIElement target] && row[0].StyledProperty is { } property &&
+                target.GetValueSource(property) == source)) &&
+            (filter.Length == 0 ||
+             row[0].Name.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+             (row[0].DisplayName?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)))];
 
         int stripe = 0;
 
@@ -343,7 +381,7 @@ public partial class PropertyGrid : DecoratedPanel
                 _list.Children.Add(new PropertyGridCategory(this, category.Key, members.Count));
 
                 // a filter opens every category: what it found must be seen
-                if (_collapsed.Contains(category.Key) && filter.Length == 0) continue;
+                if (_collapsed.Contains(category.Key) && filter.Length == 0 && source is null) continue;
 
                 stripe = 0;
 
@@ -493,6 +531,9 @@ public partial class PropertyGrid : DecoratedPanel
         for (int i = 0; i < context.Targets.Count && !changed; i++)
             changed = !Equals(edit.OldValues[i], context.GetValue(context.Targets[i], i));
 
+        // A write can change the source even if the value stays the same.
+        if (InspectorMode && Filter.TrimStart().StartsWith('@')) ScheduleRefresh();
+
         if (changed)
         {
             PropertyValueChanged?.Invoke(this, new PropertyValueChangedEventArgs(
@@ -519,7 +560,9 @@ public partial class PropertyGrid : DecoratedPanel
 
     /// <summary>A target changed by itself — undo, an animation, the theme: the rows are
     /// read again once, after the burst — a theme switch changes dozens of properties.</summary>
-    private void OnTargetPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnTargetPropertyChanged(object? sender, PropertyChangedEventArgs e) => ScheduleRefresh();
+
+    private void ScheduleRefresh()
     {
         if (_applying || _refreshPending) return;
 
@@ -560,12 +603,41 @@ public partial class PropertyGrid : DecoratedPanel
         if (!ShowToolbar) return;
 
         Rectangle content = ContentBounds;
+        if (InspectorHeight > 0 && SelectedObject is UIElement element)
+            DrawMetrics(g, element, content);
         float y = content.Y + ToolbarHeight - ToolbarGap / 2f;
 
         g.DrawLine(new Point(content.X, y), new Point(content.X + content.Width, y), SeparatorColor, 1f);
     }
 
-    private float ToolbarHeight => ShowToolbar ? TitleHeight + FilterHeight + ToolbarGap * 2 : 0f;
+    private void DrawMetrics(Graphics g, UIElement element, Rectangle content)
+    {
+        // Layout can change without raising PropertyChanged. Read after arrange
+        // and reuse both strings on frames with unchanged geometry.
+        var position = element.GetAbsolutePosition();
+        var desired = element.DesiredSize;
+        var actual = element.ActualSize;
+        if (!_metrics.HasValue || !_metrics.Value.Equals((position, desired, actual)))
+        {
+            _metrics = (position, desired, actual);
+            _sizes = $"Desired {desired.Width:0.#}×{desired.Height:0.#}    Actual {actual.Width:0.#}×{actual.Height:0.#}";
+            _position = $"On form   X {position.X:0.#}    Y {position.Y:0.#}";
+        }
+
+        float width = Math.Max(0, content.Width - 8);
+        if (width <= 0) return;
+        var font = EffectiveFont.WithSize(Math.Max(10f, EffectiveFont.Size - 1));
+        void Line(string text, float offset)
+        {
+            var bounds = new Rectangle(content.X + 4, content.Y + TitleHeight + offset, width, MetricsHeight / 2);
+            g.DrawText(TextWrapper.Ellipsize(text, width, font, atWord: false), bounds, NameColor, font,
+                HorizontalContentAlignment.Left, VerticalContentAlignment.Center);
+        }
+        Line(_sizes, 0);
+        Line(_position, MetricsHeight / 2);
+    }
+
+    private float ToolbarHeight => ShowToolbar ? TitleHeight + InspectorHeight + FilterHeight + ToolbarGap * 2 : 0f;
 
     protected override Size MeasureContentOverride(Size availableSize)
     {
@@ -607,7 +679,7 @@ public partial class PropertyGrid : DecoratedPanel
         if (ShowToolbar)
         {
             _title.Arrange(new Rectangle(new Point(content.X + 4f, y), new Size(Math.Max(0, content.Width - 8f), TitleHeight)));
-            _filter.Arrange(new Rectangle(new Point(content.X, y + TitleHeight + ToolbarGap / 2f), new Size(content.Width, FilterHeight)));
+            _filter.Arrange(new Rectangle(new Point(content.X, y + TitleHeight + InspectorHeight + ToolbarGap / 2f), new Size(content.Width, FilterHeight)));
 
             y += ToolbarHeight;
         }

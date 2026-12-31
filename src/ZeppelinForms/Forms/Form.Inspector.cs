@@ -15,6 +15,7 @@ public partial class Form
     private bool IsInsideInspector(Point point) =>
         (_inspectorGrid is not null && HitTester.HitTest(_inspectorGrid, point) is not null) ||
         (_inspectorActions is not null && HitTester.HitTest(_inspectorActions, point) is not null) ||
+        (_inspectorTree is not null && HitTester.HitTest(_inspectorTree, point) is not null) ||
         IsInsideAudit(point);
 
     /// <summary>The width of the inspector's property grid at the right edge.</summary>
@@ -38,6 +39,8 @@ public partial class Form
         {
             if (InspectedElement?.Parent is { } parent) Inspect(parent);
         };
+        var tree = new Button { Text = "Tree", ToolTip = "Show or hide the visual tree" };
+        tree.Click += (_, _) => ToggleInspectorTree();
         var refresh = new Button { Text = "Recheck", ToolTip = "Run the accessibility audit again" };
         refresh.Click += (_, _) => RefreshAudit();
         return new StackPanel
@@ -46,7 +49,7 @@ public partial class Form
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
             Spacing = 4,
-            Children = { pick, _inspectParent, refresh },
+            Children = { pick, tree, _inspectParent, refresh },
         };
     }
 
@@ -57,6 +60,8 @@ public partial class Form
         if (!fromAudit && _auditList is not null) _auditList.SelectedIndex = -1;
         if (_inspectParent is not null) _inspectParent.IsEnabled = element?.Parent is not null;
         _inspectorGrid.SelectedObject = element;
+        if (_inspectorTree is not null) LayoutInspector();
+        RevealInspectedElement();
         Invalidate();
     }
 
@@ -75,7 +80,8 @@ public partial class Form
     // Reserve room for the card shadows too. In a narrow window there may
     // be no exposed strip until Pick temporarily hides the panels.
     internal Size InspectorLabelArea => new(
-        _inspectorGrid is { IsVisible: true } grid ? Math.Max(0, grid.Position.X - InspectorMargin) : ClientSize.Width,
+        _inspectorGrid is { } grid && (grid.IsVisible || _inspectorTree is { IsVisible: true })
+            ? Math.Max(0, grid.Position.X - InspectorMargin) : ClientSize.Width,
         _auditList is { IsVisible: true } audit ? Math.Max(0, audit.Position.Y - InspectorMargin) : ClientSize.Height);
 
     private void LayoutInspector()
@@ -101,12 +107,22 @@ public partial class Form
         foreach (UIElement action in _inspectorActions.Children)
         {
             action.Padding = new Thickness(2, 0);
-            action.Size = new Size(Math.Max(0, (gridWidth - 8) / 3), 32);
+            action.Size = new Size(Math.Max(0, (gridWidth - 12) / 4), 32);
         }
 
         float gridHeight = columnHeight - actionHeight;
+        float top = gap + actionHeight;
+        if (_inspectorTree is { } tree)
+        {
+            float treeHeight = InspectedElement is null ? gridHeight : Math.Min(220, gridHeight * 0.36f);
+            tree.Position = new Point(left, top);
+            tree.Size = new Size(gridWidth, treeHeight);
+            tree.IsVisible = !_picking;
+            top += treeHeight + gap;
+            gridHeight = Math.Max(0, gridHeight - treeHeight - gap);
+        }
         _inspectorGrid.Size = new Size(gridWidth, gridHeight);
-        _inspectorGrid.Position = new Point(left, gap + actionHeight);
+        _inspectorGrid.Position = new Point(left, top);
         _inspectorGrid.ShowToolbar = gridHeight >= 150;
         _auditList.Position = new Point(gap, gap + height - auditHeight);
         _auditList.Size = new Size(stacked ? width : width - gridWidth - gap, auditHeight);
@@ -125,6 +141,7 @@ public partial class Form
             // was a slab glued to the window's side, taller than it and without depth
             _inspectorGrid = new PropertyGrid
             {
+                InspectorMode = true,
                 NameColumnRatio = 0.48f,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,
@@ -145,6 +162,7 @@ public partial class Form
     {
         IsInspectorEnabled = false;
         _picking = false;
+        CloseInspectorTree();
         Inspect(null);
         if (_inspectorGrid is not null) DetachOverlay(_inspectorGrid);
         if (_inspectorActions is not null) DetachOverlay(_inspectorActions);

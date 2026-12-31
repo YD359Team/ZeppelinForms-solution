@@ -65,6 +65,7 @@ public partial class Form
 
     internal void AttachTree(UIElement root)
     {
+        if (_inspectorTree is not null && Content is { } content && IsInTree(content, root)) _treeDirty = true;
         Walk(root, element =>
         {
             NameScope.Register(element);
@@ -79,6 +80,7 @@ public partial class Form
 
     internal void DetachTree(UIElement root)
     {
+        if (_inspectorTree is not null && Content is { } content && IsInTree(content, root)) _treeDirty = true;
         Walk(root, element =>
         {
             NameScope.Unregister(element);
@@ -246,6 +248,7 @@ public partial class Form
             Content.Arrange(new Rectangle(Point.Empty, ClientSize));
         }
 
+        RefreshInspectorTree();
         foreach (var overlay in _overlays)
         {
             overlay.Measure(new Size(float.PositiveInfinity, float.PositiveInfinity));

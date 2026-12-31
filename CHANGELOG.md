@@ -45,6 +45,9 @@
 
 ### F12 inspector
 
+- Browse the visual tree, reveal the picked element, filter styled properties
+  by value source and compare measured and arranged sizes after resizing.
+
 - Pick through inspector panels, navigate to the parent and rerun accessibility
   checks without losing the property filter. The report clears on close.
 - Wrap audit messages, trim long names and follow the theme for selection

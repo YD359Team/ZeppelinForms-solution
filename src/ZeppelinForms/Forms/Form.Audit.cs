@@ -79,6 +79,7 @@ public partial class Form
     private void RefreshAudit()
     {
         if (_auditList is null || _auditMarkers is null) return;
+        if (_inspectorTree is not null) _treeDirty = true;
         _auditList.SelectedIndex = -1;
         _auditList.Items.Clear();
         _auditIssues = AccessibilityAudit.Run(this);

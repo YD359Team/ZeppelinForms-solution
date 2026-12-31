@@ -52,6 +52,18 @@ that pick. **Parent** moves to the containing element. **Recheck** refreshes
 the accessibility report after an edit and keeps the property filter.
 Closing the inspector clears its report and selection.
 
+**Tree** opens a visual tree above the properties. Expand a branch to see its
+children, including hidden and disabled controls. Picking a control reveals
+its path. Selecting a node inspects that control. Only realized elements
+appear in virtualized lists. The inspector's own panels are excluded.
+
+The F12 filter accepts a value source before the property name. Try
+`@local Padding`, `@binding`, `@style`, `@theme`, `@control` (control default)
+or `@default` (registered default). Hover over a property name to see the
+declaring type and the source of its value. On taller panels, **Desired**
+shows the measured size, **Actual** shows the arranged size and **On form**
+shows the position relative to the form.
+
 The audit lists what a screen reader or a keyboard user would trip
 over — a control with no name, a picture with no name that isn't hidden as decoration,
 text below the WCAG contrast minimum, a target smaller than 24×24. From code:

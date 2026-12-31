@@ -219,8 +219,12 @@ internal sealed class PropertyGridRow : DecoratedPanel
             ValueSource.Style => "From a style",
             ValueSource.Theme => "From the theme",
             ValueSource.ControlDefault => "The control's default",
+            ValueSource.Default => "The registered default",
             _ => null,
         };
+
+        if (_grid.InspectorMode && Property.StyledProperty is { } styled)
+            source = $"{source} · {styled.OwnerType.Name}.{styled.Name}";
 
         string head = Property.DisplayName is { } shown && shown != Property.Name
             ? $"{shown} ({Property.Name})"
