@@ -174,6 +174,27 @@ public abstract class Graphics
         if (count > 0) DrawLines(edges[..count], color, width);
     }
 
+    /// <summary>Maps an image onto indexed triangles. Each vertex has one normalized
+    /// texture coordinate, with (0, 0) at the top left and (1, 1) at the bottom right.
+    /// Coordinates interpolate linearly in screen space and clamp at the image edges.</summary>
+    /// <exception cref="ArgumentException">Invalid indices or mismatched coordinate count.</exception>
+    /// <exception cref="NotSupportedException">The renderer does not support textured meshes.</exception>
+    public virtual void DrawTexturedTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<Point> textureCoordinates,
+        ReadOnlySpan<int> indices, Image image)
+    {
+        ValidateTexturedTriangles(vertices, textureCoordinates, indices, image);
+        if (!indices.IsEmpty) throw new NotSupportedException("This renderer does not support textured triangles.");
+    }
+
+    internal static void ValidateTexturedTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<Point> textureCoordinates,
+        ReadOnlySpan<int> indices, Image image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        if (textureCoordinates.Length != vertices.Length)
+            throw new ArgumentException("Each vertex needs one texture coordinate.", nameof(textureCoordinates));
+        ValidateTriangles(vertices, indices);
+    }
+
     /// <summary>Draws independent triangles in index order. Each group of three
     /// zero-based indices refers to points in the same vertex span.</summary>
     /// <exception cref="ArgumentException">An incomplete triangle or an invalid vertex index.</exception>

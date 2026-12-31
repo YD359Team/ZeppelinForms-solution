@@ -1506,28 +1506,60 @@ public sealed class SkiaGraphics : Graphics
     [ThreadStatic]
     private static SKPoint[]? _meshPoints;
 
+    [ThreadStatic]
+    private static SKPoint[]? _meshCoordinates;
+
+    public override void DrawTexturedTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<Point> textureCoordinates,
+        ReadOnlySpan<int> indices, Image image)
+    {
+        ValidateTexturedTriangles(vertices, textureCoordinates, indices, image);
+        if (indices.IsEmpty) return;
+
+        using var shader = SKShader.CreateImage(GetOrCreate(image), SKShaderTileMode.Clamp, SKShaderTileMode.Clamp,
+            new SKSamplingOptions(SKFilterMode.Linear));
+        using var paint = new SKPaint { Shader = shader };
+        DrawTriangles(vertices, indices, paint, textureCoordinates, image.Width, image.Height);
+    }
+
     public override void FillTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<int> indices, Color color)
     {
         ValidateTriangles(vertices, indices);
         if (indices.IsEmpty || color.A == 0) return;
 
+        DrawTriangles(vertices, indices, FillPaint(color), default, 0, 0);
+    }
+
+    private void DrawTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<int> indices, SKPaint paint,
+        ReadOnlySpan<Point> textureCoordinates, int width, int height)
+    {
         // Skia indices are 16-bit. Expand large meshes in bounded chunks
         // without narrowing a vertex index or splitting a triangle.
         const int limit = 12288;
         int size = Math.Min(limit, indices.Length);
         if (_meshPoints?.Length != size) _meshPoints = new SKPoint[size];
         SKPoint[] points = _meshPoints;
-        SKPaint paint = FillPaint(color);
+        SKPoint[]? coordinates = null;
+        if (!textureCoordinates.IsEmpty)
+        {
+            if (_meshCoordinates?.Length != size) _meshCoordinates = new SKPoint[size];
+            coordinates = _meshCoordinates;
+        }
         while (!indices.IsEmpty)
         {
             int count = Math.Min(limit, indices.Length);
             if (points.Length != count) points = new SKPoint[count];
+            if (coordinates is not null && coordinates.Length != count) coordinates = new SKPoint[count];
             for (int i = 0; i < count; i++)
             {
                 Point point = vertices[indices[i]];
                 points[i] = new SKPoint(point.X, point.Y);
+                if (coordinates is not null)
+                {
+                    Point uv = textureCoordinates[indices[i]];
+                    coordinates[i] = new SKPoint(uv.X * width, uv.Y * height);
+                }
             }
-            using var mesh = SKVertices.CreateCopy(SKVertexMode.Triangles, points, null, null, null);
+            using var mesh = SKVertices.CreateCopy(SKVertexMode.Triangles, points, coordinates, null, null);
             _canvas.DrawVertices(mesh, SKBlendMode.Modulate, paint);
             indices = indices[count..];
         }

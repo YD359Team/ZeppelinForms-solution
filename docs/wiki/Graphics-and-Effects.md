@@ -30,6 +30,20 @@ g.DrawPoints(vertices, Colors.Black, 5);
 g.FillRectangles([new Rectangle(8, 8, 4, 4), new Rectangle(88, 78, 4, 4)], selection);
 ```
 
+For a projected mesh with an image, supply one UV per vertex. Split a vertex
+at a seam if its faces need different UVs. Both Skia and GLES interpolate
+coordinates in screen space without perspective correction. The top left
+is (0, 0), the bottom right is (1, 1), and sampling clamps at the edges.
+
+```csharp
+ReadOnlySpan<Point> uv = [new(0, 0), new(1, 0), new(1, 1), new(0, 1)];
+g.DrawTexturedTriangles(vertices, uv, [0, 1, 2, 0, 2, 3], texture.Image);
+```
+
+Here `texture` is a `WritableBitmap`. Edits use the same upload cache as
+`DrawImage`. Indices are 32-bit. Headless validates the arguments without
+drawing. Custom renderers must override the method to draw nonempty meshes.
+
 For a mesh editor, project the vertices once and pass the original 16-bit
 triangle indices to `DrawWireframe`. It validates the whole mesh before
 drawing and expands up to 64 faces at a time into independent line pairs.

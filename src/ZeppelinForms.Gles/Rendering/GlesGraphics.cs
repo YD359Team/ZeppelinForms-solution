@@ -954,6 +954,26 @@ internal sealed partial class GlesGraphics : Graphics
 
     #region Paths
 
+    public override void DrawTexturedTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<Point> textureCoordinates,
+        ReadOnlySpan<int> indices, Image image)
+    {
+        ValidateTexturedTriangles(vertices, textureCoordinates, indices, image);
+        if (indices.IsEmpty || _state.Scissor.IsEmpty) return;
+
+        ImageTexture texture = _renderer.Texture(image);
+        EnsureStencil();
+        Span<Vertex> mesh = _renderer.BeginMesh(vertices.Length);
+        float kind = Shaders.Kind(Shaders.ShapeNone, Shaders.PaintImage);
+        Affine transform = _state.Matrix;
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            Point p = transform.Map(vertices[i]);
+            Point uv = textureCoordinates[i];
+            mesh[i] = DeviceVertex(p.X, p.Y, 0xFFFFFFFF, kind, uv.X, uv.Y);
+        }
+        _renderer.DrawMesh(Batch(texture.Id), mesh, indices);
+    }
+
     public override void FillTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<int> indices, Color color)
     {
         ValidateTriangles(vertices, indices);

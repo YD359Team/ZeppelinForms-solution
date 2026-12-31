@@ -68,5 +68,6 @@ override ZeppelinForms.Forms.Controls.Text.RichTextBox.OnPointerCanceled(Zeppeli
 virtual ZeppelinForms.Drawing.Graphics.ApplyTransform(System.Numerics.Matrix3x2 matrix) -> void
 virtual ZeppelinForms.Drawing.Graphics.DrawLines(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> points, ZeppelinForms.Drawing.Primitives.Color color, float width) -> void
 virtual ZeppelinForms.Drawing.Graphics.DrawPoints(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> points, ZeppelinForms.Drawing.Primitives.Color color, float diameter) -> void
+virtual ZeppelinForms.Drawing.Graphics.DrawTexturedTriangles(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> textureCoordinates, System.ReadOnlySpan<int> indices, ZeppelinForms.Drawing.Imaging.Image! image) -> void
 virtual ZeppelinForms.Drawing.Graphics.FillRectangles(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Rectangle> rectangles, ZeppelinForms.Drawing.Primitives.Color color) -> void
 virtual ZeppelinForms.Drawing.Graphics.FillTriangles(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<int> indices, ZeppelinForms.Drawing.Primitives.Color color) -> void

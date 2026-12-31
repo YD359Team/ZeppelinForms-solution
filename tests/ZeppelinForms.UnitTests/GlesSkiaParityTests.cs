@@ -363,6 +363,33 @@ public sealed class GlesSkiaParityTests : IClassFixture<SnapshotFixture>, IClass
     }
 
     [Fact]
+    public void TexturedTrianglesMirrorTheImageAndRespectTheClip()
+    {
+        var bitmap = new WritableBitmap(2, 2);
+        bitmap.UpdatePixels([255, 0, 0, 255, 0, 255, 0, 255,
+            0, 0, 255, 255, 255, 255, 255, 255]);
+        Form form = Form(new Scene(g =>
+        {
+            g.Save();
+            g.Translate(8, 8);
+            g.ClipRect(new Rectangle(2, 0, 14, 16));
+            g.DrawTexturedTriangles([new(0, 0), new(16, 0), new(16, 16), new(0, 16)],
+                [new(1, 0), new(0, 0), new(0, 1), new(1, 1)], [0, 1, 2, 0, 2, 3], bitmap.Image);
+            g.Restore();
+            g.FillRectangle(new Rectangle(30, 4, 8, 8), Ink);
+        }), 64, 40);
+        AssertParity(form, "textured-mesh", maxVisibleRatio: 0.002f);
+        Image frame = _gl.Render(64, 40, g => FormRenderer.Render(form, g));
+        static byte[] Pixel(Image image, int x, int y) =>
+            image.Pixels.AsSpan((y * image.Width + x) * 4, 4).ToArray();
+        Assert.Equal(new byte[] { 0, 255, 0, 255 }, Pixel(frame, 11, 11));
+        Assert.Equal(new byte[] { 255, 0, 0, 255 }, Pixel(frame, 21, 11));
+        Assert.Equal(new byte[] { 0, 0, 255, 255 }, Pixel(frame, 21, 21));
+        Assert.NotEqual(new byte[] { 0, 255, 0, 255 }, Pixel(frame, 9, 11));
+        Assert.Equal(Ink.R, frame.Pixels[(8 * 64 + 34) * 4]);
+    }
+
+    [Fact]
     public void IndexedTrianglesRespectClipAndLeaveTheNextQuadIntact()
     {
         Point[] points = new Point[65537];

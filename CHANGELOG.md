@@ -9,6 +9,11 @@
   `UndoTextByteLimit = long.MaxValue` to restore unrestricted history.
   A single edit above the byte limit applies and clears history.
 
+### Graphics
+
+- Map images onto projected triangles with normalized UV coordinates in
+  Skia and GLES. The drawing canvas demo overlays wireframe edges on a texture.
+
 ### NativeAOT
 
 - Generate the Win32 OLE drop target and data object wrappers at build time.
