@@ -19,6 +19,7 @@
 - Keep the property grid and audit list apart when the form shrinks.
   Draw the selection underneath the cards and keep the label inside the window.
   Closing the inspector releases the inspected element.
+- Reserve room for the scrollbar beside property editors and shrink the audit list for short reports.
 - Wrap vector and spacing fields when the value column is too narrow.
 
 ### TreeDataGrid

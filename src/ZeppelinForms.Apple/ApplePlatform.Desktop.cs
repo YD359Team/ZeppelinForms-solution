@@ -40,7 +40,6 @@ public sealed partial class ApplePlatform
                 Title = Content.Title ?? string.Empty,
                 ContentView = host.View,
                 AcceptsMouseMovedEvents = true,
-                ReleasedWhenClosed = false,
             };
             _native.DidBecomeKey += BecameKey;
             _native.DidResignKey += ResignedKey;

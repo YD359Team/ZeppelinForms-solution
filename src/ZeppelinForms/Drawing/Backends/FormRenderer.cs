@@ -153,6 +153,9 @@ public static class FormRenderer
         float height = text.Height + 6f;
         if (width <= 0 || height > form.ClientSize.Height) return;
         float y = bounds.Y >= height + 4f ? bounds.Y - height - 4f : bounds.Bottom + 4f;
+        // A full-height element has no room above or below. Put its label
+        // inside the upper edge, clear of the audit card at the bottom.
+        if (y + height > form.ClientSize.Height) y = Math.Max(4f, bounds.Y + 4f);
         var chip = new Rectangle(
             new Point(Math.Clamp(bounds.X, 0, form.ClientSize.Width - width),
                 Math.Clamp(y, 0, form.ClientSize.Height - height)),

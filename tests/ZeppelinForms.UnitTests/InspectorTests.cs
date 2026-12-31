@@ -13,7 +13,7 @@ public class InspectorTests
     [Fact]
     public void InspectorCardsFollowTheClientAreaAndClearSelectionOnClose()
     {
-        var form = new Form { Size = new Size(800, 600), Content = new Button { Docking = ZeppelinForms.Forms.Enums.Dock.Fill } };
+        var form = new Form { Size = new Size(800, 600), Content = new Button { Text = "Library", Docking = ZeppelinForms.Forms.Enums.Dock.Fill } };
         var window = new HeadlessPlatform().CreateWindow(form);
         try
         {
@@ -24,6 +24,8 @@ public class InspectorTests
             var grid = Assert.Single(form.Overlays.OfType<PropertyGrid>());
             var audit = Assert.Single(form.Overlays.OfType<ListBox>());
             Assert.Same(form.Content, form.InspectedElement);
+            Assert.Empty(form.AccessibilityIssues);
+            Assert.True(audit.Size.Height <= 48f);
             Assert.True(audit.Position.X + audit.Size.Width < grid.Position.X);
             form.ClientSize = new Size(300, 240);
             form.UpdateLayout();

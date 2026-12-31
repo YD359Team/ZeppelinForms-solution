@@ -241,6 +241,7 @@ public partial class PropertyGrid : DecoratedPanel
             Orientation = Orientation.Vertical,
             CrossAxisAlignment = CrossAxisAlignment.Stretch,
             OverflowY = Overflow.Auto,
+            ScrollBarMode = ScrollBarMode.Inline,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };

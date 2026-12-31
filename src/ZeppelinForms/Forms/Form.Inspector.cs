@@ -34,7 +34,8 @@ public partial class Form
         float width = Math.Max(0, ClientSize.Width - 2 * gap);
         float height = Math.Max(0, ClientSize.Height - 2 * gap);
         bool stacked = width < InspectorWidth + 200 + gap;
-        float auditHeight = Math.Min(AuditListHeight, height * (stacked ? 0.26f : 0.4f));
+        float requestedHeight = Math.Min(AuditListHeight, 12f + 32f * Math.Max(1, _auditIssues.Count));
+        float auditHeight = Math.Min(requestedHeight, height * (stacked ? 0.26f : 0.4f));
         float gridWidth = Math.Min(InspectorWidth, width);
         float gridHeight = stacked ? Math.Max(0, height - auditHeight - gap) : height;
         _inspectorGrid.Size = new Size(gridWidth, gridHeight);
