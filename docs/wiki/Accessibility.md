@@ -46,7 +46,13 @@ var status = new Label { LiveSetting = AccessibilityLiveSetting.Polite };   // c
 
 ### The audit
 
-F12 opens the inspector; its audit lists what a screen reader or a keyboard user would trip
+F12 toggles the inspector. Click a control to inspect it. Use **Pick** to hide
+the panels for one selection, including controls underneath them. Escape cancels
+that pick. **Parent** moves to the containing element. **Recheck** refreshes
+the accessibility report after an edit and keeps the property filter.
+Closing the inspector clears its report and selection.
+
+The audit lists what a screen reader or a keyboard user would trip
 over — a control with no name, a picture with no name that isn't hidden as decoration,
 text below the WCAG contrast minimum, a target smaller than 24×24. From code:
 

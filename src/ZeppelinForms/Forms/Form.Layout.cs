@@ -125,7 +125,7 @@ public partial class Form
         // that happens on every mouse move and would wipe out the inspector's
         // selection along with it
         if (InspectedElement is not null && IsInTree(root, InspectedElement))
-            InspectedElement = null;
+            Inspect(null);
 
         // the element whose tooltip is waited for or shown left: the tooltip goes too,
         // or it would hang over the place the element was until the pointer moved

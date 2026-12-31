@@ -45,6 +45,10 @@
 
 ### F12 inspector
 
+- Pick through inspector panels, navigate to the parent and rerun accessibility
+  checks without losing the property filter. The report clears on close.
+- Wrap audit messages, trim long names and follow the theme for selection
+  spacing and issue outlines. Holding F12 no longer toggles repeatedly.
 - Give long property names more room on desktop and stretch color pickers across the value column.
 - Keep the property grid and audit list apart when the form shrinks.
   Draw the selection underneath the cards and keep the label inside the window.

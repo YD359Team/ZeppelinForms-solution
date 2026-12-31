@@ -506,6 +506,7 @@ public partial class Form : IDisposable
         _clock?.Dispose();
 
         _flyouts.Clear();
+        if (IsInspectorEnabled) CloseInspector();
         _overlays.Clear();
         _toasts.Clear();
 

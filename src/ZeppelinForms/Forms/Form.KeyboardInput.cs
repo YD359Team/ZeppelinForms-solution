@@ -53,7 +53,13 @@ public partial class Form
 
         if (key == Key.F12 || (key == Key.I && modifiers.HasFlag(KeyModifiers.Control) && modifiers.HasFlag(KeyModifiers.Shift)))
         {
-            ToggleInspector();
+            if (!isRepeat) ToggleInspector();
+            return;
+        }
+
+        if (_picking && key == Key.Escape)
+        {
+            SetPicking(false);
             return;
         }
 

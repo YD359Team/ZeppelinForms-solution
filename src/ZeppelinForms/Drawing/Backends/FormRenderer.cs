@@ -1,6 +1,7 @@
 ﻿using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms;
 using ZeppelinForms.Forms.Controls.Base;
+using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Forms.Enums;
 using ZeppelinForms.Headless;
 using ZeppelinForms.Theming;
@@ -128,8 +129,8 @@ public static class FormRenderer
             new Point(bounds.X - margin.Left, bounds.Y - margin.Top),
             new Size(bounds.Width + margin.Horizontal, bounds.Height + margin.Vertical));
 
-        Color marginTint = new(70, 0xF5, 0x9E, 0x0B);
-        Color paddingTint = new(70, 0x22, 0xC5, 0x5E);
+        Color marginTint = colors.Warning.WithA(70);
+        Color paddingTint = colors.Success.WithA(70);
         Color contentTint = colors.Accent.WithA(40);
 
         Band(g, outer, bounds, marginTint);
@@ -144,9 +145,15 @@ public static class FormRenderer
 
         // a chip with the type, the name and the size, in the theme's accent
         string name = string.IsNullOrEmpty(target.Name) ? string.Empty : $" #{target.Name}";
-        string info = $"{target.GetType().Name}{name}  {bounds.Width:0} × {bounds.Height:0}";
-
         Font font = Font.Default.WithSize(Math.Max(10f, Font.Default.Size - 2f));
+        string dimensions = $"  {bounds.Width:0} × {bounds.Height:0}";
+        float room = form.ClientSize.Width - 14f;
+        if (room <= 0) return;
+        float remaining = room - TextMeasurer.Current.MeasureText(dimensions, font).Width;
+        string caption = target.GetType().Name + name;
+        string info = remaining >= 44f
+            ? TextWrapper.Ellipsize(caption, remaining, font, atWord: false) + dimensions
+            : TextWrapper.Ellipsize(caption, room, font, atWord: false);
         Size text = TextMeasurer.Current.MeasureText(info, font);
 
         float width = Math.Min(text.Width + 14f, form.ClientSize.Width);

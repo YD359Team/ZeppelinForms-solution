@@ -222,6 +222,8 @@ public partial class PropertyGrid : DecoratedPanel
 
         _title = new Label
         {
+            TextTrimming = TextTrimming.WordEllipsis,
+            MaxLines = 1,
             HorizontalContentAlign = HorizontalContentAlignment.Left,
             VerticalContentAlign = VerticalContentAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Stretch,
