@@ -13,6 +13,14 @@ public sealed partial class ApplePlatform
     /// thread after NSApplication starts. The application owns the event loop.</summary>
     public static ApplePlatform CreateDesktop() => new() { _desktopWindows = [] };
 
+    /// <summary>The AppKit window owned by this desktop platform for the form,
+    /// or null for a closed, embedded or unrelated form.</summary>
+    public NSWindow? GetNativeWindow(Form form)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        return _desktopWindows?.FirstOrDefault(window => ReferenceEquals(window.Content, form))?.NativeWindow;
+    }
+
     private IPlatformWindow CreateDesktopWindow(Form form)
     {
         // Each window needs independent capture, tracking, keyboard and timer state.
@@ -28,6 +36,7 @@ public sealed partial class ApplePlatform
     {
         private ApplePlatform? _desktop;
         private NSWindow? _native;
+        internal NSWindow? NativeWindow => _native;
 
         internal void BindDesktop(ApplePlatform desktop)
         {

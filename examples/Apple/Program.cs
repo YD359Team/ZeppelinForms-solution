@@ -85,15 +85,19 @@ internal sealed class Demo
 
                     CheckKeyboard(editor, button);
 #if !IOS
-                    var original = Platform.View.Window;
+                    var original = Platform.GetNativeWindow(form);
                     var second = new Form { Title = "Second" };
                     var secondary = Platform.CreateWindow(second);
                     secondary.Show();
-                    if (original is null || Platform.View.Window != original ||
-                        !NSApplication.SharedApplication.Windows.Any(w => w.Title == "Second" && w != original))
+                    var other = Platform.GetNativeWindow(second);
+                    if (original is null || other is null || other == original ||
+                        other.Title != "Second" || !other.IsVisible || Platform.View.Window != original)
                         throw new InvalidOperationException("The forms did not get independent windows.");
+                    other.Close();
                     secondary.Close();
-                    if (closed != 0) throw new InvalidOperationException("Closing a secondary window closed the main form.");
+                    if (closed != 0 || Platform.GetNativeWindow(second) is not null ||
+                        Platform.GetNativeWindow(form) != original)
+                        throw new InvalidOperationException("Closing a secondary window affected the wrong form.");
 #endif
                     Platform.Exit();
                     Platform.Exit();

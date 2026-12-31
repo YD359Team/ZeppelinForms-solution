@@ -9,6 +9,9 @@ var platform = ApplePlatform.CreateDesktop();
 new App(platform) { MainForm = new Form { Title = "Library" } }.Run();
 ```
 
+Use `platform.GetNativeWindow(form)` for AppKit integration while a desktop
+form is open. It returns null after closing and for embedded views.
+
 The default constructor continues to embed one form in an AppKit or UIKit view.
 In embedded mode the application owns both the native window and event loop.
 
