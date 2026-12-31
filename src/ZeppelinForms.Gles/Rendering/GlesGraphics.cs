@@ -963,6 +963,21 @@ internal sealed partial class GlesGraphics : Graphics
         DrawTriangles(vertices, indices, textureCoordinates, _renderer.Texture(image).Id, 0xFFFFFFFF);
     }
 
+    public override void DrawTexturedTriangles16(ReadOnlySpan<Point> vertices, ReadOnlySpan<Point> textureCoordinates,
+        ReadOnlySpan<ushort> indices, Image image)
+    {
+        ValidateTexturedTriangles(vertices, textureCoordinates, indices, image);
+        if (indices.IsEmpty || _state.Scissor.IsEmpty) return;
+
+        // WebGL2 reserves the largest index for fixed primitive restart.
+        if (vertices.Length > ushort.MaxValue && indices.Contains(ushort.MaxValue))
+        {
+            base.DrawTexturedTriangles16(vertices, textureCoordinates, indices, image);
+            return;
+        }
+        DrawTriangles(vertices, indices, textureCoordinates, _renderer.Texture(image).Id, 0xFFFFFFFF);
+    }
+
     public override void FillTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<int> indices, Color color)
     {
         ValidateTriangles(vertices, indices);
@@ -971,8 +986,8 @@ internal sealed partial class GlesGraphics : Graphics
         DrawTriangles(vertices, indices, default, 0, Premultiply(color));
     }
 
-    private void DrawTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<int> indices,
-        ReadOnlySpan<Point> textureCoordinates, uint texture, uint packed)
+    private void DrawTriangles<T>(ReadOnlySpan<Point> vertices, ReadOnlySpan<T> indices,
+        ReadOnlySpan<Point> textureCoordinates, uint texture, uint packed) where T : unmanaged
     {
         EnsureStencil();
         Span<Vertex> mesh = _renderer.BeginMesh(vertices.Length);

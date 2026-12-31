@@ -147,12 +147,7 @@ public abstract class Graphics
     public void DrawWireframe(ReadOnlySpan<Point> vertices, ReadOnlySpan<ushort> indices, Color color, float width)
     {
         if (indices.IsEmpty) return;
-        if (indices.Length % 3 != 0)
-            throw new ArgumentException("Each triangle needs three indices.", nameof(indices));
-
-        foreach (ushort index in indices)
-            if (index >= vertices.Length)
-                throw new ArgumentException("An index is outside the vertex span.", nameof(indices));
+        ValidateTriangles(vertices, indices);
 
         // 64 faces fill three Skia batches. DrawLines also keeps the backend's
         // transform, line cap and clipping rules for a single segment.
@@ -184,6 +179,44 @@ public abstract class Graphics
     {
         ValidateTexturedTriangles(vertices, textureCoordinates, indices, image);
         if (!indices.IsEmpty) throw new NotSupportedException("This renderer does not support textured triangles.");
+    }
+
+    /// <summary>Draw textured triangles from the same 16-bit faces as DrawWireframe.
+    /// Custom renderers can use their 32-bit implementation as a fallback.</summary>
+    public virtual void DrawTexturedTriangles16(ReadOnlySpan<Point> vertices, ReadOnlySpan<Point> textureCoordinates,
+        ReadOnlySpan<ushort> indices, Image image)
+    {
+        ValidateTexturedTriangles(vertices, textureCoordinates, indices, image);
+        if (indices.IsEmpty) return;
+        int[] expanded = ArrayPool<int>.Shared.Rent(indices.Length);
+        try
+        {
+            for (int i = 0; i < indices.Length; i++) expanded[i] = indices[i];
+            DrawTexturedTriangles(vertices, textureCoordinates, expanded.AsSpan(0, indices.Length), image);
+        }
+        finally
+        {
+            ArrayPool<int>.Shared.Return(expanded);
+        }
+    }
+
+    private static void ValidateTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<ushort> indices)
+    {
+        if (indices.Length % 3 != 0)
+            throw new ArgumentException("Each triangle needs three indices.", nameof(indices));
+
+        foreach (ushort index in indices)
+            if (index >= vertices.Length)
+                throw new ArgumentException("An index is outside the vertex span.", nameof(indices));
+    }
+
+    internal static void ValidateTexturedTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<Point> textureCoordinates,
+        ReadOnlySpan<ushort> indices, Image image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        if (textureCoordinates.Length != vertices.Length)
+            throw new ArgumentException("Each vertex needs one texture coordinate.", nameof(textureCoordinates));
+        ValidateTriangles(vertices, indices);
     }
 
     internal static void ValidateTexturedTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<Point> textureCoordinates,

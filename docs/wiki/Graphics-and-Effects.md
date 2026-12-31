@@ -41,7 +41,10 @@ g.DrawTexturedTriangles(vertices, uv, [0, 1, 2, 0, 2, 3], texture.Image);
 ```
 
 Here `texture` is a `WritableBitmap`. Edits use the same upload cache as
-`DrawImage`. Indices are 32-bit. Headless validates the arguments without
+`DrawImage`. Use `DrawTexturedTriangles` with 32-bit indices or
+`DrawTexturedTriangles16(vertices, uv, faces, texture.Image)` to share a
+16-bit index buffer with `DrawWireframe`. GLES uploads short indices directly
+unless the mesh uses vertex 65535, reserved for primitive restart in WebGL2. Headless validates the arguments without
 drawing. Custom renderers must override the method to draw nonempty meshes.
 
 For a mesh editor, project the vertices once and pass the original 16-bit

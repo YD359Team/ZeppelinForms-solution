@@ -27,6 +27,31 @@ public class GraphicsBatchTests
     }
 
     [Fact]
+    public void ShortFacesValidateBeforePaintingAndAcceptTheLargestVertex()
+    {
+        using var bitmap = new SKBitmap(16, 16);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(SKColors.White);
+        var g = new SkiaGraphics(canvas);
+        var texture = new WritableBitmap(1, 1);
+        texture.UpdatePixels([255, 0, 0, 255]);
+        var points = new Point[65536];
+        points[1] = new(16, 0);
+        points[65535] = new(0, 16);
+        Point[] uv = new Point[points.Length];
+        uv[1] = new(1, 0);
+        uv[65535] = new(0, 1);
+        Assert.Throws<ArgumentException>("indices", () =>
+            g.DrawTexturedTriangles16(points, uv, [0, 1, 65535, 0], texture.Image));
+        Assert.Throws<ArgumentException>("indices", () =>
+            g.DrawTexturedTriangles16(points.AsSpan(0, 3), uv.AsSpan(0, 3), [0, 1, 2, 0, 1, 3], texture.Image));
+        Assert.Equal(SKColors.White, bitmap.GetPixel(2, 2));
+        g.DrawTexturedTriangles16(points, uv, [0, 1, 65535], texture.Image);
+        canvas.Flush();
+        Assert.Equal(SKColors.Red, bitmap.GetPixel(2, 2));
+    }
+
+    [Fact]
     public void TexturedTrianglesValidateEveryFaceBeforePaintingAndKeepTheLastChunk()
     {
         using var bitmap = new SKBitmap(16, 16);

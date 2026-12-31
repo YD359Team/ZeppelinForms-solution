@@ -11,6 +11,9 @@
 
 ### Graphics
 
+- Share 16-bit indices between textured meshes and wireframes. Skia reuses
+  the last partial batch across frames.
+
 - Map images onto projected triangles with normalized UV coordinates in
   Skia and GLES. The drawing canvas demo overlays wireframe edges on a texture.
 

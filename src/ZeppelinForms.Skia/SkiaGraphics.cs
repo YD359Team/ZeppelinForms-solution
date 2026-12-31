@@ -1509,10 +1509,30 @@ public sealed class SkiaGraphics : Graphics
     [ThreadStatic]
     private static SKPoint[]? _meshCoordinates;
 
+    // Keep the short final batch separate from the full-size buffers. Otherwise
+    // every frame allocates a new pair of arrays for the same mesh tail.
+    [ThreadStatic]
+    private static SKPoint[]? _tailPoints;
+    [ThreadStatic]
+    private static SKPoint[]? _tailCoordinates;
+
+    public override void DrawTexturedTriangles16(ReadOnlySpan<Point> vertices, ReadOnlySpan<Point> textureCoordinates,
+        ReadOnlySpan<ushort> indices, Image image)
+    {
+        ValidateTexturedTriangles(vertices, textureCoordinates, indices, image);
+        DrawTexture(vertices, textureCoordinates, indices, image);
+    }
+
     public override void DrawTexturedTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<Point> textureCoordinates,
         ReadOnlySpan<int> indices, Image image)
     {
         ValidateTexturedTriangles(vertices, textureCoordinates, indices, image);
+        DrawTexture(vertices, textureCoordinates, indices, image);
+    }
+
+    private void DrawTexture<T>(ReadOnlySpan<Point> vertices, ReadOnlySpan<Point> textureCoordinates,
+        ReadOnlySpan<T> indices, Image image) where T : unmanaged, System.Numerics.IBinaryInteger<T>
+    {
         if (indices.IsEmpty) return;
 
         using var shader = SKShader.CreateImage(GetOrCreate(image), SKShaderTileMode.Clamp, SKShaderTileMode.Clamp,
@@ -1529,8 +1549,8 @@ public sealed class SkiaGraphics : Graphics
         DrawTriangles(vertices, indices, FillPaint(color), default, 0, 0);
     }
 
-    private void DrawTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<int> indices, SKPaint paint,
-        ReadOnlySpan<Point> textureCoordinates, int width, int height)
+    private void DrawTriangles<T>(ReadOnlySpan<Point> vertices, ReadOnlySpan<T> indices, SKPaint paint,
+        ReadOnlySpan<Point> textureCoordinates, int width, int height) where T : unmanaged, System.Numerics.IBinaryInteger<T>
     {
         // Skia indices are 16-bit. Expand large meshes in bounded chunks
         // without narrowing a vertex index or splitting a triangle.
@@ -1547,15 +1567,24 @@ public sealed class SkiaGraphics : Graphics
         while (!indices.IsEmpty)
         {
             int count = Math.Min(limit, indices.Length);
-            if (points.Length != count) points = new SKPoint[count];
-            if (coordinates is not null && coordinates.Length != count) coordinates = new SKPoint[count];
+            if (points.Length != count)
+            {
+                if (_tailPoints?.Length != count) _tailPoints = new SKPoint[count];
+                points = _tailPoints;
+                if (coordinates is not null)
+                {
+                    if (_tailCoordinates?.Length != count) _tailCoordinates = new SKPoint[count];
+                    coordinates = _tailCoordinates;
+                }
+            }
             for (int i = 0; i < count; i++)
             {
-                Point point = vertices[indices[i]];
+                int index = int.CreateTruncating(indices[i]);
+                Point point = vertices[index];
                 points[i] = new SKPoint(point.X, point.Y);
                 if (coordinates is not null)
                 {
-                    Point uv = textureCoordinates[indices[i]];
+                    Point uv = textureCoordinates[index];
                     coordinates[i] = new SKPoint(uv.X * width, uv.Y * height);
                 }
             }

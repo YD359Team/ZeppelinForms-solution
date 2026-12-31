@@ -49,8 +49,9 @@ internal static class DrawingCanvasPage
             ReadOnlySpan<Point> mesh = [new(x0, y0), new(x0 + 60, y0 + 8),
                 new(x0 + 52, y0 + 54), new(x0 + 5, y0 + 46)];
             ReadOnlySpan<Point> uv = [new(0, 0), new(1, 0), new(1, 1), new(0, 1)];
-            e.Graphics.DrawTexturedTriangles(mesh, uv, [0, 1, 2, 0, 2, 3], texture.Image);
-            e.Graphics.DrawWireframe(mesh, [0, 1, 2, 0, 2, 3], colors.Text, 1);
+            ReadOnlySpan<ushort> faces = [0, 1, 2, 0, 2, 3];
+            e.Graphics.DrawTexturedTriangles16(mesh, uv, faces, texture.Image);
+            e.Graphics.DrawWireframe(mesh, faces, colors.Text, 1);
             e.Graphics.DrawPolyline(points, colors.Accent, 2);
             e.Graphics.DrawPoints(points, colors.Accent, 4);
             if (panel.IsChecked)

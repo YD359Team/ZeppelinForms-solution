@@ -362,8 +362,10 @@ public sealed class GlesSkiaParityTests : IClassFixture<SnapshotFixture>, IClass
         AssertParity(form, "local-transform", maxVisibleRatio: 0.002f);
     }
 
-    [Fact]
-    public void TexturedTrianglesMirrorTheImageAndRespectTheClip()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TexturedTrianglesMirrorTheImageAndRespectTheClip(bool shortIndices)
     {
         var bitmap = new WritableBitmap(2, 2);
         bitmap.UpdatePixels([255, 0, 0, 255, 0, 255, 0, 255,
@@ -373,8 +375,12 @@ public sealed class GlesSkiaParityTests : IClassFixture<SnapshotFixture>, IClass
             g.Save();
             g.Translate(8, 8);
             g.ClipRect(new Rectangle(2, 0, 14, 16));
-            g.DrawTexturedTriangles([new(0, 0), new(16, 0), new(16, 16), new(0, 16)],
-                [new(1, 0), new(0, 0), new(0, 1), new(1, 1)], [0, 1, 2, 0, 2, 3], bitmap.Image);
+            ReadOnlySpan<Point> points = [new(0, 0), new(16, 0), new(16, 16), new(0, 16)];
+            ReadOnlySpan<Point> uv = [new(1, 0), new(0, 0), new(0, 1), new(1, 1)];
+            if (shortIndices)
+                g.DrawTexturedTriangles16(points, uv, [0, 1, 2, 0, 2, 3], bitmap.Image);
+            else
+                g.DrawTexturedTriangles(points, uv, [0, 1, 2, 0, 2, 3], bitmap.Image);
             g.Restore();
             g.FillRectangle(new Rectangle(30, 4, 8, 8), Ink);
         }), 64, 40);

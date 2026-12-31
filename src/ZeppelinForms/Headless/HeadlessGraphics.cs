@@ -126,6 +126,10 @@ public class HeadlessGraphics : Graphics
         ReadOnlySpan<int> indices, Image image) =>
         ValidateTexturedTriangles(vertices, textureCoordinates, indices, image);
 
+    public override void DrawTexturedTriangles16(ReadOnlySpan<Point> vertices, ReadOnlySpan<Point> textureCoordinates,
+        ReadOnlySpan<ushort> indices, Image image) =>
+        ValidateTexturedTriangles(vertices, textureCoordinates, indices, image);
+
     public override void FillPolygon(ReadOnlySpan<Point> points, Color color)
     {
     }
