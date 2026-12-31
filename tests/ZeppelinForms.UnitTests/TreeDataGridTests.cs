@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using Xunit;
 using ZeppelinForms.Drawing;
 using ZeppelinForms.Drawing.Primitives;
@@ -225,6 +226,61 @@ public class TreeDataGridTests
 
         HeadlessInput.PressKey(form, Key.Left);
         Assert.False(grid.NodeAt(0)!.IsExpanded);
+    }
+
+    [Fact]
+    public void OpeningAndClosingASortedBranchPublishesOnlyItsVisibleRange()
+    {
+        var (form, grid) = Show(Entries(out _, out _, out _, out Entry readme));
+        try
+        {
+            grid.SortBy(1, descending: true);
+            grid.SelectedIndex = 1;
+            var parent = grid.NodeAt(0)!;
+            List<NotifyCollectionChangedEventArgs> changes = [];
+            grid.Items.CollectionChanged += (_, e) => changes.Add(e);
+
+            parent.Expand();
+            var added = Assert.Single(changes);
+            Assert.Equal(NotifyCollectionChangedAction.Add, added.Action);
+            Assert.Equal(1, added.NewStartingIndex);
+            Assert.Equal(2, added.NewItems!.Count);
+            Assert.Equal(["src", "b.cs", "a.cs", "readme"], Rows(grid));
+            Assert.Same(readme, grid.SelectedItem);
+            Assert.Equal(3, grid.SelectedIndex);
+
+            changes.Clear();
+            parent.Collapse();
+            var removed = Assert.Single(changes);
+            Assert.Equal(NotifyCollectionChangedAction.Remove, removed.Action);
+            Assert.Equal(1, removed.OldStartingIndex);
+            Assert.Equal(2, removed.OldItems!.Count);
+            Assert.Equal(["src", "readme"], Rows(grid));
+            Assert.Same(readme, grid.SelectedItem);
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
+    public void ExpandingAHiddenBranchDoesNotPublishRowsUntilItsParentOpens()
+    {
+        var grid = new TreeDataGrid();
+        var parent = new TreeNode("parent");
+        var child = new TreeNode("child");
+        child.Children.Add(new TreeNode("grandchild"));
+        parent.Children.Add(child);
+        grid.Nodes.Add(parent);
+        grid.Nodes.Add(new TreeNode("tail"));
+        int notifications = 0;
+        grid.Items.CollectionChanged += (_, _) => notifications++;
+
+        child.Expand();
+        Assert.Equal(0, notifications);
+        parent.Expand();
+        Assert.Equal(["parent", "child", "grandchild", "tail"], grid.Items.Cast<string>());
+        parent.Collapse();
+        Assert.Equal(["parent", "tail"], grid.Items.Cast<string>());
+        Assert.Equal(2, notifications);
     }
 
     [Fact]

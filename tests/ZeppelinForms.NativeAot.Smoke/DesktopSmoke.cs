@@ -17,7 +17,16 @@ internal static class DesktopSmoke
         var platform = new DesktopPlatform();
         var form = new Form { Title = "NativeAOT", Size = new Size(480, 320) };
         int shown = 0, closed = 0;
-        form.Shown += (_, _) => shown++;
+        form.Shown += (_, _) =>
+        {
+            shown++;
+#if ZF_WIN32
+            // Register, revoke and register again. Closing revokes the final target.
+            form.AllowDrop = true;
+            form.AllowDrop = false;
+            form.AllowDrop = true;
+#endif
+        };
         form.Closed += (_, _) => closed++;
         var probe = new PaintProbe(form) { Docking = Dock.Fill };
         form.Content = probe;

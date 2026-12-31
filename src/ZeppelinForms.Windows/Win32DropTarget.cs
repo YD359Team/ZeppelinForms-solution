@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms;
 using ZeppelinForms.Input.DragDrop;
@@ -15,10 +16,11 @@ namespace ZeppelinForms.Windows;
 /// <remarks>
 /// [ComVisible] used to sit inside this documentation comment as text, so it was
 /// never applied: drops worked only because the assembly is COM-visible by default.
+/// The generated COM wrapper now supplies the IDropTarget vtable for both
+/// JIT and NativeAOT without asking the runtime to discover its members.
 /// </remarks>
-[ComVisible(true)]
-[ClassInterface(ClassInterfaceType.None)]
-internal sealed class Win32DropTarget(Form form, Func<Point, Point> toClient) : IDropTarget
+[GeneratedComClass]
+internal sealed partial class Win32DropTarget(Form form, Func<Point, Point> toClient) : IDropTarget
 {
     private DragDropData _data = new();
 

@@ -59,6 +59,7 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
     {
         _root.Changed += OnTreeChanged;
         _root.Expanding += OnNodeExpanding;
+        _root.ExpansionChanged += OnExpansionChanged;
 
         // the records are the tree's: a write from outside throws, as with a data source
         ((ItemCollection)Items).IsBound = true;
@@ -218,6 +219,60 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
         Flatten();
     }
 
+    private void OnExpansionChanged(TreeNode node)
+    {
+        if (_updateDepth > 0)
+        {
+            _rebuildPending = true;
+            return;
+        }
+
+        int row = RowOf(node);
+        if (row < 0) return;
+
+        int start = row + 1;
+        var items = (ItemCollection)Items;
+        bool previous = _flattening;
+        _flattening = true;
+        try
+        {
+            if (node.IsExpanded)
+            {
+                // A lazy loader can have rebuilt the rows in EndUpdate already.
+                if (start < _rows.Count && ReferenceEquals(_rows[start].Parent, node)) return;
+                List<TreeNode> added = [];
+                AppendDescendants(node, added);
+                if (added.Count == 0) return;
+                _rows.InsertRange(start, added);
+                object[] records = new object[added.Count];
+                for (int i = 0; i < records.Length; i++)
+                    records[i] = added[i].Content ?? added[i];
+                items.InsertRows(start, records);
+            }
+            else
+            {
+                // The old rows are in preorder. Count pending children instead
+                // of walking the parent chain for every row in a deep branch.
+                int remaining = node.Children.Count;
+                int end = start;
+                while (remaining > 0 && end < _rows.Count)
+                {
+                    TreeNode child = _rows[end++];
+                    remaining--;
+                    if (child.IsExpanded) remaining += child.Children.Count;
+                }
+                if (end == start) return;
+                _rows.RemoveRange(start, end - start);
+                items.RemoveRows(start, end - start);
+            }
+        }
+        finally
+        {
+            _flattening = previous;
+            InvalidateVisual();
+        }
+    }
+
     private void OnNodeExpanding(TreeNode node)
     {
         if (NodeExpanding is null && _itemsSource is null) return;
@@ -240,19 +295,7 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
     private void Flatten()
     {
         _rows.Clear();
-
-        Comparer<TreeNode>? order = SiblingOrder();
-        Stack<TreeNode> pending = new();
-
-        PushChildren(_root, pending, order);
-
-        while (pending.Count > 0)
-        {
-            TreeNode node = pending.Pop();
-            _rows.Add(node);
-
-            if (node.IsExpanded) PushChildren(node, pending, order);
-        }
+        AppendDescendants(_root, _rows);
 
         object[] records = new object[_rows.Count];
 
@@ -268,6 +311,19 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
         finally
         {
             _flattening = false;
+        }
+    }
+
+    private void AppendDescendants(TreeNode parent, List<TreeNode> rows)
+    {
+        Comparer<TreeNode>? order = SiblingOrder();
+        Stack<TreeNode> pending = new();
+        PushChildren(parent, pending, order);
+        while (pending.Count > 0)
+        {
+            TreeNode node = pending.Pop();
+            rows.Add(node);
+            if (node.IsExpanded) PushChildren(node, pending, order);
         }
     }
 

@@ -2,6 +2,11 @@
 
 ## [0.23.0] — The Library of Alexandria
 
+### NativeAOT
+
+- Generate the Win32 OLE drop target and data object wrappers at build time.
+  Desktop smoke tests now open, paint and close actual Win32 and X11 windows.
+
 ### Browser and text editing
 
 - Carry fractional trackpad movement across wheel events on both axes.
@@ -25,6 +30,7 @@
 
 ### TreeDataGrid
 
+- Opening or closing a loaded branch inserts or removes its visible rows in one range notification.
 - Refresh rows when a node receives a replacement record. Right Arrow
   follows the first visible child after sorting.
 - Include the expander and indentation when sizing tree columns automatically.

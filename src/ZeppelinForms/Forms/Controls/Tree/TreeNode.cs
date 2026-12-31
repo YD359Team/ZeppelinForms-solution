@@ -146,7 +146,8 @@ public sealed class TreeNode : INotifyPropertyChanged
             // gets them into the very rebuild the expansion makes
             if (value) RaiseExpanding();
 
-            RaiseChanged(TreeChangeKind.Structure);
+            if (Root.ExpansionChanged is { } update) update(this);
+            else RaiseChanged(TreeChangeKind.Structure);
             Notify(s_isExpanded);
         }
     }
@@ -205,6 +206,10 @@ public sealed class TreeNode : INotifyPropertyChanged
     /// <summary>A node of the subtree is being expanded — raised at the root,
     /// as <see cref="Changed"/> is.</summary>
     internal event Action<TreeNode>? Expanding;
+
+    // A grid can splice a visible branch when only the expansion flag changed.
+    // Other tree hosts continue to receive the usual structure notification.
+    internal event Action<TreeNode>? ExpansionChanged;
 
     /// <summary>The children of a node of the subtree changed — raised at the root, as
     /// <see cref="Changed"/> is, with the node and the children added (null — none,
