@@ -11,6 +11,9 @@ internal sealed class GapTextBuffer(string initial)
     private int _gap;
     private int _free;
     private LocalEdit? _local;
+    // Both ranges use source coordinates. Edits before the second range only
+    // change its logical offset, so jumping between two sites never moves the tail.
+    private LocalEdit? _second;
     private const int LocalCapacity = 1024;
 
     // Keep the first few keystrokes off the large object heap. Bound the cost of
@@ -24,7 +27,7 @@ internal sealed class GapTextBuffer(string initial)
         internal int Count;
         internal char[]? Scratch;
 
-        internal int Length => Start + Count + (Source.Length - End);
+        internal int Delta => Count - (End - Start);
 
         internal bool MatchesSource => Count == End - Start &&
             Text.AsSpan(0, Count).SequenceEqual(Source.AsSpan(Start, Count));
@@ -51,7 +54,7 @@ internal sealed class GapTextBuffer(string initial)
         }
     }
 
-    internal int Length => _local?.Length ?? (_storage is null ? _snapshot!.Length : _storage.Length - _free);
+    internal int Length => _local is { } first ? first.Source.Length + first.Delta + (_second?.Delta ?? 0) : (_storage is null ? _snapshot!.Length : _storage.Length - _free);
 
     internal char this[int index]
     {
@@ -61,7 +64,14 @@ internal sealed class GapTextBuffer(string initial)
             {
                 if (index < edit.Start) return edit.Source[index];
                 int offset = index - edit.Start;
-                return offset < edit.Count ? edit.Text[offset] : edit.Source[edit.End + (offset - edit.Count)];
+                if (offset < edit.Count) return edit.Text[offset];
+                index -= edit.Delta;
+                if (_second is { } second && index >= second.Start)
+                {
+                    if (index - second.Start < second.Count) return second.Text[index - second.Start];
+                    index -= second.Delta;
+                }
+                return edit.Source[index];
             }
 
             return _storage is null ? _snapshot![index] : _storage[index < _gap ? index : index + _free];
@@ -70,85 +80,110 @@ internal sealed class GapTextBuffer(string initial)
 
     internal string Snapshot => _snapshot ??= Substring(0, Length);
 
-    private ReadOnlySpan<char> Left => _local is { } edit ? edit.Source.AsSpan(0, edit.Start)
-        : _storage is null ? _snapshot.AsSpan() : _storage.AsSpan(0, _gap);
-    private ReadOnlySpan<char> Middle => _local is { } edit ? edit.Text.AsSpan(0, edit.Count) : default;
-    private ReadOnlySpan<char> Right => _local is { } edit ? edit.Source.AsSpan(edit.End)
-        : _storage.AsSpan(_gap + _free);
+    // Walk the source slices and inserted runs in document order. Empty pieces
+    // are valid at either end and after a deletion.
+    private int PieceCount => _local is null ? 2 : _second is null ? 3 : 5;
 
-    private static ReadOnlySpan<char> Part(ReadOnlySpan<char> piece, int offset, int start, int end) =>
-        piece[Math.Clamp(start - offset, 0, piece.Length)..Math.Clamp(end - offset, 0, piece.Length)];
+    private ReadOnlySpan<char> Piece(int index)
+    {
+        if (_local is not { } first)
+        {
+            if (_storage is null) return index == 0 ? _snapshot.AsSpan() : default;
+            return index == 0 ? _storage.AsSpan(0, _gap) : _storage.AsSpan(_gap + _free);
+        }
+
+        return index switch
+        {
+            0 => first.Source.AsSpan(0, first.Start),
+            1 => first.Text.AsSpan(0, first.Count),
+            2 => first.Source.AsSpan(first.End, (_second?.Start ?? first.Source.Length) - first.End),
+            3 => _second!.Text.AsSpan(0, _second.Count),
+            _ => first.Source.AsSpan(_second!.End),
+        };
+    }
 
     internal string Substring(int start, int length)
     {
         if (length == 0) return string.Empty;
         if (_snapshot is not null) return _snapshot.Substring(start, length);
-        int end = start + length;
-        return string.Concat(Part(Left, 0, start, end), Part(Middle, Left.Length, start, end),
-            Part(Right, Left.Length + Middle.Length, start, end));
+        return string.Create(length, (buffer: this, start),
+            static (span, state) => state.buffer.CopyTo(state.start, span));
     }
 
     private void CopyTo(int start, Span<char> destination)
     {
-        int end = start + destination.Length;
-        var left = Part(Left, 0, start, end);
-        var middle = Part(Middle, Left.Length, start, end);
-        left.CopyTo(destination);
-        middle.CopyTo(destination[left.Length..]);
-        Part(Right, Left.Length + Middle.Length, start, end).CopyTo(destination[(left.Length + middle.Length)..]);
+        for (int i = 0; i < PieceCount && !destination.IsEmpty; i++)
+        {
+            ReadOnlySpan<char> piece = Piece(i);
+            if (start >= piece.Length)
+            {
+                start -= piece.Length;
+                continue;
+            }
+
+            int count = Math.Min(piece.Length - start, destination.Length);
+            piece.Slice(start, count).CopyTo(destination);
+            destination = destination[count..];
+            start = 0;
+        }
+        if (!destination.IsEmpty) throw new ArgumentOutOfRangeException(nameof(start));
     }
 
     internal int IndexOf(char value, int start = 0)
     {
-        int split = Left.Length;
-        if (start < split)
+        int offset = 0;
+        for (int i = 0; i < PieceCount; i++)
         {
-            int match = Left[start..].IndexOf(value);
-            if (match >= 0) return start + match;
-            start = split;
+            ReadOnlySpan<char> piece = Piece(i);
+            if (start < offset + piece.Length)
+            {
+                int from = Math.Max(0, start - offset);
+                int match = piece[from..].IndexOf(value);
+                if (match >= 0) return offset + from + match;
+            }
+            offset += piece.Length;
         }
-
-        if (start < split + Middle.Length)
-        {
-            int match = Middle[(start - split)..].IndexOf(value);
-            if (match >= 0) return start + match;
-            start = split + Middle.Length;
-        }
-
-        int offset = Right[(start - split - Middle.Length)..].IndexOf(value);
-        return offset < 0 ? -1 : start + offset;
+        return -1;
     }
 
     internal int LastBreakBefore(int end)
     {
-        int split = Left.Length + Middle.Length;
-        if (end > split)
+        int offset = Length;
+        for (int i = PieceCount - 1; i >= 0; i--)
         {
-            int match = Right[..(end - split)].LastIndexOf('\n');
-            if (match >= 0) return split + match;
-            end = split;
+            ReadOnlySpan<char> piece = Piece(i);
+            offset -= piece.Length;
+            if (end <= offset) continue;
+            int match = piece[..Math.Min(end - offset, piece.Length)].LastIndexOf('\n');
+            if (match >= 0) return offset + match;
         }
-        if (end > Left.Length)
-        {
-            int match = Middle[..(end - Left.Length)].LastIndexOf('\n');
-            if (match >= 0) return Left.Length + match;
-            end = Left.Length;
-        }
-        return Left[..end].LastIndexOf('\n');
+        return -1;
     }
 
-    internal int BreakCount => Left.Count('\n') + Middle.Count('\n') + Right.Count('\n');
+    internal int BreakCount
+    {
+        get
+        {
+            int count = 0;
+            for (int i = 0; i < PieceCount; i++) count += Piece(i).Count('\n');
+            return count;
+        }
+    }
 
     // A span is valid until the next call that moves the gap or reuses the scratch space.
     internal ReadOnlySpan<char> Slice(int start, int length)
     {
         if (_snapshot is not null) return _snapshot.AsSpan(start, length);
-        if (start + length <= Left.Length) return Left.Slice(start, length);
         if (_local is { } edit)
         {
-            int offset = start - edit.Start;
-            if (offset >= edit.Count) return Right.Slice(offset - edit.Count, length);
-            if (offset >= 0 && offset + length <= edit.Count) return Middle.Slice(offset, length);
+            int offset = start;
+            for (int i = 0; i < PieceCount; i++)
+            {
+                ReadOnlySpan<char> piece = Piece(i);
+                if (offset + length <= piece.Length) return piece.Slice(offset, length);
+                if (offset < piece.Length) break;
+                offset -= piece.Length;
+            }
 
             // A lexer often asks for a single line that straddles the edit.
             if (length <= 4096)
@@ -161,8 +196,9 @@ internal sealed class GapTextBuffer(string initial)
 
             AllocateGap(start, 0, 0, Length);
         }
+        if (start + length <= _gap) return _storage.AsSpan(start, length);
         if (start < _gap) MoveGap(start);
-        return Right.Slice(start - _gap, length);
+        return _storage.AsSpan(start + _free, length);
     }
 
     internal int Next(int index)
@@ -204,23 +240,64 @@ internal sealed class GapTextBuffer(string initial)
         return count;
     }
 
+    private bool TryLocalReplace(LocalEdit first, int start, int removed, string insertion, int length)
+    {
+        if (insertion.Length > LocalCapacity || length < first.Source.Length / 2) return false;
+
+        if (_second is { } second)
+        {
+            if (start + removed <= second.Start + first.Delta &&
+                first.TryReplace(start, removed, insertion, length))
+            {
+                if (first.MatchesSource)
+                {
+                    _local = second;
+                    _second = null;
+                }
+                return true;
+            }
+
+            // A replacement spanning both edits needs a contiguous buffer.
+            if (start < first.Start + first.Count ||
+                !second.TryReplace(start - first.Delta, removed, insertion, length))
+                return false;
+            if (second.MatchesSource) _second = null;
+            return true;
+        }
+
+        if (first.TryReplace(start, removed, insertion, length))
+        {
+            if (first.MatchesSource)
+            {
+                _snapshot = first.Source;
+                first.Count = 0;
+                first.End = first.Start;
+            }
+            return true;
+        }
+
+        // A full local run cannot be split in the middle of its inserted text.
+        bool before = start + removed < first.Start;
+        if (!before && start <= first.Start + first.Count) return false;
+        int position = before ? start : start - first.Delta;
+        var other = new LocalEdit(first.Source, position);
+        if (!other.TryReplace(position, removed, insertion, length)) return false;
+        if (other.MatchesSource) return true;
+        _local = before ? other : first;
+        _second = before ? first : other;
+        return true;
+    }
+
     internal void Replace(int start, int removed, string insertion)
     {
         int length = checked(Length - removed + insertion.Length);
         if (_storage is null && _local is null && Length >= 42_500 && insertion.Length <= LocalCapacity && length >= Length / 2)
             _local = new LocalEdit(_snapshot!, start);
 
-        if (_local?.TryReplace(start, removed, insertion, length) == true)
+        if (_local is { } first)
         {
-            if (_local.MatchesSource)
-            {
-                _snapshot = _local.Source;
-                _local.Count = 0;
-                _local.End = _local.Start;
-            }
-            else
-                _snapshot = null;
-            return;
+            _snapshot = null;
+            if (TryLocalReplace(first, start, removed, insertion, length)) return;
         }
 
         if (_storage is null || length > _storage.Length || length < _storage.Length / 4 && _storage.Length > 4096)
@@ -246,6 +323,7 @@ internal sealed class GapTextBuffer(string initial)
         CopyTo(start + removed, storage.AsSpan(capacity - tail));
         _storage = storage;
         _local = null;
+        _second = null;
         _gap = start;
         _free = capacity - length + inserted;
     }

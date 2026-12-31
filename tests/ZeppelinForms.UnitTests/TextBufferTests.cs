@@ -10,6 +10,62 @@ namespace ZeppelinForms.UnitTests;
 [Collection("Platform")]
 public sealed class TextBufferTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TwoDistantEditsShareTheSourceUntilBothAreUndone(bool rightFirst)
+    {
+        string source = new('a', 2_000_000);
+        var document = new TextDocument { Text = source };
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        document.SetCaret(rightFirst ? source.Length - 1 : 1);
+        document.Insert("x");
+        document.SetCaret(rightFirst ? 1 : document.Buffer.Length - 1);
+        document.Insert("y");
+        string left = document.Buffer.Slice(0, 3).ToString();
+        string right = document.Buffer.Slice(document.Buffer.Length - 3, 3).ToString();
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.True(allocated < 85_000, $"Two edits allocated {allocated} bytes.");
+        Assert.Equal(rightFirst ? "aya" : "axa", left);
+        Assert.Equal(rightFirst ? "axa" : "aya", right);
+        string snapshot = document.Text;
+        Assert.True(document.Undo());
+        Assert.True(document.Undo());
+        Assert.Same(source, document.Text);
+        Assert.True(document.Redo());
+        Assert.True(document.Redo());
+        Assert.Equal(snapshot, document.Text);
+    }
+
+    [Fact]
+    public void AlternatingEditsKeepBothRangesAndTheSourceBetweenThemReadable()
+    {
+        string expected = new string('a', 50_000) + "\nabc\ndef\nghi\n" + new string('z', 50_000);
+        var buffer = new GapTextBuffer(expected);
+        void Change(int start, int removed, string insertion)
+        {
+            buffer.Replace(start, removed, insertion);
+            expected = expected.Remove(start, removed).Insert(start, insertion);
+            Assert.Equal(expected.Length, buffer.Length);
+            Assert.Equal(expected.Count(c => c == '\n'), buffer.BreakCount);
+            Assert.Equal(expected.Substring(49_998, 27), buffer.Slice(49_998, 27).ToString());
+            for (int i = 49_999; i < 50_020; i++)
+            {
+                Assert.Equal(expected[i], buffer[i]);
+                Assert.Equal(expected.IndexOf('\n', i), buffer.IndexOf('\n', i));
+                Assert.Equal(expected.LastIndexOf('\n', i), buffer.LastBreakBefore(i + 1));
+            }
+            Assert.Equal(expected, buffer.Snapshot);
+        }
+
+        Change(50_009, 3, "👍🏽\n");
+        Change(50_001, 3, "");
+        Change(50_001, 0, "X\nY\n");
+        Change(50_010, 4, "!");
+        Change(50_002, 10, "\n");
+    }
+
     [Fact]
     public void UndoRestoresTheSourceAndLetsTheNextEditMoveToTheOtherEnd()
     {

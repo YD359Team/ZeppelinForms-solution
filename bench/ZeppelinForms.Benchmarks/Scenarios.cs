@@ -735,7 +735,7 @@ public static class Scenarios
     {
         Name = keepFirstEdit ? "text.distant-edits-modified" : "text.distant-edits",
         Description = keepFirstEdit
-            ? "Alternate ends after two persistent edits have opened a full gap buffer"
+            ? "Alternate ends after keeping two distant edits"
             : "Insert and erase at each end of a two-million-character document",
         Iterations = 60,
         WarmupIterations = 5,

@@ -16,6 +16,7 @@
 
 ### Browser and text editing
 
+- Keep two distant edits in a large document without copying the entire text.
 - CodeEdit keeps unchanged folding checkpoints in place when replacing text.
 - Reuse the line index when splitting and joining lines near the caret.
 - Carry fractional trackpad movement across wheel events on both axes.
