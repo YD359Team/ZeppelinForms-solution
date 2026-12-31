@@ -47,12 +47,38 @@ internal sealed class Demo
         int clicks = 0;
         button.Click += (_, _) => button.Text = $"Clicks: {++clicks}";
         var editor = new TextBox { Docking = Dock.Top, Watermark = "Type here" };
+        var panel = new DockPanel { Docking = Dock.Fill };
         var form = new Form
         {
             Title = "ZeppelinForms",
             FocusOnShow = false,
-            Content = new DockPanel { Docking = Dock.Fill, Children = { editor, button } },
+            Content = panel,
         };
+#if !IOS
+        var open = new Button { Docking = Dock.Bottom, Text = "Open dialog" };
+        open.Click += async (_, _) =>
+        {
+            var accept = new Button { Text = "Apply", Docking = Dock.Bottom };
+            var field = new TextBox { Text = editor.Text, Docking = Dock.Top };
+            var dialog = new Form
+            {
+                Title = "Edit text",
+                Size = new(360, 120),
+                CanResize = false,
+                CanMinimize = false,
+                Content = new DockPanel { Docking = Dock.Fill, Children = { field, accept } },
+            };
+            accept.Click += (_, _) => dialog.Accept(field.Text);
+            var result = await dialog.ShowDialogAsync<string>(form);
+            if (!form.Visible) return;
+            if (result.TryGetValue(out var text)) editor.Text = text;
+            editor.Focus();
+        };
+        // Dock the button before the fill child so it gets its own row.
+        panel.Children.Add(open);
+#endif
+        panel.Children.Add(editor);
+        panel.Children.Add(button);
         var app = new App(Platform) { MainForm = form };
 
         if (Environment.GetEnvironmentVariable("ZF_APPLE_SMOKE") == "1")

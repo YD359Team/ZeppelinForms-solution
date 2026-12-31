@@ -39,6 +39,11 @@ The sample lives in `examples/Apple`. Run it interactively with
 `dotnet build examples/Apple/AppleDemo.csproj -t:Run -f net10.0-macos`,
 or choose `net10.0-ios` for the iPhone simulator.
 
+In the macOS sample, type in the main field and click **Open dialog**.
+Change the text and choose **Apply** to update the owner. Open it again and
+close the dialog from the title bar to discard changes. In both cases the
+main text field should accept the next keystroke.
+
 When packaging a macOS app with HarfBuzzSharp 15, the SDK's default install
 name may exceed the space in the arm64 Mach-O header, even on Intel hosts.
 If `install_name_tool` reports that the updated load commands do not fit,
