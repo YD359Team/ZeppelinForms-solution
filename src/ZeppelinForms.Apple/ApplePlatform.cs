@@ -56,6 +56,14 @@ public sealed partial class ApplePlatform : IPlatform
 
     public IPlatformWindow CreateWindow(Form form)
     {
+#if !IOS
+        if (_desktopWindows is not null) return CreateDesktopWindow(form);
+#endif
+        return CreateEmbeddedWindow(form);
+    }
+
+    private HostWindow CreateEmbeddedWindow(Form form)
+    {
         if (_window is not null)
             throw new NotSupportedException("An Apple host view can display only one form at a time.");
 
@@ -67,7 +75,17 @@ public sealed partial class ApplePlatform : IPlatform
 
     public void Start() { }
 
-    public void Exit() => _window?.Close();
+    public void Exit()
+    {
+#if !IOS
+        if (_desktopWindows is not null)
+        {
+            foreach (var window in _desktopWindows.ToArray()) window.Close();
+            return;
+        }
+#endif
+        _window?.Close();
+    }
 
     private sealed partial class HostWindow(ApplePlatform host, Form form) : IPlatformWindow, IFrameDriver
     {
@@ -85,7 +103,13 @@ public sealed partial class ApplePlatform : IPlatform
         public IFrameDriver Frames => this;
         public bool IsRunning => _timer is not null;
 
-        public void Show() => UpdateVisibility();
+        public void Show()
+        {
+#if !IOS
+            if (!_closed) ShowDesktopWindow();
+#endif
+            UpdateVisibility();
+        }
 
         internal void UpdateVisibility()
         {
@@ -127,6 +151,9 @@ public sealed partial class ApplePlatform : IPlatform
             if (form.IsActive) form.OnWindowFocusLost();
             CancelInput();
             host._window = null;
+#if !IOS
+            CloseDesktopWindow();
+#endif
             form.OnWindowClosed();
         }
 
@@ -176,7 +203,12 @@ public sealed partial class ApplePlatform : IPlatform
         public void ReleaseMouseCapture() { }
         public void SetCursor(CursorKind cursor) { }
         public void SetDragDropEnabled(bool enabled) { }
-        public void Activate() { }
+        public void Activate()
+        {
+#if !IOS
+            _native?.MakeKeyAndOrderFront(null);
+#endif
+        }
     }
 
     private sealed partial class HostView : SKCanvasView

@@ -35,7 +35,11 @@ internal static class Program
 
 internal sealed class Demo
 {
+#if IOS
     internal ApplePlatform Platform { get; } = new();
+#else
+    internal ApplePlatform Platform { get; } = ApplePlatform.CreateDesktop();
+#endif
 
     internal void Start()
     {
@@ -80,6 +84,17 @@ internal sealed class Demo
                         throw new InvalidOperationException("The restored form is inactive.");
 
                     CheckKeyboard(editor, button);
+#if !IOS
+                    var original = Platform.View.Window;
+                    var second = new Form { Title = "Second" };
+                    var secondary = Platform.CreateWindow(second);
+                    secondary.Show();
+                    if (original is null || Platform.View.Window != original ||
+                        !NSApplication.SharedApplication.Windows.Any(w => w.Title == "Second" && w != original))
+                        throw new InvalidOperationException("The forms did not get independent windows.");
+                    secondary.Close();
+                    if (closed != 0) throw new InvalidOperationException("Closing a secondary window closed the main form.");
+#endif
                     Platform.Exit();
                     Platform.Exit();
                     if (closed != 1 || Form.OpenForms.Contains(form))
@@ -230,28 +245,10 @@ public sealed class SceneDelegate : UIWindowSceneDelegate
 public sealed class AppDelegate : NSApplicationDelegate
 {
     private Demo? _demo;
-    private NSWindow? _window;
 
     public override void DidFinishLaunching(NSNotification notification)
     {
         _demo = new Demo();
-        _window = new NSWindow(new CGRect(100, 100, 640, 400),
-            NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Resizable | NSWindowStyle.Miniaturizable,
-            NSBackingStore.Buffered, false)
-        {
-            Title = "ZeppelinForms",
-            ContentView = _demo.Platform.View,
-            AcceptsMouseMovedEvents = true,
-        };
-        _window.DidBecomeKey += (_, _) => _demo.Platform.SetActive(true);
-        _window.DidResignKey += (_, _) => _demo.Platform.SetActive(false);
-        _window.DidMiniaturize += (_, _) => _demo.Platform.SetVisible(false);
-        _window.DidDeminiaturize += (_, _) => _demo.Platform.SetVisible(true);
-        _window.WillClose += (_, _) => _demo.Platform.Exit();
-        _window.Center();
-        _window.MakeKeyAndOrderFront(null);
-        _window.MakeFirstResponder(_demo.Platform.View);
-        _demo.Platform.SetActive(_window.IsKeyWindow);
         _demo.Start();
     }
 

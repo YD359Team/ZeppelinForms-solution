@@ -86,11 +86,12 @@ public static class FormRenderer
             if (form.Content is not null)
                 ElementTreeRenderer.Draw(form.Content, g, clip);
 
-            foreach (var overlay in form.Overlays)
-                ElementTreeRenderer.Draw(overlay, g, clip);
-
+            // Keep the inspected element's tint and label below the inspector cards.
             if (form.IsInspectorEnabled)
                 DrawInspector(form, g);
+
+            foreach (var overlay in form.Overlays)
+                ElementTreeRenderer.Draw(overlay, g, clip);
         }
         finally
         {
@@ -148,12 +149,20 @@ public static class FormRenderer
         Font font = Font.Default.WithSize(Math.Max(10f, Font.Default.Size - 2f));
         Size text = TextMeasurer.Current.MeasureText(info, font);
 
+        float width = Math.Min(text.Width + 14f, form.ClientSize.Width);
+        float height = text.Height + 6f;
+        if (width <= 0 || height > form.ClientSize.Height) return;
+        float y = bounds.Y >= height + 4f ? bounds.Y - height - 4f : bounds.Bottom + 4f;
         var chip = new Rectangle(
-            new Point(bounds.X, bounds.Y - text.Height - 10f >= 0 ? bounds.Y - text.Height - 10f : bounds.Bottom + 4f),
-            new Size(text.Width + 14f, text.Height + 6f));
+            new Point(Math.Clamp(bounds.X, 0, form.ClientSize.Width - width),
+                Math.Clamp(y, 0, form.ClientSize.Height - height)),
+            new Size(width, height));
 
         g.FillRoundRectangle(chip, new CornerRadius(4f), colors.Accent);
+        g.Save();
+        g.ClipRect(chip);
         g.DrawText(info, chip, colors.TextOnAccent, font, HorizontalContentAlignment.Center, VerticalContentAlignment.Center);
+        g.Restore();
     }
 
     /// <summary>Fill the band between two rectangles, the inner inside the outer.</summary>

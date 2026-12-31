@@ -340,6 +340,7 @@ public partial class Form : IDisposable
 
             // before the layout the platform runs next: an overlay that covers
             // the window — an image viewer — takes the new size in the same pass
+            if (IsInspectorEnabled) LayoutInspector();
             OnClientSizeChanged(EventArgs.Empty);
 
             // shorter: on a phone the keyboard came up, maybe over the field typed in

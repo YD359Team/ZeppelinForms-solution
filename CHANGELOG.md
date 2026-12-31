@@ -2,6 +2,17 @@
 
 ## [0.23.0] — The Library of Alexandria
 
+### macOS
+
+- Use `ApplePlatform.CreateDesktop()` to give each form its own AppKit window.
+  Existing applications can keep embedding the view.
+
+### F12 inspector
+
+- Keep the property grid and audit list apart when the form shrinks.
+  Draw the selection underneath the cards and keep the label inside the window.
+  Closing the inspector releases the inspected element.
+
 ### TreeDataGrid
 
 - Refresh rows when a node receives a replacement record. Right Arrow

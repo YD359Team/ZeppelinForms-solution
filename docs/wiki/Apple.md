@@ -1,7 +1,16 @@
 # macOS and iOS
 
-The experimental `ZeppelinForms.Apple` project embeds one form in an AppKit
-or UIKit view. The application owns the native window and event loop.
+On macOS, create the desktop platform in the AppKit application delegate
+after launch. AppKit runs the event loop. ZF creates a native window for each
+form and follows key window changes, minimization, restoration and closing.
+
+```csharp
+var platform = ApplePlatform.CreateDesktop();
+new App(platform) { MainForm = new Form { Title = "Library" } }.Run();
+```
+
+The default constructor continues to embed one form in an AppKit or UIKit view.
+In embedded mode the application owns both the native window and event loop.
 
 The macOS deployment target is 15.0. The [native CI run](https://github.com/YD359Team/ZeppelinForms-solution/actions/runs/51554679850)
 used Xcode 26.0.1 on an Intel Mac for the desktop and iPhone simulator checks.
@@ -126,5 +135,5 @@ There is no marked-text composition or native selection interface yet.
 - Close the form during animation and verify that ticks stop.
 
 The host covers drawing, pointer input, timers and plain text
-clipboard integration. Multiple windows, full IME support, native menus,
+clipboard integration. Multiple iOS windows, full IME support, native menus,
 drag and drop, accessibility and store packaging are still pending.

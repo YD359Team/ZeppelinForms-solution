@@ -27,18 +27,18 @@ lists the packages and extensions available to install.
 | Linux | Wayland | Native compositor connection. The compositor chooses window positions |
 | Browser | WebAssembly | Canvas 2D or optional [WebGL2](docs/wiki/Browser.md) in the showcase, async dialogs and browser file pickers. Clipboard access depends on browser permissions |
 | Android | Activity | Touch input, on-screen keyboard and async dialogs on a shared surface |
-| macOS | AppKit | Experimental single-form view for macOS 15 or later, built from source |
+| macOS | AppKit | Experimental native windows or embedded view on macOS 15+, built from source |
 | iOS | UIKit | Experimental single-form view, tested in the iPhone simulator |
 | Headless | In-process | Layout, input and drawing tests without a native window |
 
-The [Apple host](docs/wiki/Apple.md) embeds a form in an existing application.
+On macOS, [ApplePlatform.CreateDesktop()](docs/wiki/Apple.md) creates an AppKit window per form. The default constructor retains the embedded view on both Apple platforms.
 AppKit forwards hover, three mouse buttons and two-axis scrolling.
 UIKit tracks simultaneous touches. Both hosts support drawing, timers and plain text clipboard access.
 Forward activation and visibility changes with `SetActive` and `SetVisible`
 to cancel interrupted presses and pause animations while hidden.
 AppKit forwards basic keys and text. UIKit provides on-screen input through
 `UIKeyInput`. Marked text for IME composition, accessibility and multiple
-windows are still pending.
+iOS windows are still pending.
 The project is outside the main solution and has no NuGet package.
 
 ### 🐥 TL;DR
