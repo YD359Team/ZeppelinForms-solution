@@ -960,18 +960,7 @@ internal sealed partial class GlesGraphics : Graphics
         ValidateTexturedTriangles(vertices, textureCoordinates, indices, image);
         if (indices.IsEmpty || _state.Scissor.IsEmpty) return;
 
-        ImageTexture texture = _renderer.Texture(image);
-        EnsureStencil();
-        Span<Vertex> mesh = _renderer.BeginMesh(vertices.Length);
-        float kind = Shaders.Kind(Shaders.ShapeNone, Shaders.PaintImage);
-        Affine transform = _state.Matrix;
-        for (int i = 0; i < vertices.Length; i++)
-        {
-            Point p = transform.Map(vertices[i]);
-            Point uv = textureCoordinates[i];
-            mesh[i] = DeviceVertex(p.X, p.Y, 0xFFFFFFFF, kind, uv.X, uv.Y);
-        }
-        _renderer.DrawMesh(Batch(texture.Id), mesh, indices);
+        DrawTriangles(vertices, indices, textureCoordinates, _renderer.Texture(image).Id, 0xFFFFFFFF);
     }
 
     public override void FillTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<int> indices, Color color)
@@ -979,17 +968,23 @@ internal sealed partial class GlesGraphics : Graphics
         ValidateTriangles(vertices, indices);
         if (indices.IsEmpty || color.A == 0 || _state.Scissor.IsEmpty) return;
 
+        DrawTriangles(vertices, indices, default, 0, Premultiply(color));
+    }
+
+    private void DrawTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<int> indices,
+        ReadOnlySpan<Point> textureCoordinates, uint texture, uint packed)
+    {
         EnsureStencil();
         Span<Vertex> mesh = _renderer.BeginMesh(vertices.Length);
-        uint packed = Premultiply(color);
-        float kind = Shaders.Kind(Shaders.ShapeNone, Shaders.PaintColor);
+        float kind = Shaders.Kind(Shaders.ShapeNone, textureCoordinates.IsEmpty ? Shaders.PaintColor : Shaders.PaintImage);
         Affine transform = _state.Matrix;
         for (int i = 0; i < vertices.Length; i++)
         {
             Point p = transform.Map(vertices[i]);
-            mesh[i] = DeviceVertex(p.X, p.Y, packed, kind, 0, 0);
+            Point uv = textureCoordinates.IsEmpty ? default : textureCoordinates[i];
+            mesh[i] = DeviceVertex(p.X, p.Y, packed, kind, uv.X, uv.Y);
         }
-        _renderer.DrawMesh(Batch(), mesh, indices);
+        _renderer.DrawMesh(Batch(texture), mesh, indices);
     }
 
     public override void FillPolygon(ReadOnlySpan<Point> points, Color color)

@@ -30,6 +30,7 @@ public static class Scenarios
         SplitCanvas(true),
         Wireframe(false),
         Wireframe(true),
+        TexturedGrid(),
         VertexMarkers(false),
         VertexMarkers(true),
         MeasureText(),
@@ -320,6 +321,49 @@ public static class Scenarios
     };
 
     private sealed record WireframeState(SKSurface Surface, SkiaGraphics Graphics, Point[] Points);
+
+    private sealed record MeshState(SKSurface Surface, SkiaGraphics Graphics, Point[] Points,
+        Point[] Coordinates, int[] Indices, WritableBitmap Texture);
+
+    private static Benchmark TexturedGrid() => new()
+    {
+        Name = "render.textured-grid",
+        Description = "Draw 4224 textured triangles with shared vertices and a partial final batch",
+        Iterations = 60,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            SKSurface surface = Scenes.CreateSurface(528, 256);
+            var texture = new WritableBitmap(2, 2);
+            texture.UpdatePixels([255, 0, 0, 255, 0, 255, 0, 255,
+                0, 0, 255, 255, 255, 255, 255, 255]);
+            const int columns = 66, rows = 32, stride = columns + 1;
+            var points = new Point[stride * (rows + 1)];
+            var coordinates = new Point[points.Length];
+            var indices = new int[columns * rows * 6];
+            int next = 0;
+            for (int i = 0; i < points.Length; i++)
+            {
+                int x = i % stride, y = i / stride;
+                points[i] = new Point(x * 8, y * 8);
+                coordinates[i] = new Point(x / (float)columns, y / (float)rows);
+                if (x == columns || y == rows) continue;
+                indices[next++] = i;
+                indices[next++] = i + 1;
+                indices[next++] = i + stride + 1;
+                indices[next++] = i;
+                indices[next++] = i + stride + 1;
+                indices[next++] = i + stride;
+            }
+            return new MeshState(surface, new SkiaGraphics(surface.Canvas), points, coordinates, indices, texture);
+        },
+        Body = state =>
+        {
+            var scene = (MeshState)state;
+            scene.Graphics.DrawTexturedTriangles(scene.Points, scene.Coordinates, scene.Indices, scene.Texture.Image);
+            scene.Surface.Canvas.Flush();
+        },
+    };
 
     private static Benchmark Wireframe(bool batched) => new()
     {
