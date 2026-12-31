@@ -72,12 +72,15 @@ public class InspectorTests
     [Fact]
     public void SourceFilterCombinesWithANameAndStaysInsideTheInspector()
     {
-        var child = new Button { Padding = new Thickness(7) };
+        var child = new Button { Padding = new Thickness(7), Background = Colors.Black };
         var grid = new PropertyGrid { InspectorMode = true, SelectedObject = child };
         grid.Filter = "@LOCAL pad";
         var row = Assert.Single(Assert.Single(grid.Children.OfType<StackPanel>()).Children.OfType<PropertyGridRow>());
         Assert.Equal("Padding", row.Property.Name);
         Assert.Contains("UIElement.Padding", row.GetToolTip(row.GetAbsolutePosition()));
+        grid.Filter = "@local Background";
+        var background = Assert.Single(Assert.Single(grid.Children.OfType<StackPanel>()).Children.OfType<PropertyGridRow>());
+        Assert.Equal("Background", background.Property.Name);
         grid.Filter = "@theme Padding";
         Assert.Empty(Assert.Single(grid.Children.OfType<StackPanel>()).Children);
         grid.Filter = "Padding";
