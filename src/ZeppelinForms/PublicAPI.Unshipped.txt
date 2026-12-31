@@ -1,4 +1,8 @@
 #nullable enable
+ZeppelinForms.Core.Text.TextDocument.UndoLimit.get -> int
+ZeppelinForms.Core.Text.TextDocument.UndoLimit.set -> void
+ZeppelinForms.Core.Text.TextDocument.UndoTextByteLimit.get -> long
+ZeppelinForms.Core.Text.TextDocument.UndoTextByteLimit.set -> void
 ZeppelinForms.Diagnostics.FrameProfiler
 ZeppelinForms.Diagnostics.FrameProfiler.DrawPanel(ZeppelinForms.Drawing.Graphics! graphics, ZeppelinForms.Drawing.Primitives.Rectangle bounds, ZeppelinForms.Drawing.Font! font) -> void
 ZeppelinForms.Diagnostics.FrameProfiler.FrameCount.get -> long
@@ -35,6 +39,22 @@ ZeppelinForms.Forms.Controls.DrawingCanvas.Profiler.set -> void
 ZeppelinForms.Forms.Controls.DrawingCanvas.RequestRedraw() -> void
 ZeppelinForms.Forms.Controls.DrawingCanvas.RequestRedraw(ZeppelinForms.Drawing.Primitives.Rectangle region) -> void
 ZeppelinForms.Forms.Controls.Text.CodeEdit.CollapseAllFolds() -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.UndoLimit.get -> int
+ZeppelinForms.Forms.Controls.Text.CodeEdit.UndoLimit.set -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.UndoTextByteLimit.get -> long
+ZeppelinForms.Forms.Controls.Text.CodeEdit.UndoTextByteLimit.set -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.UndoLimit.get -> int
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.UndoLimit.set -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.UndoTextByteLimit.get -> long
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.UndoTextByteLimit.set -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.UndoLimit.get -> int
+ZeppelinForms.Forms.Controls.Text.RichTextBox.UndoLimit.set -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.UndoTextByteLimit.get -> long
+ZeppelinForms.Forms.Controls.Text.RichTextBox.UndoTextByteLimit.set -> void
+ZeppelinForms.Forms.Controls.Text.TextBox.UndoLimit.get -> int
+ZeppelinForms.Forms.Controls.Text.TextBox.UndoLimit.set -> void
+ZeppelinForms.Forms.Controls.Text.TextBox.UndoTextByteLimit.get -> long
+ZeppelinForms.Forms.Controls.Text.TextBox.UndoTextByteLimit.set -> void
 ZeppelinForms.Forms.Form.Profiler.get -> ZeppelinForms.Diagnostics.FrameProfiler?
 ZeppelinForms.Forms.Form.Profiler.set -> void
 override ZeppelinForms.Forms.Controls.DrawingCanvas.DrawContent(ZeppelinForms.Drawing.Graphics! g) -> void

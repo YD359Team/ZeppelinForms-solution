@@ -9,15 +9,44 @@ namespace ZeppelinForms.Core.Text;
 /// <summary>Text with a caret and selection. Knows nothing about drawing or input.</summary>
 public sealed class TextDocument
 {
-    private readonly Stack<TextEdit> _undo = new();
-    private readonly Stack<TextEdit> _redo = new();
+    // A single ring keeps undo and redo in chronological order. Moving the
+    // cursor does not copy an edit or charge its text to the budget twice.
+    private TextEdit?[] _history = [];
+    private int _head, _count, _cursor;
+    private long _historyBytes;
+
+    /// <summary>Maximum combined undo and redo entries. Zero disables history.</summary>
+    public int UndoLimit
+    {
+        get;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            field = value;
+            TrimHistory();
+        }
+    } = 1000;
+
+    /// <summary>Combined UTF-16 bytes of inserted and removed text. Excludes
+    /// object overhead, spare capacity, and rich formatting metadata.</summary>
+    public long UndoTextByteLimit
+    {
+        get;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            field = value;
+            TrimHistory();
+        }
+    } = 64L * 1024 * 1024;
+
     private bool _applyingHistory;
 
     /// <summary>The window for merging sequential typing into one operation.</summary>
     public TimeSpan MergeWindow { get; set; } = TimeSpan.FromSeconds(1);
 
-    public bool CanUndo => _undo.Count > 0;
-    public bool CanRedo => _redo.Count > 0;
+    public bool CanUndo => _cursor > 0;
+    public bool CanRedo => _cursor < _count;
 
     private GapTextBuffer _text = new(string.Empty);
     internal GapTextBuffer Buffer => _text;
@@ -464,10 +493,7 @@ public sealed class TextDocument
         {
             var edit = new TextEdit(position, removed, insertion, caretBefore, anchorBefore, CaretIndex);
 
-            if (!(_undo.Count > 0 && _undo.Peek().TryMerge(edit, MergeWindow)))
-                _undo.Push(edit);
-
-            _redo.Clear();   // a new edit cuts off the redo branch
+            Remember(edit);
             StyleEdit?.Invoke(edit, length, insertion.Length, false);
         }
 
@@ -478,9 +504,9 @@ public sealed class TextDocument
 
     public bool Undo()
     {
-        if (_undo.Count == 0) return false;
+        if (!CanUndo || _applyingHistory) return false;
 
-        TextEdit edit = _undo.Pop();
+        TextEdit edit = _history[SlotOfEdit(--_cursor)]!;
 
         _applyingHistory = true;
         try
@@ -497,8 +523,6 @@ public sealed class TextDocument
             _applyingHistory = false;
         }
 
-        _redo.Push(edit);
-
         Changed?.Invoke(this, EventArgs.Empty);
         CaretMoved?.Invoke(this, EventArgs.Empty);
         return true;
@@ -506,9 +530,9 @@ public sealed class TextDocument
 
     public bool Redo()
     {
-        if (_redo.Count == 0) return false;
+        if (!CanRedo || _applyingHistory) return false;
 
-        TextEdit edit = _redo.Pop();
+        TextEdit edit = _history[SlotOfEdit(_cursor++)]!;
 
         _applyingHistory = true;
         try
@@ -525,17 +549,81 @@ public sealed class TextDocument
             _applyingHistory = false;
         }
 
-        _undo.Push(edit);
-
         Changed?.Invoke(this, EventArgs.Empty);
         CaretMoved?.Invoke(this, EventArgs.Empty);
         return true;
     }
 
+    private int SlotOfEdit(int index) => (_head + index) % _history.Length;
+
+    private static long TextBytes(TextEdit edit) =>
+        sizeof(char) * ((long)edit.RemovedText.Length + edit.InsertedLength);
+
+    private void RemoveHistoryEntry(int slot)
+    {
+        _historyBytes -= TextBytes(_history[slot]!);
+        _history[slot] = null;
+        _count--;
+    }
+
+    private void TrimHistory()
+    {
+        // Keep a contiguous path from the current document. Once no undo
+        // entries remain, discard the furthest redo first.
+        while (_count > UndoLimit || _historyBytes > UndoTextByteLimit)
+        {
+            if (_cursor == 0) RemoveHistoryEntry(SlotOfEdit(_count - 1));
+            else
+            {
+                RemoveHistoryEntry(_head);
+                _head = SlotOfEdit(1);
+                _cursor--;
+            }
+        }
+    }
+
+    private void Remember(TextEdit edit)
+    {
+        long bytes = TextBytes(edit);
+        if (UndoLimit == 0 || bytes > UndoTextByteLimit)
+        {
+            // An unrecorded edit breaks the path back to every older state.
+            ClearHistory();
+            return;
+        }
+
+        // A new edit cuts off the redo branch.
+        while (_count > _cursor) RemoveHistoryEntry(SlotOfEdit(_count - 1));
+        if (_cursor > 0)
+        {
+            TextEdit last = _history[SlotOfEdit(_cursor - 1)]!;
+            if (TextBytes(last) <= UndoTextByteLimit - bytes && last.TryMerge(edit, MergeWindow))
+            {
+                _historyBytes += bytes;
+                TrimHistory();
+                return;
+            }
+        }
+
+        if (_count == _history.Length)
+        {
+            var larger = new TextEdit?[Math.Max(4, _count * 2)];
+            for (int i = 0; i < _count; i++) larger[i] = _history[SlotOfEdit(i)];
+            _history = larger;
+            _head = 0;
+        }
+
+        _history[SlotOfEdit(_count)] = edit;
+        _count++;
+        _cursor++;
+        _historyBytes += bytes;
+        TrimHistory();
+    }
+
     public void ClearHistory()
     {
-        _undo.Clear();
-        _redo.Clear();
+        while (_count > 0) RemoveHistoryEntry(SlotOfEdit(_count - 1));
+        _head = _cursor = 0;
     }
 
     public void SelectWord()

@@ -55,6 +55,7 @@ public static class Scenarios
         TypingCodeEdit(50_000, highlight: true),
         TypingCodeEdit(50_000, highlight: false),
         TypingNestedCodeEdit(),
+        ReplaceNearStartOfFoldedDocument(),
         FirstDocumentEdit(32),
         FirstDocumentEdit(2_000_000),
         FirstLocalEdits(),
@@ -759,6 +760,32 @@ public static class Scenarios
             document.SetCaret(document.Buffer.Length - 1);
             document.Insert("y");
             document.Backspace();
+            document.ClearHistory();
+        },
+    };
+
+    private static Benchmark ReplaceNearStartOfFoldedDocument() => new()
+    {
+        Name = "text.fold-replace-50k",
+        Description = "Replace one character on the first line and undo with 50,000 lines of nested blocks",
+        Iterations = 100,
+        WarmupIterations = 5,
+        Setup = () =>
+        {
+            var editor = new CodeEdit
+            {
+                SyntaxRules = null,
+                Text = string.Concat(Enumerable.Repeat("class X {\nvoid M() {\nint value;\n}\n}\n", 10_000)),
+            };
+            editor.Document.SetCaret(6);
+            editor.Document.SetCaret(7, extendSelection: true);
+            return editor;
+        },
+        Body = state =>
+        {
+            var document = ((CodeEdit)state).Document;
+            document.Insert("Y");
+            document.Undo();
             document.ClearHistory();
         },
     };

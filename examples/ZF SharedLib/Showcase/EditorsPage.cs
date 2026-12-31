@@ -48,6 +48,8 @@ internal static class EditorsPage
 
         var code = new CodeEdit
         {
+            UndoLimit = 250,
+            UndoTextByteLimit = 4 * 1024 * 1024,
             Text =
                 """
                 using System;

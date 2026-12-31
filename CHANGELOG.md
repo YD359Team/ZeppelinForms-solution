@@ -2,6 +2,13 @@
 
 ## [0.23.0] — The Library of Alexandria
 
+### Breaking changes
+
+- Text editors now keep up to 1,000 undo and redo entries together and
+  64 MiB of UTF-16 edit text. Set `UndoLimit = int.MaxValue` and
+  `UndoTextByteLimit = long.MaxValue` to restore unrestricted history.
+  A single edit above the byte limit applies and clears history.
+
 ### NativeAOT
 
 - Generate the Win32 OLE drop target and data object wrappers at build time.
@@ -9,6 +16,7 @@
 
 ### Browser and text editing
 
+- CodeEdit keeps unchanged folding checkpoints in place when replacing text.
 - Reuse the line index when splitting and joining lines near the caret.
 - Carry fractional trackpad movement across wheel events on both axes.
 - Handle native paste events, undo, redo and word deletion from on-screen keyboards.

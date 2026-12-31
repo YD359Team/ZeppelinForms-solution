@@ -321,6 +321,42 @@ public sealed class TextBufferTests
     }
 
     [Fact]
+    public void ReplacingOneCharacterDoesNotCopyTheFoldingSuffix()
+    {
+        var editor = new CodeEdit
+        {
+            SyntaxRules = null,
+            Text = string.Concat(Enumerable.Repeat("class X {\nint value;\n}\n", 12_000)),
+        };
+        var document = editor.Document;
+        document.SetCaret(6);
+        document.SetCaret(7, extendSelection: true);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        document.Insert("Y");
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(allocated < 200_000, $"A single replacement allocated {allocated} bytes.");
+        Assert.InRange(editor.FoldLastScannedCharacters, 1, 25);
+        Assert.Equal(12_000, editor.FoldRegions.Count);
+    }
+
+    [Fact]
+    public void ANewFirstLineAndAnUnterminatedCommentMatchFreshFolding()
+    {
+        var editor = new CodeEdit { Text = "{\n{\n}\n}\n{\n}\n" };
+        var fresh = new CodeEdit();
+        foreach (string change in new[] { "\n", "/*", "*/", "{\n}\n", "x" })
+        {
+            editor.Document.Insert(change);
+            fresh.Text = editor.Text;
+            Assert.Equal(fresh.FoldRegions.ToArray(), editor.FoldRegions.ToArray());
+            editor.Document.Undo();
+            fresh.Text = editor.Text;
+            Assert.Equal(fresh.FoldRegions.ToArray(), editor.FoldRegions.ToArray());
+            editor.Document.Redo();
+        }
+    }
+
+    [Fact]
     public void ReusedNestedBraceStacksMatchFullParsingAfterOffsetChanges()
     {
         var editor = new CodeEdit

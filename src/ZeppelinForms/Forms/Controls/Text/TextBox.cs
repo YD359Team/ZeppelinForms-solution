@@ -383,6 +383,20 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
     // ===== clipboard and history =====
     // the keys and the context menu go through these, so both behave alike
 
+    /// <inheritdoc cref="TextDocument.UndoLimit"/>
+    public int UndoLimit
+    {
+        get => _document.UndoLimit;
+        set => _document.UndoLimit = value;
+    }
+
+    /// <inheritdoc cref="TextDocument.UndoTextByteLimit"/>
+    public long UndoTextByteLimit
+    {
+        get => _document.UndoTextByteLimit;
+        set => _document.UndoTextByteLimit = value;
+    }
+
     /// <summary>Whether <see cref="Undo"/> has an edit to take back.</summary>
     public bool CanUndo => _document.CanUndo && !IsReadOnly;
 
