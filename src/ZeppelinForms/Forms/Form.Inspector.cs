@@ -72,6 +72,12 @@ public partial class Form
         Invalidate();
     }
 
+    // Reserve room for the card shadows too. In a narrow window there may
+    // be no exposed strip until Pick temporarily hides the panels.
+    internal Size InspectorLabelArea => new(
+        _inspectorGrid is { IsVisible: true } grid ? Math.Max(0, grid.Position.X - InspectorMargin) : ClientSize.Width,
+        _auditList is { IsVisible: true } audit ? Math.Max(0, audit.Position.Y - InspectorMargin) : ClientSize.Height);
+
     private void LayoutInspector()
     {
         if (_inspectorGrid is null || _auditList is null || _auditMarkers is null || _inspectorActions is null) return;

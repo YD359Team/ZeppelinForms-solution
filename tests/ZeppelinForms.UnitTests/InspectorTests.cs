@@ -1,4 +1,6 @@
 ﻿using Xunit;
+using SkiaSharp;
+using ZeppelinForms.Skia;
 using ZeppelinForms.Drawing;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms.Enums;
@@ -88,6 +90,16 @@ public class InspectorTests
 
     private sealed class Recorder : HeadlessGraphics
     {
+        internal Rectangle Chip { get; private set; }
+        internal string? Caption { get; private set; }
+        public override void DrawText(string text, Rectangle rect, Color color, Font font,
+            HorizontalContentAlignment hAlign, VerticalContentAlignment vAlign)
+        {
+            if (!text.Contains(" × ", StringComparison.Ordinal)) return;
+            Chip = rect;
+            Caption = text;
+        }
+
         internal List<Color> Fills { get; } = [];
         internal List<Color> Outlines { get; } = [];
         public override void FillRectangle(Rectangle rect, Color color) => Fills.Add(color);
@@ -124,6 +136,48 @@ public class InspectorTests
         Assert.False(form.IsInspectorEnabled);
         Assert.Null(form.InspectedElement);
         Assert.Empty(form.AccessibilityIssues);
+    }
+
+    [Fact]
+    public void LongSelectionCaptionFitsBesideTheCardsAndKeepsItsDimensions()
+    {
+        var previous = App.RequestedTheme;
+        var child = new Button { Docking = Dock.Fill, Text = "Open", Name = new string('W', 150) };
+        var form = new Form { Size = new Size(720, 340), Content = child };
+        var window = new HeadlessPlatform().CreateWindow(form);
+        try
+        {
+            form.UpdateLayout();
+            HeadlessInput.PressKey(form, Key.F12);
+            HeadlessInput.Click(form, 32, 90);
+            var grid = Assert.Single(form.Overlays.OfType<PropertyGrid>());
+            var audit = Assert.Single(form.Overlays.OfType<ListBox>());
+            foreach (var theme in new[] { Themes.Light, Themes.Dark })
+            {
+                App.Theme = theme;
+                var recorder = new Recorder();
+                FormRenderer.Render(form, recorder);
+                Assert.NotNull(recorder.Caption);
+                Assert.StartsWith("Button", recorder.Caption);
+                Assert.EndsWith($"{child.ActualSize.Width:0} × {child.ActualSize.Height:0}", recorder.Caption);
+                Assert.True(recorder.Chip.Right < grid.Position.X);
+                Assert.True(recorder.Chip.Bottom < audit.Position.Y);
+
+                using var bitmap = new SKBitmap(720, 340);
+                using var canvas = new SKCanvas(bitmap);
+                FormRenderer.Render(form, new SkiaGraphics(canvas));
+                canvas.Flush();
+                Color accent = App.Theme.Colors.Accent;
+                // The left inset is inside the rounded fill and clear of glyphs.
+                Assert.Equal(new SKColor(accent.R, accent.G, accent.B, accent.A),
+                    bitmap.GetPixel((int)recorder.Chip.X + 4, (int)recorder.Chip.Center.Y));
+            }
+        }
+        finally
+        {
+            window.Close();
+            App.Theme = previous;
+        }
     }
 
     [Fact]

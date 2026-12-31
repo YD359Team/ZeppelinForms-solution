@@ -147,7 +147,8 @@ public static class FormRenderer
         string name = string.IsNullOrEmpty(target.Name) ? string.Empty : $" #{target.Name}";
         Font font = Font.Default.WithSize(Math.Max(10f, Font.Default.Size - 2f));
         string dimensions = $"  {bounds.Width:0} × {bounds.Height:0}";
-        float room = form.ClientSize.Width - 14f;
+        Size area = form.InspectorLabelArea;
+        float room = area.Width - 14f;
         if (room <= 0) return;
         float remaining = room - TextMeasurer.Current.MeasureText(dimensions, font).Width;
         string caption = target.GetType().Name + name;
@@ -156,16 +157,16 @@ public static class FormRenderer
             : TextWrapper.Ellipsize(caption, room, font, atWord: false);
         Size text = TextMeasurer.Current.MeasureText(info, font);
 
-        float width = Math.Min(text.Width + 14f, form.ClientSize.Width);
+        float width = Math.Min(text.Width + 14f, area.Width);
         float height = text.Height + 6f;
-        if (width <= 0 || height > form.ClientSize.Height) return;
+        if (width <= 0 || height > area.Height) return;
         float y = bounds.Y >= height + 4f ? bounds.Y - height - 4f : bounds.Bottom + 4f;
         // A full-height element has no room above or below. Put its label
         // inside the upper edge, clear of the audit card at the bottom.
-        if (y + height > form.ClientSize.Height) y = Math.Max(4f, bounds.Y + 4f);
+        if (y + height > area.Height) y = Math.Max(4f, bounds.Y + 4f);
         var chip = new Rectangle(
-            new Point(Math.Clamp(bounds.X, 0, form.ClientSize.Width - width),
-                Math.Clamp(y, 0, form.ClientSize.Height - height)),
+            new Point(Math.Clamp(bounds.X, 0, area.Width - width),
+                Math.Clamp(y, 0, area.Height - height)),
             new Size(width, height));
 
         g.FillRoundRectangle(chip, new CornerRadius(4f), colors.Accent);
