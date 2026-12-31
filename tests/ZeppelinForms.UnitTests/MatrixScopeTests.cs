@@ -1,6 +1,7 @@
 ﻿using System.Numerics;
 using SkiaSharp;
 using Xunit;
+using ZeppelinForms.Drawing;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Headless;
 using ZeppelinForms.Skia;
@@ -25,6 +26,61 @@ public class MatrixScopeTests
             Current = Matrix3x2.CreateScale(sx, sy) * Current;
         }
         public override void Skew(float sx, float sy) => Current = new Matrix3x2(1, sy, sx, 1, 0, 0) * Current;
+    }
+
+    [Fact]
+    public void FittingAndZoomingPreserveTheWorldPointUnderThePointer()
+    {
+        var view = new Rectangle(10, 20, 200, 100);
+        var camera = Camera2D.Fit(new Rectangle(-25, 0, 50, 50), view);
+        Assert.Equal(2f, camera.Zoom);
+        Assert.Equal(new Point(110, 70), camera.ToScreen(new Point(0, 25), view));
+        Point cursor = new(90, 92);
+        Point world = camera.ToWorld(cursor, view);
+        camera = camera.ZoomAt(cursor, 8, view);
+        Assert.Equal(cursor, camera.ToScreen(world, view));
+        Assert.Equal(world, camera.ToWorld(cursor, view));
+        camera = camera.Pan(12, -8);
+        Assert.Equal(new Point(102, 84), camera.ToScreen(world, view));
+        Assert.Equal(new Point(110, 70), default(Camera2D).ToScreen(default, view));
+    }
+
+    [Fact]
+    public void InvalidCamerasAndClipsLeaveTheDrawingStackAlone()
+    {
+        var g = new Recorder();
+        Assert.Throws<ArgumentOutOfRangeException>("zoom", () => new Camera2D(default, 0));
+        Assert.Throws<ArgumentOutOfRangeException>("center", () => new Camera2D(new Point(float.NaN, 0), 1));
+        Assert.Throws<ArgumentOutOfRangeException>("viewport", () => { using var scope = g.PushViewport(default, default); });
+        Assert.Equal(0, g.Depth);
+        g.Fail = true;
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            using var scope = g.PushViewport(new Rectangle(0, 0, 40, 40), new Camera2D(default, 2));
+        });
+        Assert.Equal(0, g.Depth);
+        Assert.Equal(Matrix3x2.Identity, g.Current);
+    }
+
+    [Fact]
+    public void AdjacentViewportsRestoreTheParentClipAndTransform()
+    {
+        using var target = new SKBitmap(64, 32);
+        using var canvas = new SKCanvas(target);
+        var g = new SkiaGraphics(canvas);
+        canvas.Clear(SKColors.White);
+        using (g.PushTransform(Matrix3x2.CreateTranslation(2, 0)))
+        {
+            using (g.PushViewport(new Rectangle(4, 4, 16, 16), new Camera2D(new Point(5, 5), 2)))
+                g.FillRectangle(new Rectangle(5, 5, 40, 40), Colors.Black);
+            using (g.PushViewport(new Rectangle(30, 4, 16, 16), default))
+                g.FillRectangle(new Rectangle(0, 0, 2, 2), Colors.Black);
+        }
+        canvas.Flush();
+        Assert.Equal(SKColors.Black, target.GetPixel(14, 12));
+        Assert.Equal(SKColors.White, target.GetPixel(22, 12));
+        Assert.Equal(SKColors.White, target.GetPixel(14, 20));
+        Assert.Equal(SKColors.Black, target.GetPixel(40, 12));
     }
 
     [Fact]

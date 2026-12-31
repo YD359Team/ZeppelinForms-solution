@@ -11,6 +11,8 @@
 
 ### Graphics
 
+- Pan, zoom around the pointer and fit a scene with `Camera2D`. Use
+  `Graphics.PushViewport` to clip independent views on the same canvas.
 - Share 16-bit indices between textured meshes and wireframes. Skia reuses
   the last partial batch across frames.
 

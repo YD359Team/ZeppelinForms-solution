@@ -396,6 +396,23 @@ public sealed class GlesSkiaParityTests : IClassFixture<SnapshotFixture>, IClass
     }
 
     [Fact]
+    public void SideBySideCamerasKeepTheirOwnClips()
+    {
+        Form form = Form(new Scene(g =>
+        {
+            using (g.PushViewport(new Rectangle(4, 4, 16, 16), new Camera2D(new Point(5, 5), 2)))
+                g.FillRectangle(new Rectangle(5, 5, 40, 40), Ink);
+            using (g.PushViewport(new Rectangle(30, 4, 16, 16), default))
+                g.FillRectangle(new Rectangle(0, 0, 4, 4), Ink);
+        }), 64, 40);
+        AssertParity(form, "camera-clips", maxVisibleRatio: 0.002f);
+        Image frame = _gl.Render(64, 40, g => FormRenderer.Render(form, g));
+        Assert.Equal(Ink.R, frame.Pixels[(14 * 64 + 14) * 4]);
+        Assert.NotEqual(Ink.R, frame.Pixels[(14 * 64 + 24) * 4]);
+        Assert.Equal(Ink.R, frame.Pixels[(14 * 64 + 40) * 4]);
+    }
+
+    [Fact]
     public void IndexedTrianglesRespectClipAndLeaveTheNextQuadIntact()
     {
         Point[] points = new Point[65537];

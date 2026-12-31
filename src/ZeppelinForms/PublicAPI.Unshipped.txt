@@ -12,8 +12,18 @@ ZeppelinForms.Diagnostics.FrameProfiler.LastAllocatedBytes.get -> long
 ZeppelinForms.Diagnostics.FrameProfiler.LastLayoutTime.get -> System.TimeSpan
 ZeppelinForms.Diagnostics.FrameProfiler.LastRenderTime.get -> System.TimeSpan
 ZeppelinForms.Diagnostics.FrameProfiler.Reset() -> void
+ZeppelinForms.Drawing.Camera2D
+ZeppelinForms.Drawing.Camera2D.Camera2D() -> void
+ZeppelinForms.Drawing.Camera2D.Camera2D(ZeppelinForms.Drawing.Primitives.Point center, float zoom) -> void
+ZeppelinForms.Drawing.Camera2D.Center.get -> ZeppelinForms.Drawing.Primitives.Point
+ZeppelinForms.Drawing.Camera2D.Pan(float dx, float dy) -> ZeppelinForms.Drawing.Camera2D
+ZeppelinForms.Drawing.Camera2D.ToScreen(ZeppelinForms.Drawing.Primitives.Point world, ZeppelinForms.Drawing.Primitives.Rectangle viewport) -> ZeppelinForms.Drawing.Primitives.Point
+ZeppelinForms.Drawing.Camera2D.ToWorld(ZeppelinForms.Drawing.Primitives.Point screen, ZeppelinForms.Drawing.Primitives.Rectangle viewport) -> ZeppelinForms.Drawing.Primitives.Point
+ZeppelinForms.Drawing.Camera2D.Zoom.get -> float
+ZeppelinForms.Drawing.Camera2D.ZoomAt(ZeppelinForms.Drawing.Primitives.Point cursor, float zoom, ZeppelinForms.Drawing.Primitives.Rectangle viewport) -> ZeppelinForms.Drawing.Camera2D
 ZeppelinForms.Drawing.Graphics.DrawWireframe(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<ushort> indices, ZeppelinForms.Drawing.Primitives.Color color, float width) -> void
 ZeppelinForms.Drawing.Graphics.PushTransform(System.Numerics.Matrix3x2 matrix) -> ZeppelinForms.Drawing.TransformScope
+ZeppelinForms.Drawing.Graphics.PushViewport(ZeppelinForms.Drawing.Primitives.Rectangle viewport, ZeppelinForms.Drawing.Camera2D camera) -> ZeppelinForms.Drawing.TransformScope
 ZeppelinForms.Drawing.Imaging.WritableBitmap
 ZeppelinForms.Drawing.Imaging.WritableBitmap.Height.get -> int
 ZeppelinForms.Drawing.Imaging.WritableBitmap.Image.get -> ZeppelinForms.Drawing.Imaging.Image!
@@ -67,6 +77,7 @@ override ZeppelinForms.Forms.Controls.Text.DocumentEdit.OnPointerCanceled(Zeppel
 override ZeppelinForms.Forms.Controls.Text.RichTextBox.OnPointerCanceled(ZeppelinForms.Input.Pointer.PointerCancelEventArgs! e) -> void
 override ZeppelinForms.Headless.HeadlessGraphics.DrawTexturedTriangles(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> textureCoordinates, System.ReadOnlySpan<int> indices, ZeppelinForms.Drawing.Imaging.Image! image) -> void
 override ZeppelinForms.Headless.HeadlessGraphics.DrawTexturedTriangles16(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> textureCoordinates, System.ReadOnlySpan<ushort> indices, ZeppelinForms.Drawing.Imaging.Image! image) -> void
+static ZeppelinForms.Drawing.Camera2D.Fit(ZeppelinForms.Drawing.Primitives.Rectangle world, ZeppelinForms.Drawing.Primitives.Rectangle viewport) -> ZeppelinForms.Drawing.Camera2D
 virtual ZeppelinForms.Drawing.Graphics.ApplyTransform(System.Numerics.Matrix3x2 matrix) -> void
 virtual ZeppelinForms.Drawing.Graphics.DrawLines(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> points, ZeppelinForms.Drawing.Primitives.Color color, float width) -> void
 virtual ZeppelinForms.Drawing.Graphics.DrawPoints(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> points, ZeppelinForms.Drawing.Primitives.Color color, float diameter) -> void

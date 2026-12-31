@@ -459,6 +459,25 @@ public abstract class Graphics
 
     public abstract void ClipRoundRect(Rectangle rect, CornerRadius radius);
     public abstract void Rotate(float degrees);
+    /// <summary>Clip in control coordinates before applying the camera.
+    /// Dispose the scope to restore the previous clip and transform.</summary>
+    public TransformScope PushViewport(Rectangle viewport, Camera2D camera)
+    {
+        Matrix3x2 matrix = camera.Transform(viewport);
+        Save();
+        try
+        {
+            ClipRect(viewport);
+            if (!matrix.IsIdentity) ApplyTransform(matrix);
+            return new TransformScope(this);
+        }
+        catch
+        {
+            Restore();
+            throw;
+        }
+    }
+
     /// <summary>Save drawing state and apply a local transform. Dispose the
     /// returned scope with using before drawing in the previous coordinates.</summary>
     public TransformScope PushTransform(Matrix3x2 matrix)
