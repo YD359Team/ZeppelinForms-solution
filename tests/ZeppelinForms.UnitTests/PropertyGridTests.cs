@@ -152,7 +152,7 @@ public class PropertyGridTests
         Editor<Label>(grid, "Parent");
         Editor<PropertyGridComponents>(grid, "Position");
         Editor<CheckedComboBox>(grid, "Layers");
-        Editor<ColorPicker>(grid, "Tint");
+        Assert.Equal(ZeppelinForms.Forms.Enums.HorizontalAlignment.Stretch, Editor<ColorPicker>(grid, "Tint").HorizontalAlignment);
     }
 
     [Fact]

@@ -12,6 +12,12 @@ using ZeppelinForms.Input.Keyboard;
 if (RuntimeFeature.IsDynamicCodeSupported)
     throw new InvalidOperationException("Run the published native executable.");
 
+if (args is ["--desktop"])
+{
+    DesktopSmoke.Run();
+    return;
+}
+
 var button = new Button { Text = "Library", Docking = Dock.Fill };
 var form = new Form { Size = new Size(800, 600), Content = button };
 int clicks = 0;

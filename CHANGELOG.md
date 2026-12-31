@@ -16,6 +16,7 @@
 
 ### F12 inspector
 
+- Give long property names more room on desktop and stretch color pickers across the value column.
 - Keep the property grid and audit list apart when the form shrinks.
   Draw the selection underneath the cards and keep the label inside the window.
   Closing the inspector releases the inspected element.

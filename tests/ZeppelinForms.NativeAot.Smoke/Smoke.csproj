@@ -9,15 +9,13 @@
     <IlcTreatWarningsAsErrors>true</IlcTreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="../../src/ZeppelinForms.Skia/ZeppelinForms.Skia.csproj" />
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <DefineConstants>$(DefineConstants);ZF_WIN32</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <ProjectReference Include="../../src/ZeppelinForms.Windows/ZeppelinForms.Windows.csproj" />
   </ItemGroup>
-  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
-    <PackageReference Include="SkiaSharp.NativeAssets.Linux" />
-    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" />
-  </ItemGroup>
-  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
-    <PackageReference Include="SkiaSharp.NativeAssets.Win32" />
-    <PackageReference Include="HarfBuzzSharp.NativeAssets.Win32" />
+  <ItemGroup Condition="'$(RuntimeIdentifier)' != 'win-x64'">
+    <ProjectReference Include="../../src/ZeppelinForms.Linux/ZeppelinForms.Linux.csproj" />
   </ItemGroup>
 </Project>

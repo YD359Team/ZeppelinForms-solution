@@ -26,6 +26,7 @@ public class InspectorTests
             Assert.Same(form.Content, form.InspectedElement);
             Assert.Empty(form.AccessibilityIssues);
             Assert.True(audit.Size.Height <= 48f);
+            Assert.True(grid.Size.Width * grid.NameColumnRatio >= 180);
             Assert.True(audit.Position.X + audit.Size.Width < grid.Position.X);
             form.ClientSize = new Size(300, 240);
             form.UpdateLayout();

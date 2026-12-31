@@ -17,7 +17,7 @@ public partial class Form
         IsInsideAudit(point);
 
     /// <summary>The width of the inspector's property grid at the right edge.</summary>
-    private const float InspectorWidth = 340f;
+    private const float InspectorWidth = 410f;
 
     /// <summary>The room between the inspector's cards and the window's edges: they float
     /// over the form as cards, rather than being bolted to its side.</summary>
@@ -58,6 +58,7 @@ public partial class Form
             // was a slab glued to the window's side, taller than it and without depth
             _inspectorGrid = new PropertyGrid
             {
+                NameColumnRatio = 0.48f,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,
                 BoxShadow = Drawing.Primitives.BoxShadow.Large,

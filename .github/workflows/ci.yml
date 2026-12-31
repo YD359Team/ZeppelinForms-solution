@@ -93,7 +93,16 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - run: dotnet publish tests/ZeppelinForms.NativeAot.Smoke/Smoke.csproj -c Release -r ${{ matrix.rid }} -o native
-      - run: ./native/${{ matrix.binary }}
+      - name: Check headless input and render the inspector
+        run: ./native/${{ matrix.binary }}
+      - name: Open and paint a Win32 window
+        if: runner.os == 'Windows'
+        timeout-minutes: 2
+        run: ./native/Smoke.exe --desktop
+      - name: Open and paint an X11 window
+        if: runner.os == 'Linux'
+        timeout-minutes: 2
+        run: xvfb-run -a ./native/Smoke --desktop
       - uses: actions/upload-artifact@v6
         with:
           name: inspector-${{ matrix.rid }}
