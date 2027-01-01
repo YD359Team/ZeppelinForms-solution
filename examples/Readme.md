@@ -12,6 +12,35 @@ self-contained file under `ZF SharedLib/Showcase/` — the place to copy a contr
 - `ZF Android` — the application for Android
 - `ZF Wasm` — the application for the browser (WebAssembly)
 
+## Publishing with AOT
+
+Run these commands from the repository root on the corresponding host.
+Release uses NativeAOT for Windows and Linux. Install the native C++ build tools
+for the target platform. Debug keeps the usual development runtime.
+
+```sh
+dotnet publish "examples/ZF Win/ZF Win.csproj" -c Release -r win-x64
+dotnet publish "examples/ZF Linux/ZF Linux.csproj" -c Release -r linux-x64
+```
+
+The browser and Android projects use their workloads' AOT compilers in Release.
+Install the matching .NET 10 WebAssembly or Android workload first.
+
+```sh
+dotnet publish "examples/ZF Wasm/ZF Wasm.csproj" -c Release
+dotnet publish "examples/ZF Android/ZF Android.csproj" -c Release
+```
+
+The separate AppleDemo uses NativeAOT for macOS and iOS devices in Release.
+On a Mac with both workloads installed, set `DemoArchitecture` to `arm64` or
+`x64` for macOS. Omit it for an iOS device build, which requires signing.
+The simulator uses the standard runtime.
+
+```sh
+dotnet publish examples/Apple/AppleDemo.csproj -c Release -f net10.0-macos -p:DemoArchitecture=arm64
+dotnet publish examples/Apple/AppleDemo.csproj -c Release -f net10.0-ios
+```
+
 ## Pages
 
 | Group | Page | File |

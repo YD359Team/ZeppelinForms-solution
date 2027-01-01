@@ -9,6 +9,11 @@
   `UndoTextByteLimit = long.MaxValue` to restore unrestricted history.
   A single edit above the byte limit applies and clears history.
 
+### Examples
+
+- [Release publishing](examples/Readme.md#publishing-with-aot) enables NativeAOT for the Windows and Linux showcase and AppleDemo on macOS and iOS devices. The Android and WebAssembly examples use their platform AOT compilers.
+- The [projects gallery](README.md#projects-using-zeppelinforms) opens with MdlVisZF, a Warcraft III model editor.
+
 ### Command palette
 
 - Search menu actions by caption, group or shortcut with

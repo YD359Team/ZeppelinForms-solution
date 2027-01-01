@@ -84,8 +84,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, rid: linux-x64, binary: Smoke }
-          - { os: windows-latest, rid: win-x64, binary: Smoke.exe }
+          - { os: ubuntu-latest, rid: linux-x64, binary: Smoke, sample: Linux }
+          - { os: windows-latest, rid: win-x64, binary: Smoke.exe, sample: Win }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
@@ -93,6 +93,14 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - run: dotnet publish tests/ZeppelinForms.NativeAot.Smoke/Smoke.csproj -c Release -r ${{ matrix.rid }} -o native
+      - name: Publish the showcase with its Release defaults
+        shell: pwsh
+        run: |
+          $sample = 'ZF ${{ matrix.sample }}'
+          dotnet publish "examples/$sample/$sample.csproj" -c Release -r ${{ matrix.rid }} -o showcase
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (Test-Path "showcase/$sample.dll") { throw "Expected a native showcase executable" }
+          if (!(Test-Path "showcase/$sample$([IO.Path]::GetExtension('${{ matrix.binary }}'))")) { throw "Missing showcase executable" }
       - name: Check headless input and render the inspector
         run: ./native/${{ matrix.binary }}
       - name: Open and paint a Win32 window

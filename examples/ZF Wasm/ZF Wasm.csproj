@@ -8,6 +8,7 @@
 		<!-- Exe, а не WinExe: подсистемы Windows в браузере нет.
          RuntimeIdentifier не пишем — SDK сам ставит browser-wasm -->
 		<OutputType>Exe</OutputType>
+		<RunAOTCompilation Condition="'$(Configuration)' == 'Release'">true</RunAOTCompilation>
 		<WasmMainJSPath>wwwroot\main.js</WasmMainJSPath>
 		<!-- нативный Skia перелинковывается в модуль приложения;
          требует workload wasm-tools и Emscripten -->
