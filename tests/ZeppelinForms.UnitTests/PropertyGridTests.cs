@@ -9,6 +9,7 @@ using ZeppelinForms.Forms.Controls.Base;
 using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Forms.Controls.Tools;
 using ZeppelinForms.Headless;
+using ZeppelinForms.Input.Commands;
 
 namespace ZeppelinForms.UnitTests;
 
@@ -366,6 +367,86 @@ public class PropertyGridTests
         Assert.Equal(0.9f, a.Weight);
         Assert.Equal(0.9f, b.Weight);
         Assert.Equal([0.2f, 0.4f], Assert.Single(steps).OldValues.Cast<float>());
+    }
+
+    [Fact]
+    public void UndoCommitsAnOpenEditAndRefreshesANonNotifyingProperty()
+    {
+        var bone = new Bone();
+        var grid = Grid(bone);
+        var history = new UndoHistory();
+        grid.History = history;
+        var context = Row(grid, "Name").Context;
+        context.Change("A");
+        context.Change("Arm");
+        Assert.True(history.UndoCommand.CanExecute(null));
+        history.UndoCommand.Execute(null);
+        Assert.Equal("Bone", bone.Name);
+        Assert.Equal("Bone", Editor<TextBox>(grid, "Name").Text);
+        Assert.False(history.CanUndo);
+        Assert.Equal("Name", history.RedoName);
+        history.RedoCommand.Execute(null);
+        Assert.Equal("Arm", Editor<TextBox>(grid, "Name").Text);
+    }
+
+    [Fact]
+    public void TwoGridsCommitInOrderAndChangingHistoryKeepsTheOriginalTargets()
+    {
+        var first = new Bone();
+        var second = new Bone();
+        var left = Grid(first);
+        var right = Grid(second);
+        var history = new UndoHistory();
+        left.History = right.History = history;
+        Row(left, "Name").Context.Change("Left");
+        Row(right, "Name").Context.Change("Right");
+        right.History = new UndoHistory();
+        left.SelectedObject = second;
+        Assert.True(history.Undo());
+        Assert.Equal("Bone", second.Name);
+        Assert.Equal("Left", first.Name);
+        Assert.True(history.Undo());
+        Assert.Equal("Bone", first.Name);
+        Assert.False(history.CanUndo);
+    }
+
+    [Fact]
+    public void RejectedAndUnchangedValuesDoNotDiscardRedo()
+    {
+        var grid = Grid(new Bone());
+        var history = new UndoHistory();
+        grid.History = history;
+        Row(grid, "Name").Context.Set("Head");
+        history.Undo();
+        grid.PropertyValueChanging += (_, e) => e.Cancel = e.NewValue is "";
+        Row(grid, "Name").Context.Set("");
+        Row(grid, "Name").Context.Set("Bone");
+        Assert.True(history.Redo());
+        Assert.Equal("Head", Editor<TextBox>(grid, "Name").Text);
+    }
+
+    [Fact]
+    public void RedoRestoresEachTargetsActualValueAfterClamping()
+    {
+        var a = new Bone { Parent = 1 };
+        var b = new Bone { Parent = 2 };
+        var grid = new PropertyGrid
+        {
+            PropertiesProvider = target =>
+            [
+                new PropertyDescriptor("Parent", typeof(int), o => ((Bone)o).Parent,
+                    (o, value) => ((Bone)o).Parent = Math.Min((int)value!, ReferenceEquals(target, a) ? 5 : 10)),
+            ],
+            SelectedObjects = [a, b],
+        };
+        var history = new UndoHistory();
+        grid.History = history;
+        Row(grid, "Parent").Context.Set(9);
+        Assert.Equal((5, 9), (a.Parent, b.Parent));
+        Assert.True(history.Undo());
+        Assert.Equal((1, 2), (a.Parent, b.Parent));
+        Assert.True(history.Redo());
+        Assert.Equal((5, 9), (a.Parent, b.Parent));
     }
 
     // ===== changes from outside =====

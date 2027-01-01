@@ -100,10 +100,10 @@ public sealed class PropertyValueChangingEventArgs(
 /// <remarks>
 /// The step undoes and redoes itself, each object with its own descriptor:
 /// <code>
-/// grid.PropertyValueChanged += (_, e) => history.Push(undo: e.Undo, redo: e.Redo);
+/// grid.History = history;
 /// </code>
 /// The grid reads the values again when the objects tell it they changed; objects
-/// that don't tell need <see cref="PropertyGrid.Refresh"/> after an undo.
+/// that do not notify are refreshed by the grid when using its history.
 /// </remarks>
 public sealed class PropertyValueChangedEventArgs(
     PropertyDescriptor property, IReadOnlyList<object> targets, IReadOnlyList<object?> oldValues, object? newValue) : EventArgs
@@ -115,11 +115,14 @@ public sealed class PropertyValueChangedEventArgs(
     /// <summary>What each object had before the edit, in the order of <see cref="Targets"/>.</summary>
     public IReadOnlyList<object?> OldValues { get; } = oldValues;
 
-    /// <summary>What every object has now.</summary>
+    /// <summary>The value read back from the first object after the edit.</summary>
     public object? NewValue { get; } = newValue;
 
     /// <summary>The property as each object describes it; null — <see cref="Property"/> for all.</summary>
     internal PropertyDescriptor[]? Descriptors { get; init; }
+
+    // Each setter may clamp the same input to a different value.
+    internal object?[]? NewValues { get; init; }
 
     private PropertyDescriptor DescriptorAt(int index) =>
         Descriptors is { } descriptors && index < descriptors.Length ? descriptors[index] : Property;
@@ -135,6 +138,6 @@ public sealed class PropertyValueChangedEventArgs(
     public void Redo()
     {
         for (int i = 0; i < Targets.Count; i++)
-            DescriptorAt(i).SetValue(Targets[i], NewValue);
+            DescriptorAt(i).SetValue(Targets[i], NewValues is { } values ? values[i] : NewValue);
     }
 }

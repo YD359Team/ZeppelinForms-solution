@@ -9,6 +9,14 @@
   `UndoTextByteLimit = long.MaxValue` to restore unrestricted history.
   A single edit above the byte limit applies and clears history.
 
+### Commands and property editing
+
+- Share a bounded `UndoHistory` across document commands and property grids.
+  Bind its Undo and Redo commands to buttons, menus or form shortcuts.
+  The Styles showcase uses both commands.
+- Redo restores each edited object's actual value when setters clamp the
+  same input differently.
+
 ### DataGridView
 
 - Reuse numeric key storage when extending a partial row selection with

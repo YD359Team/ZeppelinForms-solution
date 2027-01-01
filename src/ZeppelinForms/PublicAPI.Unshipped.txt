@@ -60,6 +60,8 @@ ZeppelinForms.Forms.Controls.DrawingCanvas.Profiler.get -> ZeppelinForms.Diagnos
 ZeppelinForms.Forms.Controls.DrawingCanvas.Profiler.set -> void
 ZeppelinForms.Forms.Controls.DrawingCanvas.RequestRedraw() -> void
 ZeppelinForms.Forms.Controls.DrawingCanvas.RequestRedraw(ZeppelinForms.Drawing.Primitives.Rectangle region) -> void
+ZeppelinForms.Forms.Controls.PropertyGrid.History.get -> ZeppelinForms.Input.Commands.UndoHistory?
+ZeppelinForms.Forms.Controls.PropertyGrid.History.set -> void
 ZeppelinForms.Forms.Controls.Text.CodeEdit.CollapseAllFolds() -> void
 ZeppelinForms.Forms.Controls.Text.CodeEdit.UndoLimit.get -> int
 ZeppelinForms.Forms.Controls.Text.CodeEdit.UndoLimit.set -> void
@@ -81,6 +83,20 @@ ZeppelinForms.Forms.Controls.VirtualizingStackPanel.SetAsyncPagedSource(int coun
 ZeppelinForms.Forms.Controls.VirtualizingStackPanel.SetPagedSource(int count, System.Func<int, int, System.Collections.Generic.IReadOnlyList<object!>!>! loadPage, int pageSize = 128, int cachedPages = 8) -> void
 ZeppelinForms.Forms.Form.Profiler.get -> ZeppelinForms.Diagnostics.FrameProfiler?
 ZeppelinForms.Forms.Form.Profiler.set -> void
+ZeppelinForms.Input.Commands.UndoHistory
+ZeppelinForms.Input.Commands.UndoHistory.CanRedo.get -> bool
+ZeppelinForms.Input.Commands.UndoHistory.CanUndo.get -> bool
+ZeppelinForms.Input.Commands.UndoHistory.Changed -> System.EventHandler?
+ZeppelinForms.Input.Commands.UndoHistory.Clear() -> void
+ZeppelinForms.Input.Commands.UndoHistory.Execute(string! name, System.Action! undo, System.Action! redo) -> void
+ZeppelinForms.Input.Commands.UndoHistory.Record(string! name, System.Action! undo, System.Action! redo) -> void
+ZeppelinForms.Input.Commands.UndoHistory.Redo() -> bool
+ZeppelinForms.Input.Commands.UndoHistory.RedoCommand.get -> ZeppelinForms.Input.Commands.Command!
+ZeppelinForms.Input.Commands.UndoHistory.RedoName.get -> string?
+ZeppelinForms.Input.Commands.UndoHistory.Undo() -> bool
+ZeppelinForms.Input.Commands.UndoHistory.UndoCommand.get -> ZeppelinForms.Input.Commands.Command!
+ZeppelinForms.Input.Commands.UndoHistory.UndoHistory(int capacity = 100) -> void
+ZeppelinForms.Input.Commands.UndoHistory.UndoName.get -> string?
 override ZeppelinForms.Forms.Controls.DrawingCanvas.DrawContent(ZeppelinForms.Drawing.Graphics! g) -> void
 override ZeppelinForms.Forms.Controls.DrawingCanvas.MeasureOverride(ZeppelinForms.Drawing.Primitives.Size availableSize) -> ZeppelinForms.Drawing.Primitives.Size
 override ZeppelinForms.Forms.Controls.DrawingCanvas.OnAttached() -> void

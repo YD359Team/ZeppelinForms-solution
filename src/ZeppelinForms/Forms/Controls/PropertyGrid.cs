@@ -6,6 +6,7 @@ using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Forms.Controls.Tools;
 using ZeppelinForms.Forms.Enums;
 using ZeppelinForms.Forms.Styling;
+using ZeppelinForms.Input.Commands;
 using INotifyPropertyChanged = System.ComponentModel.INotifyPropertyChanged;
 using PropertyChangedEventArgs = System.ComponentModel.PropertyChangedEventArgs;
 
@@ -308,6 +309,18 @@ public partial class PropertyGrid : DecoratedPanel
             CommitValue(edit.Context);
     }
 
+    /// <summary>Optional document history. Switching histories commits the open edit to its original document.</summary>
+    public UndoHistory? History
+    {
+        get;
+        set
+        {
+            if (ReferenceEquals(field, value)) return;
+            CommitEdit();
+            field = value;
+        }
+    }
+
     internal bool IsCategoryCollapsed(string category) => _collapsed.Contains(category);
 
     internal void ToggleCategory(string category)
@@ -491,6 +504,8 @@ public partial class PropertyGrid : DecoratedPanel
 
         if (args.Cancel) return false;
 
+        bool starting = _edit is null;
+        if (starting) History?.CommitPending();
         _edit ??= (context, [.. context.Targets.Select(context.GetValue)]);
 
         // loop protection: editing a property rebuilds the target control,
@@ -512,6 +527,8 @@ public partial class PropertyGrid : DecoratedPanel
             _applying = false;
         }
 
+        if (starting && _edit is not null) History?.BeginEdit(CommitEdit);
+
         // the mark of the value's source changes with the write: set here now
         InvalidateVisual();
 
@@ -524,22 +541,34 @@ public partial class PropertyGrid : DecoratedPanel
 
         _edit = null;
 
-        object? now = context.GetValue(context.Targets[0], 0);
-
-        bool changed = false;
-
-        for (int i = 0; i < context.Targets.Count && !changed; i++)
-            changed = !Equals(edit.OldValues[i], context.GetValue(context.Targets[i], i));
+        object?[] values = [.. context.Targets.Select(context.GetValue)];
+        bool changed = !edit.OldValues.SequenceEqual(values);
+        var history = History;
+        history?.EndEdit(changed);
 
         // A write can change the source even if the value stays the same.
         if (InspectorMode && Filter.TrimStart().StartsWith('@')) ScheduleRefresh();
 
         if (changed)
         {
-            PropertyValueChanged?.Invoke(this, new PropertyValueChangedEventArgs(
-                context.Property, context.Targets, edit.OldValues, now)
-            { Descriptors = context.Descriptors });
+            var step = new PropertyValueChangedEventArgs(context.Property, context.Targets, edit.OldValues, values[0])
+            { Descriptors = context.Descriptors, NewValues = values };
+            if (history is not null) RecordEdit(history, step);
+            PropertyValueChanged?.Invoke(this, step);
         }
+    }
+
+    private void RecordEdit(UndoHistory history, PropertyValueChangedEventArgs step)
+    {
+        // A document can outlive its inspector. The step owns only the targets.
+        var view = new WeakReference<PropertyGrid>(this);
+        void Replay(Action write)
+        {
+            write();
+            if (view.TryGetTarget(out var grid)) grid.ScheduleRefresh();
+        }
+
+        history.Record(step.Property.Name, () => Replay(step.Undo), () => Replay(step.Redo));
     }
 
     // ===== changes from outside =====
