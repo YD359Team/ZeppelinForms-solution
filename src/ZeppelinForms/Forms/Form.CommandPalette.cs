@@ -26,7 +26,14 @@ public partial class Form
     {
         private sealed record Entry(MenuItem Item, MenuItem[] Parents, string Caption)
         {
-            public bool Enabled => Item.IsEffectivelyEnabled && Array.TrueForAll(Parents, parent => parent.IsEffectivelyEnabled);
+            public bool Matches(string[] words)
+            {
+                foreach (string word in words)
+                    if (!Caption.Contains(word, StringComparison.OrdinalIgnoreCase)) return false;
+                return true;
+            }
+
+            public bool Enabled => Item.IsEffectivelyEnabled && Array.TrueForAll(Parents, static parent => parent.IsEffectivelyEnabled);
         }
 
         private readonly UIElement? _previous = form.FocusedElement;
@@ -82,7 +89,7 @@ public partial class Form
             }
         }
 
-        private UIElement CreateRow(object model)
+        private Label CreateRow(object model)
         {
             var entry = (Entry)model;
             var row = new Label
@@ -102,10 +109,10 @@ public partial class Form
 
         private void Filter()
         {
-            string[] words = _search.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            string[] words = (_search.Text ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             _results.Items.Clear();
             foreach (var entry in _entries)
-                if (Array.TrueForAll(words, word => entry.Caption.Contains(word, StringComparison.OrdinalIgnoreCase)))
+                if (entry.Matches(words))
                     _results.Items.Add(entry);
 
             _empty.IsVisible = _results.Items.Count == 0;

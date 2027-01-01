@@ -129,7 +129,7 @@ internal static class OverlaysPage
                 Text = caption,
                 Command = new Command(() =>
                 {
-                    string before = editor.Text;
+                    string before = editor.Text ?? string.Empty;
                     string after = transform(before);
                     if (before != after) history.Execute(caption, () => editor.Text = before, () => editor.Text = after);
                 }),
