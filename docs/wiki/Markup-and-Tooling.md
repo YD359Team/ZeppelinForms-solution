@@ -93,6 +93,8 @@ public partial class SignUpCard
   `Children`, `Items`, `Nodes`, `Content`, `Child`; `<Border.Child>` names one.
 - `{Bind Name.Property}` binds a styled property to a named element, `Mode=TwoWay` both
   ways; `{x:Null}` is null; `<x:String>` is a text item of a list.
+- `{State Quantity}` reads the component's own `State<T>` or `Computed<T>`
+  property. See [local state](Data-Binding#local-state-in-a-component).
 - `x:DataType="vm:OrderViewModel"` says what the data context is, and `{Bind Path}` then
   reads from it — `{Bind Customer.Name, Mode=TwoWay}`, `Command="{Bind Save}"` — checked
   and compiled at build time. See [MVVM](Data-Binding#the-data-context-and-mvvm).

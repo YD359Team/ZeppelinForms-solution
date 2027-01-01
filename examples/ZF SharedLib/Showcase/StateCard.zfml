@@ -2,13 +2,12 @@
 <StackPanel x:Class="ZF_SharedLib.Showcase.StateCard"
             xmlns="https://zeppelinforms.dev/markup"
             xmlns:x="https://zeppelinforms.dev/markup/x"
-            xmlns:local="using:ZF_SharedLib.Showcase"
-            x:DataType="local:QuantityState"
             Orientation="Vertical" Spacing="8">
-    <Label Text="{Bind Summary}" TextStyle="Subtitle"/>
+    <Label Text="{State Summary}" TextStyle="Subtitle"/>
     <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Text="Remove" IsEnabled="{Bind CanRemove}" Click="OnRemove"/>
+        <Button Text="Remove" IsEnabled="{State CanRemove}" Click="OnRemove"/>
         <PrimaryButton Text="Add" Click="OnAdd"/>
+        <Button Text="Reset" Click="OnReset"/>
     </StackPanel>
-    <TextBox Watermark="Your note stays here while the quantity changes"/>
+    <TextBox Text="{State Note, Mode=TwoWay}" Watermark="Your note stays here while the quantity changes"/>
 </StackPanel>

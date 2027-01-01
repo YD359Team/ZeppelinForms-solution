@@ -3,6 +3,17 @@ ZeppelinForms.Core.Text.TextDocument.UndoLimit.get -> int
 ZeppelinForms.Core.Text.TextDocument.UndoLimit.set -> void
 ZeppelinForms.Core.Text.TextDocument.UndoTextByteLimit.get -> long
 ZeppelinForms.Core.Text.TextDocument.UndoTextByteLimit.set -> void
+ZeppelinForms.Data.Computed<T>
+ZeppelinForms.Data.Computed<T>.Computed(System.Func<T>! read, params System.ComponentModel.INotifyPropertyChanged![]! sources) -> void
+ZeppelinForms.Data.Computed<T>.PropertyChanged -> System.ComponentModel.PropertyChangedEventHandler?
+ZeppelinForms.Data.Computed<T>.Value.get -> T
+ZeppelinForms.Data.State
+ZeppelinForms.Data.State<T>
+ZeppelinForms.Data.State<T>.PropertyChanged -> System.ComponentModel.PropertyChangedEventHandler?
+ZeppelinForms.Data.State<T>.State(T initialValue) -> void
+ZeppelinForms.Data.State<T>.Update(System.Func<T, T>! update) -> void
+ZeppelinForms.Data.State<T>.Value.get -> T
+ZeppelinForms.Data.State<T>.Value.set -> void
 ZeppelinForms.Diagnostics.FrameProfiler
 ZeppelinForms.Diagnostics.FrameProfiler.DrawPanel(ZeppelinForms.Drawing.Graphics! graphics, ZeppelinForms.Drawing.Primitives.Rectangle bounds, ZeppelinForms.Drawing.Font! font) -> void
 ZeppelinForms.Diagnostics.FrameProfiler.FrameCount.get -> long
@@ -107,6 +118,7 @@ override ZeppelinForms.Forms.Controls.Text.DocumentEdit.OnPointerCanceled(Zeppel
 override ZeppelinForms.Forms.Controls.Text.RichTextBox.OnPointerCanceled(ZeppelinForms.Input.Pointer.PointerCancelEventArgs! e) -> void
 override ZeppelinForms.Headless.HeadlessGraphics.DrawTexturedTriangles(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> textureCoordinates, System.ReadOnlySpan<int> indices, ZeppelinForms.Drawing.Imaging.Image! image) -> void
 override ZeppelinForms.Headless.HeadlessGraphics.DrawTexturedTriangles16(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> textureCoordinates, System.ReadOnlySpan<ushort> indices, ZeppelinForms.Drawing.Imaging.Image! image) -> void
+static ZeppelinForms.Data.State.Batch(System.Action! update) -> void
 static ZeppelinForms.Drawing.Camera2D.Fit(ZeppelinForms.Drawing.Primitives.Rectangle world, ZeppelinForms.Drawing.Primitives.Rectangle viewport) -> ZeppelinForms.Drawing.Camera2D
 virtual ZeppelinForms.Drawing.Graphics.ApplyTransform(System.Numerics.Matrix3x2 matrix) -> void
 virtual ZeppelinForms.Drawing.Graphics.DrawLines(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> points, ZeppelinForms.Drawing.Primitives.Color color, float width) -> void

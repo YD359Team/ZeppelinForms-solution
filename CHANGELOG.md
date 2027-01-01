@@ -13,8 +13,9 @@
 
 - A second finger cancels the pending context menu. A hold no longer opens
   another element's menu after the original menu disappears.
-- Try local immutable state in the Markup showcase. The card updates its
-  typed bindings without recreating the note editor.
+- Bind component-local `State<T>` and read-only `Computed<T>` properties
+  with `{State Name}` in ZFML. `State.Batch` groups notifications. The
+  Markup showcase has two cards with independent state and typed input.
 
 ### Commands and property editing
 

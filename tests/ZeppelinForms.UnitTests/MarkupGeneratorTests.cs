@@ -157,6 +157,67 @@ public class MarkupGeneratorTests
     }
 
     [Fact]
+    public void ComponentStateIsLocalAndCoexistsWithTheParentsDataContext()
+    {
+        Result result = Build("""
+            <StackPanel Class="App.ViewModels.Card" xmlns:vm="using:App.ViewModels" x:DataType="vm:OrderViewModel"
+                        xmlns:x="https://zeppelinforms.dev/markup/x">
+              <Label Name="Status" Text="{Bind Status}"/>
+              <TextBox Name="Draft" Text="{State Note, Mode=TwoWay}"/>
+              <Label Name="Echo" Text="{State Caption}"/>
+            </StackPanel>
+            """, ViewModels + """
+
+            public partial class Card
+                {
+                    private ZeppelinForms.Data.State<string> Note { get; } = new("A");
+                    private ZeppelinForms.Data.Computed<string> Caption { get; }
+                    public Card()
+                    {
+                        Caption = new(() => Note.Value + "!", Note);
+                        InitializeComponent();
+                    }
+                }
+            """);
+
+        Assert.Empty(result.Errors);
+        var first = (StackPanel)result.Create("App.ViewModels.Card");
+        var second = (StackPanel)result.Create("App.ViewModels.Card");
+        object vm = result.Create("App.ViewModels.OrderViewModel");
+        var parent = new StackPanel { DataContext = vm, Children = { first, second } };
+        var draft = Field<TextBox>(first, "Draft");
+        draft.Text = "First";
+        Assert.Equal("First!", Field<Label>(first, "Echo").Text);
+        Assert.Equal("A!", Field<Label>(second, "Echo").Text);
+        Write(vm, "Status", "Ready");
+        Assert.Equal("Ready", Field<Label>(first, "Status").Text);
+        Assert.Equal("Ready", Field<Label>(second, "Status").Text);
+        Assert.Same(draft, Field<TextBox>(first, "Draft"));
+        Assert.Equal("First", draft.Text);
+        Assert.Same(parent.DataContext, first.DataContext);
+    }
+
+    [Theory]
+    [InlineData("Missing", "State<T>")]
+    [InlineData("Caption, Mode=TwoWay", "setter")]
+    public void InvalidComponentStateBindingsFailAtBuildTime(string path, string message)
+    {
+        Result result = Build($"""
+            <StackPanel Class="App.Card">
+              <TextBox Text="{State {{path}}}"/>
+            </StackPanel>
+            """, """
+            namespace App;
+            public partial class Card
+            {
+                private ZeppelinForms.Data.Computed<string> Caption { get; } = null!;
+            }
+            """);
+        Diagnostic error = Assert.Single(result.Errors, d => d.Id == "ZF2008");
+        Assert.Contains(message, error.GetMessage());
+    }
+
+    [Fact]
     public void AnElementBindsToANamedOne()
     {
         Result result = Build($$"""

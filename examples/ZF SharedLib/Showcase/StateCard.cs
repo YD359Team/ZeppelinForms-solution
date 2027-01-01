@@ -1,35 +1,38 @@
-﻿using ZeppelinForms.Input.Mouse;
+﻿using ZeppelinForms.Data;
+using ZeppelinForms.Input.Mouse;
 
 namespace ZF_SharedLib.Showcase;
 
-public sealed record QuantityState(int Quantity)
-{
-    public bool CanRemove => Quantity > 0;
-    public string Summary => $"Quantity: {Quantity}   Total: {Quantity * 12m:0.00}";
-}
-
-/// <summary>One immutable data context for the card. Only the bindings change.</summary>
+/// <summary>Each card owns its quantity and draft. Its parent supplies the price.</summary>
 public partial class StateCard
 {
-    private QuantityState _state = new(0);
+    private State<int> Quantity { get; } = new(0);
+    private State<decimal> Price { get; } = new(12m);
+    private State<string> Note { get; } = new("");
+    private Computed<bool> CanRemove { get; }
+    private Computed<string> Summary { get; }
+
+    public decimal UnitPrice
+    {
+        get => Price.Value;
+        set => Price.Value = value;
+    }
 
     public StateCard()
     {
+        CanRemove = new(() => Quantity.Value > 0, Quantity);
+        Summary = new(() => $"Quantity: {Quantity.Value}   Total: {Quantity.Value * Price.Value:0.00}", Quantity, Price);
         InitializeComponent();
-        DataContext = _state;
     }
 
-    private void SetState(Func<QuantityState, QuantityState> update)
-    {
-        QuantityState next = update(_state);
-        if (next == _state) return;
-        _state = next;
-        DataContext = next;
-    }
-
-    private void OnAdd(object? sender, MouseClickEventArgs e) =>
-        SetState(state => state with { Quantity = state.Quantity + 1 });
+    private void OnAdd(object? sender, MouseClickEventArgs e) => Quantity.Value++;
 
     private void OnRemove(object? sender, MouseClickEventArgs e) =>
-        SetState(state => state with { Quantity = Math.Max(0, state.Quantity - 1) });
+        Quantity.Update(n => Math.Max(0, n - 1));
+
+    private void OnReset(object? sender, MouseClickEventArgs e) => State.Batch(() =>
+    {
+        Quantity.Value = 0;
+        Note.Value = "";
+    });
 }

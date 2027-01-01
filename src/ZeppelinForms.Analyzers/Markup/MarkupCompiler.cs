@@ -141,6 +141,7 @@ internal sealed class MarkupCompiler
         BindingOptionsText options)
     {
         public BindingOptionsText Options { get; } = options;
+        public bool IsState { get; set; }
 
         public string Target { get; } = target;
         public IPropertySymbol Property { get; } = property;
@@ -829,14 +830,15 @@ internal sealed class MarkupCompiler
             return;
         }
 
-        if (!body.StartsWith("Bind ", StringComparison.Ordinal))
+        bool isState = body.StartsWith("State ", StringComparison.Ordinal);
+        if (!isState && !body.StartsWith("Bind ", StringComparison.Ordinal))
         {
             Report(MarkupDiagnostics.BadValue, attribute, "{" + body + "}", Describe(property.Type),
-                "markup knows {Bind Path} and {x:Null}");
+                "markup knows {Bind Path}, {State Name} and {x:Null}");
             return;
         }
 
-        List<string>? parts = SplitOptions(body.Substring(5));
+        List<string>? parts = SplitOptions(body.Substring(isState ? 6 : 5));
 
         if (parts is null)
         {
@@ -902,7 +904,7 @@ internal sealed class MarkupCompiler
         }
 
         // checked once every element has been created: a named source may come later
-        _bindings.Add(new PendingBinding(target, property, type, path, _dataTypes.Peek(), twoWay, attribute, options));
+        _bindings.Add(new PendingBinding(target, property, type, path, _dataTypes.Peek(), twoWay, attribute, options) { IsState = isState });
     }
 
     /// <summary>The parts of a binding between its commas, a comma in single quotes kept:
@@ -958,7 +960,27 @@ internal sealed class MarkupCompiler
             INamedTypeSymbol sourceType;
             string[] steps;
 
-            if (segments.Length > 1 && !segments[0].EndsWith("^", StringComparison.Ordinal) &&
+            if (binding.IsState)
+            {
+                // Use the state object as the explicit source. The component
+                // keeps its inherited data context and its other bindings.
+                if (_class is null || segments.Length != 1 ||
+                    PathProperty(_class, binding.Path)?.Type is not INamedTypeSymbol stateType ||
+                    (!SymbolEqualityComparer.Default.Equals(stateType.OriginalDefinition,
+                         _compilation.GetTypeByMetadataName("ZeppelinForms.Data.State`1")) &&
+                     !SymbolEqualityComparer.Default.Equals(stateType.OriginalDefinition,
+                         _compilation.GetTypeByMetadataName("ZeppelinForms.Data.Computed`1"))))
+                {
+                    Report(MarkupDiagnostics.BadBinding, line,
+                        "'" + binding.Path + "' must name a readable State<T> or Computed<T> property of the component");
+                    continue;
+                }
+
+                source = "this." + binding.Path;
+                sourceType = stateType;
+                steps = new[] { "Value" };
+            }
+            else if (segments.Length > 1 && !segments[0].EndsWith("^", StringComparison.Ordinal) &&
                 _names.TryGetValue(segments[0], out INamedTypeSymbol? named))
             {
                 source = "this." + segments[0];

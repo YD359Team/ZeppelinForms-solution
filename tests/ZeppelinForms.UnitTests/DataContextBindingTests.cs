@@ -15,6 +15,56 @@ namespace ZeppelinForms.UnitTests;
 [Collection("Platform")]
 public class DataContextBindingTests
 {
+    [Fact]
+    public void NestedBatchesPublishOneFinalValueToEachBinding()
+    {
+        var count = new State<int>(1);
+        var price = new State<int>(10);
+        var total = new Computed<int>(() => count.Value * price.Value, count, price);
+        var label = new Label();
+        label.Bind(Label.TextProperty, total, value => $"Total {value.Value}");
+        List<int> results = [];
+        total.PropertyChanged += (_, _) => results.Add(total.Value);
+        State.Batch(() =>
+        {
+            count.Value++;
+            State.Batch(() => price.Value = 12);
+            count.Update(n => n + 1);
+            Assert.Equal(36, total.Value);
+            Assert.Equal("Total 10", label.Text);
+        });
+        Assert.Equal("Total 36", label.Text);
+        Assert.Equal([36], results);
+        State.Batch(() => { count.Value = 4; price.Value = 9; });
+        Assert.Equal([36], results);
+    }
+
+    [Fact]
+    public void FailedBatchesPublishWritesAndReleaseSubscriptions()
+    {
+        var source = new OrderViewModel { Quantity = 1 };
+        var total = new Computed<int>(() => source.Quantity * 2, source);
+        Assert.Equal(0, source.Subscribers);
+        void Listener(object? sender, PropertyChangedEventArgs args) { }
+        total.PropertyChanged += Listener;
+        Assert.Equal(1, source.Subscribers);
+        total.PropertyChanged -= Listener;
+        Assert.Equal(0, source.Subscribers);
+
+        var state = new State<int>(0);
+        List<int> results = [];
+        state.PropertyChanged += (_, _) => results.Add(state.Value);
+        Assert.Throws<InvalidOperationException>(() => State.Batch(() =>
+        {
+            state.Value = 1;
+            state.Value = 2;
+            throw new InvalidOperationException();
+        }));
+        state.Value = 2;
+        state.Value = 3;
+        Assert.Equal([2, 3], results);
+    }
+
     private sealed record QuantityState(int Quantity);
 
     [Fact]
