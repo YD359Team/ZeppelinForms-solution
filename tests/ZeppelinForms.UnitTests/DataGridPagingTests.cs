@@ -93,7 +93,11 @@ public class DataGridPagingTests
         var form = new Form { Size = new Size(480, 300), Content = grid };
         platform.CreateWindow(form);
         form.UpdateLayout();
-        Assert.InRange(grid.GetAccessibilityPeer()!.Children.Count, 2, 32);
+        var peer = grid.GetAccessibilityPeer()!;
+        Assert.InRange(peer.Children.Count, 2, 32);
+        grid.ScrollIntoView(900_000);
+        Assert.InRange(peer.Children.Count, 2, 32);
+        grid.ScrollIntoView(0);
         Assert.True(grid.BeginEdit(3, 0));
         Assert.IsAssignableFrom<TextBox>(grid.EditingControl).Text = "Updated";
         grid.RowItem(900_000);

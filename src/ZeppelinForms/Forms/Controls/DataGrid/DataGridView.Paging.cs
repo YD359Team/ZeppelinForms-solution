@@ -32,9 +32,17 @@ public partial class DataGridView
 
     internal event EventHandler? PagesChanged;
     internal bool IsPaged => _pagedSource is not null;
-    internal (int First, int Last) AccessibleRows => IsPaged
-        ? (_visibleFirst, Math.Min(_visibleLast, RowCount - 1))
-        : (0, RowCount - 1);
+    internal (int First, int Last) AccessibleRows
+    {
+        get
+        {
+            if (!IsPaged) return (0, RowCount - 1);
+
+            // A bridge can query the tree after arrangement but before the first paint.
+            EnsureLayout();
+            return (_visibleFirst, _visibleLast);
+        }
+    }
 
     /// <summary>Number of display rows, including rows outside the page cache.</summary>
     public int RowCount => _pagedRows?.Count ?? Items.Count;

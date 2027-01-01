@@ -78,7 +78,7 @@ public class DataGridPeer : UIElementPeer
     {
         get
         {
-            if (!IsFocused(_grid) || _grid.SelectedIndex < 0) return null;
+            if (!IsFocused(_grid) || _grid.SelectedIndex < 0 || _grid.SelectedIndex >= _grid.RowCount) return null;
 
             DataGridRowPeer row = RowPeer(_grid.SelectedIndex);
 
