@@ -14,7 +14,14 @@ internal sealed partial class Demo
 {
     private void CheckDesktopInput(Form owner)
     {
-        var target = new Button { Docking = Dock.Fill, Cursor = CursorKind.Cross, AllowDrop = true };
+        // The smoke harness explicitly activates the primary view. A new
+        // window may never become key on an unattended runner.
+        HeadlessInput.MoveMouse(owner, 12, 12);
+        if (NSCursor.CurrentCursor.Handle != NSCursor.IBeamCursor.Handle)
+            throw new InvalidOperationException("The text box did not set its AppKit cursor.");
+        Console.WriteLine("ZF_MACOS_CURSOR_OK");
+
+        var target = new Button { Docking = Dock.Fill, AllowDrop = true };
         var tool = new Form
         {
             Size = new(300, 180),
@@ -42,11 +49,7 @@ internal sealed partial class Demo
                 throw new InvalidOperationException("The form missed a native move.");
             tool.CenterToScreen();
             tool.UpdateLayout();
-            HeadlessInput.MoveMouse(tool, 20, 20);
-            if (NSCursor.CurrentCursor.Handle != NSCursor.CrosshairCursor.Handle)
-                throw new InvalidOperationException("The control did not set its AppKit cursor.");
-            target.Cursor = CursorKind.Arrow;
-            HeadlessInput.MoveMouse(tool, 21, 20);
+            Console.WriteLine("ZF_MACOS_POSITION_OK");
 
             using var board = NSPasteboard.CreateWithUniqueName();
             try
@@ -65,6 +68,7 @@ internal sealed partial class Demo
                         throw new InvalidOperationException("The pasteboard payload was lost.");
                     drops++;
                 };
+                Console.WriteLine("ZF_MACOS_PASTEBOARD_OK");
                 using var info = new SampleDrag(window, board);
                 if (view.DraggingEntered(info) != NSDragOperation.None || view.PerformDragOperation(info))
                     throw new InvalidOperationException("A move-only source was copied.");

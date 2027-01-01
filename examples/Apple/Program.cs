@@ -119,7 +119,18 @@ internal sealed partial class Demo
 
                     CheckKeyboard(editor, button);
 #if !IOS
-                    await CheckDesktopAsync(form, editor);
+                    try
+                    {
+                        await CheckDesktopAsync(form, editor);
+                    }
+                    catch (Exception error)
+                    {
+                        // An async exception crossing the AppKit callback can lose
+                        // its managed stack trace in a native crash report.
+                        Console.Error.WriteLine(error);
+                        Environment.Exit(1);
+                        return;
+                    }
 #endif
                     Platform.Exit();
                     Platform.Exit();
