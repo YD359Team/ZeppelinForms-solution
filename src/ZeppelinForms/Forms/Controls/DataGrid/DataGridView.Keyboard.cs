@@ -18,7 +18,7 @@ public partial class DataGridView : IInputElement
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (Items.Count == 0 || RowHeight <= 0)
+        if (RowCount == 0 || RowHeight <= 0)
         {
             base.OnKeyDown(e);
             return;
@@ -62,7 +62,7 @@ public partial class DataGridView : IInputElement
             Key.Home when byCell && !control => (across, 0),
             Key.End when byCell && !control => (across, lastColumn),
             Key.Home => (0, column),
-            Key.End => (Items.Count - 1, column),
+            Key.End => (RowCount - 1, column),
             Key.Left when byCell => (across, Math.Max(column, 0) - 1),
             Key.Right when byCell => (across, column < 0 ? 0 : column + 1),
             _ => null,
@@ -74,7 +74,7 @@ public partial class DataGridView : IInputElement
             return;
         }
 
-        int row = Math.Clamp(target.Row, 0, Items.Count - 1);
+        int row = Math.Clamp(target.Row, 0, RowCount - 1);
         int col = byCell ? Math.Clamp(target.Column, 0, lastColumn) : target.Column;
 
         if (SelectionUnit == DataGridViewSelectionUnit.FullColumn && col == column)

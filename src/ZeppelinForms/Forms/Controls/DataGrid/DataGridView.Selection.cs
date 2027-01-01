@@ -36,12 +36,12 @@ public partial class DataGridView
         public DataGridViewColumn Column { get; } = column;
 
         public bool Equals(CellKey other) =>
-            ReferenceEquals(Record, other.Record) && ReferenceEquals(Column, other.Column);
+            RecordComparer.Instance.Equals(Record, other.Record) && ReferenceEquals(Column, other.Column);
 
         public override bool Equals(object? obj) => obj is CellKey other && Equals(other);
 
         public override int GetHashCode() =>
-            HashCode.Combine(RuntimeHelpers.GetHashCode(Record), RuntimeHelpers.GetHashCode(Column));
+            HashCode.Combine(RecordComparer.Instance.GetHashCode(Record), RuntimeHelpers.GetHashCode(Column));
     }
 
     /// <summary>How a press changes the selection.</summary>
@@ -57,7 +57,7 @@ public partial class DataGridView
         Range,
     }
 
-    private readonly HashSet<object> _selectedRows = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<object> _selectedRows = new(RecordComparer.Instance);
     private readonly HashSet<CellKey> _selectedCells = [];
     private readonly HashSet<DataGridViewColumn> _selectedColumns = new(ReferenceEqualityComparer.Instance);
 
@@ -115,11 +115,11 @@ public partial class DataGridView
         get => _leadRow;
         set
         {
-            int clamped = value < 0 || value >= Items.Count ? -1 : value;
+            int clamped = value < 0 || value >= RowCount ? -1 : value;
 
             // the record is remembered on every assignment, even a repeated one:
             // it is what the selection is restored by after the data changes
-            _selectedRecord = clamped >= 0 ? RowItem(clamped) : null;
+            _selectedRecord = clamped >= 0 ? SelectionRecord(clamped) : null;
 
             if (SelectionUnit == DataGridViewSelectionUnit.FullColumn)
             {
@@ -183,8 +183,8 @@ public partial class DataGridView
     /// <summary>Whether a row is selected as a whole — selecting rows.</summary>
     public bool IsRowSelected(int row) =>
         SelectionUnit == DataGridViewSelectionUnit.FullRow &&
-        row >= 0 && row < Items.Count &&
-        _selectedRows.Contains(RowItem(row));
+        row >= 0 && row < RowCount &&
+        _selectedRows.Contains(SelectionRecord(row));
 
     /// <summary>Whether a column is selected as a whole — selecting columns.</summary>
     public bool IsColumnSelected(int column) =>
@@ -196,13 +196,13 @@ public partial class DataGridView
     /// row or column.</summary>
     public bool IsCellSelected(int row, int column)
     {
-        if (row < 0 || row >= Items.Count || column < 0 || column >= Columns.Count) return false;
+        if (row < 0 || row >= RowCount || column < 0 || column >= Columns.Count) return false;
 
         return SelectionUnit switch
         {
-            DataGridViewSelectionUnit.FullRow => _selectedRows.Contains(RowItem(row)),
+            DataGridViewSelectionUnit.FullRow => _selectedRows.Contains(SelectionRecord(row)),
             DataGridViewSelectionUnit.FullColumn => _selectedColumns.Contains(Columns[column]),
-            _ => _selectedCells.Contains(new CellKey(RowItem(row), Columns[column])),
+            _ => _selectedCells.Contains(new CellKey(SelectionRecord(row), Columns[column])),
         };
     }
 
@@ -219,11 +219,12 @@ public partial class DataGridView
 
             HashSet<object> records = SelectionUnit == DataGridViewSelectionUnit.FullRow
                 ? _selectedRows
-                : new HashSet<object>(_selectedCells.Select(cell => cell.Record), ReferenceEqualityComparer.Instance);
+                : new HashSet<object>(_selectedCells.Select(cell => cell.Record), RecordComparer.Instance);
 
             if (records.Count == 0) return rows;
+            if (IsPaged) return [.. records.Select(DisplayIndexOf).Where(index => index >= 0).Order()];
 
-            for (int row = 0; row < Items.Count; row++)
+            for (int row = 0; row < RowCount; row++)
                 if (records.Contains(RowItem(row)))
                     rows.Add(row);
 
@@ -252,7 +253,9 @@ public partial class DataGridView
 
             if (!HasSelection) return cells;
 
-            for (int row = 0; row < Items.Count; row++)
+            IEnumerable<int> rows = IsPaged && SelectionUnit != DataGridViewSelectionUnit.FullColumn
+                ? SelectedIndices : Enumerable.Range(0, RowCount);
+            foreach (int row in rows)
                 for (int column = 0; column < Columns.Count; column++)
                     if (IsCellSelected(row, column))
                         cells.Add(new DataGridViewCellIndex(row, column));
@@ -307,7 +310,7 @@ public partial class DataGridView
         switch (SelectionUnit)
         {
             case DataGridViewSelectionUnit.FullRow:
-                foreach (object record in Items) _selectedRows.Add(record);
+                foreach (object record in Enumerable.Range(0, RowCount).Select(SelectionRecord)) _selectedRows.Add(record);
                 break;
 
             case DataGridViewSelectionUnit.FullColumn:
@@ -315,7 +318,7 @@ public partial class DataGridView
                 break;
 
             default:
-                foreach (object record in Items)
+                foreach (object record in Enumerable.Range(0, RowCount).Select(SelectionRecord))
                     foreach (DataGridViewColumn column in Columns)
                         _selectedCells.Add(new CellKey(record, column));
                 break;
@@ -362,7 +365,7 @@ public partial class DataGridView
         if (!HasSelection || Columns.Count == 0) return string.Empty;
 
         List<int> rows = SelectionUnit == DataGridViewSelectionUnit.FullColumn
-            ? [.. Enumerable.Range(0, Items.Count)]
+            ? [.. Enumerable.Range(0, RowCount)]
             : [.. SelectedIndices];
 
         List<int> columns = SelectionUnit switch
@@ -492,7 +495,7 @@ public partial class DataGridView
 
     private void SetAnchor(int row, int column)
     {
-        _anchorRecord = row >= 0 && row < Items.Count ? RowItem(row) : null;
+        _anchorRecord = row >= 0 && row < RowCount ? SelectionRecord(row) : null;
         _anchorRow = _anchorRecord is null ? -1 : row;
         _anchorColumn = column;
     }
@@ -518,27 +521,27 @@ public partial class DataGridView
 
     private bool AddUnit(int row, int column)
     {
-        bool hasRow = row >= 0 && row < Items.Count;
+        bool hasRow = row >= 0 && row < RowCount;
         bool hasColumn = column >= 0 && column < Columns.Count;
 
         return SelectionUnit switch
         {
-            DataGridViewSelectionUnit.FullRow => hasRow && _selectedRows.Add(RowItem(row)),
+            DataGridViewSelectionUnit.FullRow => hasRow && _selectedRows.Add(SelectionRecord(row)),
             DataGridViewSelectionUnit.FullColumn => hasColumn && _selectedColumns.Add(Columns[column]),
-            _ => hasRow && hasColumn && _selectedCells.Add(new CellKey(RowItem(row), Columns[column])),
+            _ => hasRow && hasColumn && _selectedCells.Add(new CellKey(SelectionRecord(row), Columns[column])),
         };
     }
 
     private bool RemoveUnit(int row, int column)
     {
-        bool hasRow = row >= 0 && row < Items.Count;
+        bool hasRow = row >= 0 && row < RowCount;
         bool hasColumn = column >= 0 && column < Columns.Count;
 
         return SelectionUnit switch
         {
-            DataGridViewSelectionUnit.FullRow => hasRow && _selectedRows.Remove(RowItem(row)),
+            DataGridViewSelectionUnit.FullRow => hasRow && _selectedRows.Remove(SelectionRecord(row)),
             DataGridViewSelectionUnit.FullColumn => hasColumn && _selectedColumns.Remove(Columns[column]),
-            _ => hasRow && hasColumn && _selectedCells.Remove(new CellKey(RowItem(row), Columns[column])),
+            _ => hasRow && hasColumn && _selectedCells.Remove(new CellKey(SelectionRecord(row), Columns[column])),
         };
     }
 
@@ -588,7 +591,7 @@ public partial class DataGridView
         int before = SelectedIndex;
         int beforeColumn = _currentColumn;
 
-        SetLeadRow(row >= 0 && row < Items.Count ? row : -1);
+        SetLeadRow(row >= 0 && row < RowCount ? row : -1);
 
         if (column >= 0 && column < Columns.Count) _currentColumn = column;
 
@@ -605,7 +608,7 @@ public partial class DataGridView
     {
         // not through SelectedIndex: its setter selects, and this only moves
         _leadRow = row;
-        _selectedRecord = row >= 0 ? RowItem(row) : null;
+        _selectedRecord = row >= 0 ? SelectionRecord(row) : null;
     }
 
     private void RaiseSelectionChanged()
@@ -618,8 +621,13 @@ public partial class DataGridView
     private int DisplayIndexOf(object? record)
     {
         if (record is null) return -1;
+        if (_pagedSource is { } source)
+        {
+            int index = record is PageKey key ? source.IndexOfKey(key.Id) : -1;
+            return index >= 0 && index < RowCount ? index : -1;
+        }
 
-        for (int row = 0; row < Items.Count; row++)
+        for (int row = 0; row < RowCount; row++)
             if (ReferenceEquals(RowItem(row), record))
                 return row;
 
@@ -650,7 +658,7 @@ public partial class DataGridView
                     return DisplayIndexOf(record);
             }
 
-            if (row < Items.Count && ReferenceEquals(RowItem(row), record)) return row;
+            if (row < RowCount && ReferenceEquals(RowItem(row), record)) return row;
         }
 
         return DisplayIndexOf(record);
@@ -668,6 +676,12 @@ public partial class DataGridView
     private void RestoreSelection(NotifyCollectionChangedEventArgs? change)
     {
         bool changed = change is not null && ForgetRemovedRecords(change);
+        if (IsPaged)
+        {
+            changed |= _selectedRows.RemoveWhere(record => DisplayIndexOf(record) < 0) > 0;
+            changed |= _selectedCells.RemoveWhere(cell => DisplayIndexOf(cell.Record) < 0) > 0;
+            if (_editIdentity is not null && DisplayIndexOf(_editIdentity) < 0) CancelEdit();
+        }
 
         int before = SelectedIndex;
         int row = RestoreRow(_selectedRecord, before, change);
@@ -677,6 +691,7 @@ public partial class DataGridView
         _anchorRow = RestoreRow(_anchorRecord, _anchorRow, change);
         if (_anchorRow < 0) _anchorRecord = null;
 
+        if (IsPaged) PagesChanged?.Invoke(this, EventArgs.Empty);
         if (changed || before != row) RaiseSelectionChanged();
     }
 

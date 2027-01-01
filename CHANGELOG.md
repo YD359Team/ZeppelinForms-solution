@@ -9,6 +9,14 @@
   `UndoTextByteLimit = long.MaxValue` to restore unrestricted history.
   A single edit above the byte limit applies and clears history.
 
+### DataGridView
+
+- Bind large local tables with `SetPagedSource` and `IPagedGridSource`.
+  The grid caches a bounded number of pages, delegates sorting to the
+  source and tracks selection and edits by stable key. Use `RowCount`
+  for both paged and ordinary grids. The Lists showcase includes a
+  sortable million-row table.
+
 ### Virtual lists
 
 - Load pages asynchronously with `SetAsyncPagedSource`. Provide placeholders

@@ -2,6 +2,7 @@ using ZeppelinForms.Core.Collections;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms.Controls;
 using ZeppelinForms.Forms.Controls.Base;
+using ZeppelinForms.Forms.Controls.DataGrid;
 using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Forms.Enums;
 using ZF_SharedLib.Models;
@@ -12,6 +13,17 @@ namespace ZF_SharedLib.Showcase;
 /// a million paged rows, and a menu laid out as a list.</summary>
 internal static class ListsPage
 {
+    private sealed class Numbers : IPagedGridSource
+    {
+        private bool _reverse;
+        public int Count => 1_000_000;
+        public long GetRowKey(int row) => _reverse ? Count - 1 - row : row;
+        public int IndexOfKey(long key) => key < 0 || key >= Count ? -1 : (int)GetRowKey((int)key);
+        public void ApplySort(int columnIndex, bool descending) => _reverse = columnIndex == 0 && descending;
+        public IReadOnlyList<object> LoadPage(int start, int count) =>
+            Enumerable.Range(start, count).Select(row => (object)(GetRowKey(row) + 1)).ToArray();
+    }
+
     public static UIElement Create()
     {
         // ===== selection =====
@@ -48,6 +60,13 @@ internal static class ListsPage
         rich.Items.AddRange(Samples.Games);
 
         // ===== virtualization =====
+
+        var table = new DataGridView
+        {
+            Size = new(260, 240),
+            Columns = { new DataGridViewColumn { Header = "Number", Value = item => item } },
+        };
+        table.SetPagedSource(new Numbers());
 
         var huge = new VirtualizingStackPanel
         {
@@ -90,6 +109,7 @@ internal static class ListsPage
             Demo.Section("Selection", selection, "SelectionMode: Single, Multiple (every click toggles) or Extended (Ctrl and Shift)"),
             Demo.Section("Check boxes", Demo.Column(todo, checkedCount), "ToggleOnRowClick: a click anywhere on the row checks it"),
             Demo.Section("Item template", rich, "ItemTemplate turns each item into the element that shows it"),
+            Demo.Section("Paged grid", table, "Select a number and sort by the header. The selection follows the number across a million rows."),
             Demo.Section("One million rows", huge, "Scroll anywhere to load rows on demand. The cache holds eight pages of 128 rows"),
             Demo.Section("Menu list", Demo.Column(menu, invoked), "The arrows move along it and skip the separator and the disabled item"));
     }

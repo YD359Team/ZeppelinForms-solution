@@ -35,6 +35,7 @@ public partial class DataGridView
         get => _dataSource?.Source;
         set
         {
+            if (IsPaged) SetPagedSource(null);
             if (ReferenceEquals(value, _dataSource?.Source)) return;
 
             if (value is not null && !AcceptsDataSource)
@@ -55,7 +56,7 @@ public partial class DataGridView
     /// changes — a list, an array — changed.</summary>
     public void RefreshDataSource()
     {
-        _dataSource?.Resync();
+        if (!IsPaged) _dataSource?.Resync();
         Refresh();
     }
 }

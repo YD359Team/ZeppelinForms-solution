@@ -52,7 +52,7 @@ public partial class DataGridView
 
         // the order was built from the old values: a sorted grid sorts again, the
         // selection staying on its record
-        if (SortColumnIndex >= 0)
+        if (SortColumnIndex >= 0 || IsPaged)
         {
             BuildOrder();
             RestoreSelection(null);

@@ -38,6 +38,33 @@ next frame are joined into one.
 `RowItem(row)` and `RowItem<T>(row)` give the record of a row on screen: with sorting that
 is not `Items[row]`. `CellValue(row, column)` and `CellText(row, column)` read one cell.
 
+## Paged rows
+
+Use `grid.SetPagedSource(source, pageSize: 128, cachedPages: 8)` for a large
+local table. See the sortable million-row grid in the Lists showcase.
+`RowCount` includes uncached rows. `Items` stays empty and locked.
+Assigning `DataSource` replaces paging. `SetPagedSource(null)` returns to
+empty writable items.
+
+Implement `IPagedGridSource` over one consistent snapshot. All calls are
+synchronous on the UI thread, so keep network requests out of these methods.
+
+- `Count` and `LoadPage(start, count)` describe the current display order.
+  Return exactly the requested records, including a short final page.
+- `GetRowKey(row)` and `IndexOfKey(key)` map between display indices and
+  unique stable long keys. Return -1 for a missing key. Keep these lookups
+  cheap. Selection and editing use them even after page eviction.
+- `ApplySort(columnIndex, descending)` updates the entire order in the
+  provider. A column of -1 means source order. The grid reapplies the
+  order on binding, refresh and successful edits.
+- Persist changes in the column setter or `CellValueChanged` before the
+  cache is discarded. Call `Refresh()` after external changes. The grid
+  does not observe individual paged records.
+
+Selecting all rows still stores all their keys. Copying a selection or
+reading `SelectedItems` loads the selected records. For sparse selections
+use `SelectedIndices` to avoid reading pages.
+
 ## Columns
 
 A column takes the value out of a record with a delegate, never by reflection.
