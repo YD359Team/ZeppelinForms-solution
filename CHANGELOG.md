@@ -11,6 +11,8 @@
 
 ### Virtual lists
 
+- Load pages asynchronously with `SetAsyncPagedSource`. Provide placeholders
+  for loading and failed rows. Scrolling away cancels pending requests.
 - Load rows on demand with `VirtualizingStackPanel.SetPagedSource`. The panel
   keeps a bounded page cache and can jump directly to a distant viewport.
 

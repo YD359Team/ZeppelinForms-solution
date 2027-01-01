@@ -30,6 +30,7 @@ public class VirtualizingStackPanel : DecoratedPanel
         {
             if (ReferenceEquals(field, value)) return;
 
+            if (field is AsyncPagedItems previous) previous.Detach();
             field = value;
 
             // a new source is a new set of items: the range must be rebuilt,
@@ -45,7 +46,22 @@ public class VirtualizingStackPanel : DecoratedPanel
     /// thread. Use a fast local source. Refresh discards the cached pages.</summary>
     public void SetPagedSource(int count, Func<int, int, IReadOnlyList<object>> loadPage,
         int pageSize = 128, int cachedPages = 8) =>
-        ItemsSource = new PagedItems(count, loadPage, pageSize, cachedPages);
+        ItemsSource = new LocalPagedItems(count, loadPage, pageSize, cachedPages);
+
+    /// <summary>Load pages for the viewport asynchronously. The loader receives
+    /// the first index, exact count and a token cancelled when a page leaves
+    /// the viewport. The placeholder factory receives a row index and either
+    /// null while loading or the page error. Refresh retries failed pages.</summary>
+    public void SetAsyncPagedSource(int count,
+        Func<int, int, CancellationToken, Task<IReadOnlyList<object>>> loadPage,
+        Func<int, Exception?, object> placeholder, int pageSize = 128, int cachedPages = 8) =>
+        ItemsSource = new AsyncPagedItems(count, loadPage, placeholder, pageSize, cachedPages, PageReady);
+
+    private void PageReady()
+    {
+        _realizer.Invalidate();
+        Invalidate();
+    }
 
     public Func<object, UIElement>? ItemTemplate
     {
@@ -106,6 +122,12 @@ public class VirtualizingStackPanel : DecoratedPanel
         _realizer = new ItemRealizer(this, CreateContainer, _ => ItemTemplate is null);
 
         OverflowY = Overflow.Auto;
+        Detached += (_, _) =>
+        {
+            if (ItemsSource is not AsyncPagedItems pages) return;
+            pages.Detach();
+            _realizer.Invalidate();
+        };
     }
 
     /// <summary>The contents or order of ItemsSource changed.</summary>

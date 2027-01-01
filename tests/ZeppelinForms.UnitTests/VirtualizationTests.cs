@@ -107,6 +107,145 @@ public class VirtualizationTests
         Assert.Equal(3, calls);
     }
 
+    private static object Placeholder(int row, Exception? error) => error is null ? $"wait {row}" : $"error {row}";
+
+    [Fact]
+    public void ScrollingCancelsAnUnfinishedPageAndIgnoresItsLateResult()
+    {
+        var (form, panel) = CreateList(0, new Size(400, 300));
+        var platform = (HeadlessPlatform)form.Platform!;
+        try
+        {
+            var pending = new TaskCompletionSource<IReadOnlyList<object>>();
+            CancellationToken first = default;
+            List<int> starts = [];
+            panel.SetAsyncPagedSource(1000, (start, count, token) =>
+            {
+                starts.Add(start);
+                if (start == 0)
+                {
+                    first = token;
+                    return pending.Task;
+                }
+                return Task.FromResult<IReadOnlyList<object>>(Enumerable.Range(start, count).Cast<object>().ToArray());
+            }, Placeholder, pageSize: 64, cachedPages: 1);
+            form.UpdateLayout();
+            Assert.Contains("wait 0", RealizedTexts(panel));
+            Assert.Empty(starts);
+            platform.PumpAll();
+            Assert.Equal([0], starts);
+            panel.ScrollTo(0, 20 * 270);
+            form.UpdateLayout();
+            Assert.True(first.IsCancellationRequested);
+            platform.PumpAll();
+            form.UpdateLayout();
+            Assert.Equal([0, 256], starts);
+            Assert.Contains("270", RealizedTexts(panel));
+            pending.SetResult(Enumerable.Repeat<object>("obsolete", 64).ToArray());
+            platform.PumpAll();
+            form.UpdateLayout();
+            Assert.Equal("wait 0", panel.ItemsSource[0]);
+            Assert.Contains("270", RealizedTexts(panel));
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
+    public void RefreshRejectsACompletionAlreadyInTheUiQueue()
+    {
+        var (form, panel) = CreateList(0, new Size(400, 300));
+        var platform = (HeadlessPlatform)form.Platform!;
+        try
+        {
+            int calls = 0;
+            panel.SetAsyncPagedSource(1, (_, _, _) =>
+                Task.FromResult<IReadOnlyList<object>>([++calls]), Placeholder);
+            form.UpdateLayout();
+            while (calls == 0 && platform.Pump()) { }
+            Assert.Equal(1, calls);
+            panel.Refresh();
+            form.UpdateLayout();
+            platform.PumpAll();
+            form.UpdateLayout();
+            Assert.Equal(2, calls);
+            Assert.Equal(2, panel.ItemsSource[0]);
+            Assert.Contains("2", RealizedTexts(panel));
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
+    public void AnAsyncPageFailureWaitsForRefreshAndVisiblePagesStayPinned()
+    {
+        var (form, panel) = CreateList(0, new Size(400, 300));
+        var platform = (HeadlessPlatform)form.Platform!;
+        try
+        {
+            int calls = 0;
+            panel.SetAsyncPagedSource(6, (start, count, _) =>
+            {
+                calls++;
+                if (calls == 1) throw new InvalidOperationException("offline");
+                return Task.FromResult<IReadOnlyList<object>>(Enumerable.Range(start, count).Cast<object>().ToArray());
+            }, Placeholder, pageSize: 2, cachedPages: 1);
+            form.UpdateLayout();
+            platform.PumpAll();
+            form.UpdateLayout();
+            Assert.Equal("error 0", panel.ItemsSource[0]);
+            Assert.Equal(5, panel.ItemsSource[5]);
+            platform.PumpAll();
+            Assert.Equal(3, calls);
+            panel.Refresh();
+            form.UpdateLayout();
+            platform.PumpAll();
+            form.UpdateLayout();
+            Assert.Equal(6, calls);
+            Assert.Equal(0, panel.ItemsSource[0]);
+            Assert.Equal(5, panel.ItemsSource[5]);
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
+    public void ReplacementDetachAndCloseCancelOutstandingLoads()
+    {
+        var (form, panel) = CreateList(0, new Size(400, 300));
+        var platform = (HeadlessPlatform)form.Platform!;
+        var window = form.PlatformWindow!;
+        List<CancellationToken> requests = [];
+        var pending = new TaskCompletionSource<IReadOnlyList<object>>();
+        void Bind()
+        {
+            panel.SetAsyncPagedSource(1, (_, _, token) =>
+            {
+                requests.Add(token);
+                return pending.Task;
+            }, Placeholder);
+            form.UpdateLayout();
+            platform.PumpAll();
+        }
+
+        try
+        {
+            Bind();
+            panel.ItemsSource = ["replacement"];
+            Assert.True(Assert.Single(requests).IsCancellationRequested);
+            Bind();
+            form.Content = null;
+            Assert.True(requests[1].IsCancellationRequested);
+            form.Content = panel;
+            form.UpdateLayout();
+            platform.PumpAll();
+            window.Close();
+            Assert.True(requests[2].IsCancellationRequested);
+        }
+        finally
+        {
+            pending.SetResult(["late"]);
+            window.Close();
+        }
+    }
+
     [Fact]
     public void ScrollRealizesRowsInsideViewport()
     {

@@ -55,15 +55,18 @@ internal static class ListsPage
             ItemHeight = 28,
             ItemTemplate = item => new Label
             {
-                Text = $"Row {item:N0}",
+                Text = item is string message ? message : $"Row {item:N0}",
                 Padding = new(10, 0),
                 VerticalContentAlign = VerticalContentAlignment.Center,
             },
             OverflowY = Overflow.Auto,
         };
 
-        huge.SetPagedSource(1_000_000, static (start, count) =>
-            Enumerable.Range(start + 1, count).Select(i => (object)i).ToArray());
+        huge.SetAsyncPagedSource(1_000_000, static async (start, count, token) =>
+        {
+            await Task.Delay(120, token);
+            return Enumerable.Range(start + 1, count).Select(i => (object)i).ToArray();
+        }, static (_, error) => error is null ? "Loading…" : "Page unavailable");
 
         // ===== menu =====
 

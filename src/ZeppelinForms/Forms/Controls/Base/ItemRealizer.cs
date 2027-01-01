@@ -128,6 +128,7 @@ internal sealed class ItemRealizer
     {
         if (items.Count == 0 || itemHeight <= 0)
         {
+            if (items is AsyncPagedItems empty) empty.Invalidate();
             bool hadContainers = _realized.Count > 0;
 
             RecycleAll();
@@ -144,6 +145,9 @@ internal sealed class ItemRealizer
         int first = Math.Clamp((int)(scrollY / itemHeight) - overscan, 0, total - 1);
         int count = (int)Math.Ceiling(viewportHeight / itemHeight) + overscan * 2;
         count = Math.Clamp(count, 0, total - first);
+
+        if (items is AsyncPagedItems pages && _host.FindOwner() is { PlatformWindow: not null } owner)
+            pages.SetRange(first, count, owner);
 
         // the early exit must look at _rangeValid: after Refresh the range is often
         // the same, but the items in it are different. Without this check

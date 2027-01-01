@@ -65,6 +65,7 @@ ZeppelinForms.Forms.Controls.Text.TextBox.UndoLimit.get -> int
 ZeppelinForms.Forms.Controls.Text.TextBox.UndoLimit.set -> void
 ZeppelinForms.Forms.Controls.Text.TextBox.UndoTextByteLimit.get -> long
 ZeppelinForms.Forms.Controls.Text.TextBox.UndoTextByteLimit.set -> void
+ZeppelinForms.Forms.Controls.VirtualizingStackPanel.SetAsyncPagedSource(int count, System.Func<int, int, System.Threading.CancellationToken, System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<object!>!>!>! loadPage, System.Func<int, System.Exception?, object!>! placeholder, int pageSize = 128, int cachedPages = 8) -> void
 ZeppelinForms.Forms.Controls.VirtualizingStackPanel.SetPagedSource(int count, System.Func<int, int, System.Collections.Generic.IReadOnlyList<object!>!>! loadPage, int pageSize = 128, int cachedPages = 8) -> void
 ZeppelinForms.Forms.Form.Profiler.get -> ZeppelinForms.Diagnostics.FrameProfiler?
 ZeppelinForms.Forms.Form.Profiler.set -> void
