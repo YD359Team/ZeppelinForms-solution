@@ -37,13 +37,17 @@ ZeppelinForms.Drawing.TransformScope.TransformScope() -> void
 ZeppelinForms.Forms.Controls.CanvasPaintEventArgs
 ZeppelinForms.Forms.Controls.CanvasPaintEventArgs.Bounds.get -> ZeppelinForms.Drawing.Primitives.Rectangle
 ZeppelinForms.Forms.Controls.CanvasPaintEventArgs.Graphics.get -> ZeppelinForms.Drawing.Graphics!
+ZeppelinForms.Forms.Controls.DataGrid.DataGridView.IsRowLoaded(int row) -> bool
+ZeppelinForms.Forms.Controls.DataGrid.DataGridView.RetryFailedPages() -> void
 ZeppelinForms.Forms.Controls.DataGrid.DataGridView.RowCount.get -> int
+ZeppelinForms.Forms.Controls.DataGrid.DataGridView.SetAsyncPagedSource(ZeppelinForms.Forms.Controls.DataGrid.IPagedGridIndex! source, System.Func<int, int, System.Threading.CancellationToken, System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<object!>!>!>! loadPage, System.Func<int, System.Exception?, object!>! placeholder, int pageSize = 128, int cachedPages = 8) -> void
 ZeppelinForms.Forms.Controls.DataGrid.DataGridView.SetPagedSource(ZeppelinForms.Forms.Controls.DataGrid.IPagedGridSource? source, int pageSize = 128, int cachedPages = 8) -> void
+ZeppelinForms.Forms.Controls.DataGrid.IPagedGridIndex
+ZeppelinForms.Forms.Controls.DataGrid.IPagedGridIndex.ApplySort(int columnIndex, bool descending) -> void
+ZeppelinForms.Forms.Controls.DataGrid.IPagedGridIndex.Count.get -> int
+ZeppelinForms.Forms.Controls.DataGrid.IPagedGridIndex.GetRowKey(int row) -> long
+ZeppelinForms.Forms.Controls.DataGrid.IPagedGridIndex.IndexOfKey(long key) -> int
 ZeppelinForms.Forms.Controls.DataGrid.IPagedGridSource
-ZeppelinForms.Forms.Controls.DataGrid.IPagedGridSource.ApplySort(int columnIndex, bool descending) -> void
-ZeppelinForms.Forms.Controls.DataGrid.IPagedGridSource.Count.get -> int
-ZeppelinForms.Forms.Controls.DataGrid.IPagedGridSource.GetRowKey(int row) -> long
-ZeppelinForms.Forms.Controls.DataGrid.IPagedGridSource.IndexOfKey(long key) -> int
 ZeppelinForms.Forms.Controls.DataGrid.IPagedGridSource.LoadPage(int start, int count) -> System.Collections.Generic.IReadOnlyList<object!>!
 ZeppelinForms.Forms.Controls.DrawingCanvas
 ZeppelinForms.Forms.Controls.DrawingCanvas.DrawingCanvas() -> void

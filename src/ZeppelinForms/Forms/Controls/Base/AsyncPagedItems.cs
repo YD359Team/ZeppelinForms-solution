@@ -39,7 +39,18 @@ internal sealed class AsyncPagedItems : PagedItems
         return page?.Rows is { } rows ? rows[index - start] : _placeholder(index, page?.Error);
     }
 
-    internal void SetRange(int first, int count, Form owner)
+    internal bool IsLoaded(int index) =>
+        _pages.TryGetValue(index - index % PageSize, out var page) && page.Rows is not null;
+
+    internal void RetryFailedPages()
+    {
+        if (_owner is not { } owner || _first < 0 || _last < _first) return;
+        int start = _first * PageSize;
+        int end = (int)Math.Min(Count, ((long)_last + 1) * PageSize);
+        SetRange(start, end - start, owner, retry: true);
+    }
+
+    internal void SetRange(int first, int count, Form owner, bool retry = false)
     {
         if (_owner != owner)
         {
@@ -50,7 +61,7 @@ internal sealed class AsyncPagedItems : PagedItems
 
         int from = first / PageSize;
         int to = count > 0 ? (first + count - 1) / PageSize : from - 1;
-        if (_first == from && _last == to) return;
+        if (!retry && _first == from && _last == to) return;
 
         int previous = _first;
         int end = _last;
@@ -72,6 +83,8 @@ internal sealed class AsyncPagedItems : PagedItems
         for (int i = from; i <= to; i++)
         {
             int start = i * PageSize;
+            if (retry && _pages.TryGetValue(start, out var failed) && failed.Error is not null)
+                _pages.Remove(start);
             if (_pages.TryGetValue(start, out var page))
             {
                 if (page.Cold is not null) _cold.Remove(page.Cold);

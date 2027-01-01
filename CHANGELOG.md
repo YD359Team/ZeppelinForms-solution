@@ -11,6 +11,11 @@
 
 ### DataGridView
 
+- Load visible rows with `SetAsyncPagedSource`. Obsolete requests are
+  cancelled on scroll, sort, refresh and detach. Check `IsRowLoaded`
+  before reading a record and use `RetryFailedPages` to retry only failed
+  visible pages. Loading and error placeholders cannot be edited or copied.
+
 - Bind large local tables with `SetPagedSource` and `IPagedGridSource`.
   The grid caches a bounded number of pages, delegates sorting to the
   source and tracks selection and edits by stable key. Use `RowCount`

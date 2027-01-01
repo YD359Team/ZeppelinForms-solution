@@ -41,7 +41,7 @@ is not `Items[row]`. `CellValue(row, column)` and `CellText(row, column)` read o
 ## Paged rows
 
 Use `grid.SetPagedSource(source, pageSize: 128, cachedPages: 8)` for a large
-local table. See the sortable million-row grid in the Lists showcase.
+local table. The Lists showcase uses the asynchronous variant below.
 `RowCount` includes uncached rows. `Items` stays empty and locked.
 Assigning `DataSource` replaces paging. `SetPagedSource(null)` returns to
 empty writable items.
@@ -64,6 +64,35 @@ synchronous on the UI thread, so keep network requests out of these methods.
 Selecting all rows still stores all their keys. Copying a selection or
 reading `SelectedItems` loads the selected records. For sparse selections
 use `SelectedIndices` to avoid reading pages.
+
+### Asynchronous pages
+
+```csharp
+grid.SetAsyncPagedSource(index, async (start, count, token) =>
+{
+    var order = index.CurrentOrder; // capture an immutable snapshot on the UI thread
+    return await store.ReadRowsAsync(order, start, count, token);
+}, (row, error) => new Customer { Name = error is null ? "Loading…" : "Unavailable" });
+```
+
+Implement `IPagedGridIndex` for the synchronous count, key lookups and
+sort order. Here `CurrentOrder` is an application property on that index.
+The loader starts on the UI thread after layout. Keep the synchronous part
+short and return exactly the requested number of rows. The placeholder
+must be accepted by all typed columns and row style callbacks.
+
+The grid pins visible pages even when they exceed the cache capacity.
+Leaving the viewport cancels pending requests. Sorting, refreshing,
+changing sources and detaching also discard previous results. Failed pages
+stay visible until `RetryFailedPages()`, a new snapshot or leaving the
+viewport. Retrying preserves successful and pending pages.
+
+`RowItem` and `SelectedItem` can return placeholders. Reading a row does
+not start an offscreen fetch. Check `IsRowLoaded(row)` before using its
+values. Selection tracks keys immediately, but editing requires a loaded
+record. If any selected row is unavailable, copying leaves the clipboard
+unchanged. An edit already in progress can commit to the original record
+after eviction, so persist writes by key.
 
 ## Columns
 

@@ -306,8 +306,9 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
     {
         if (_pagedSource is { } source)
         {
+            if (_pagedRows is AsyncPagedItems previous) previous.Detach();
             source.ApplySort(SortColumnIndex, SortDescending);
-            _pagedRows = new LocalPagedItems(source.Count, source.LoadPage, _pageSize, _cachedPages);
+            _pagedRows = _createPages!(source.Count);
             return;
         }
 
@@ -476,10 +477,18 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
         _scrollX = Math.Clamp(_scrollX, 0, MaxScrollX);
         _scrollY = Math.Clamp(_scrollY, 0, MaxScrollY);
 
+        UpdateVisibleRows();
+    }
+
+    private void UpdateVisibleRows()
+    {
         float top = _scrollY + _overscroll.Y;
         _visibleFirst = RowHeight <= 0 ? 0 : Math.Max(0, (int)MathF.Floor(top / RowHeight));
         _visibleLast = RowHeight <= 0 ? -1 :
             Math.Min(RowCount - 1, (int)MathF.Ceiling((top + BodyBounds.Height) / RowHeight) - 1);
+
+        if (_pagedRows is AsyncPagedItems pages && _form is { } owner)
+            pages.SetRange(_visibleFirst, Math.Max(0, _visibleLast - _visibleFirst + 1), owner);
     }
 
     /// <summary>Distributes the widths: first fixed and Auto,
@@ -559,6 +568,7 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
 
         _scrollX = clampedX;
         _scrollY = clampedY;
+        if (_pagedRows is AsyncPagedItems) UpdateVisibleRows();
 
         // the cell being edited moved with the rows: its editor goes with it
         PlaceEditor();

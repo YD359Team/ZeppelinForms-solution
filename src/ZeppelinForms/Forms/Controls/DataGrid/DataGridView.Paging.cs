@@ -4,14 +4,11 @@ using ZeppelinForms.Forms.Controls.Base;
 
 namespace ZeppelinForms.Forms.Controls.DataGrid;
 
-/// <summary>A synchronous grid snapshot with a stable key per row. All calls run on the UI thread.</summary>
-public interface IPagedGridSource
+/// <summary>The display order and stable keys of a grid snapshot. All lookups run on the UI thread.</summary>
+public interface IPagedGridIndex
 {
     /// <summary>Number of rows in the current snapshot.</summary>
     int Count { get; }
-
-    /// <summary>Return exactly count records in display order, starting at the zero-based index.</summary>
-    IReadOnlyList<object> LoadPage(int start, int count);
 
     /// <summary>Get the unique key of a display row without materializing the record.</summary>
     long GetRowKey(int row);
@@ -23,12 +20,18 @@ public interface IPagedGridSource
     void ApplySort(int columnIndex, bool descending);
 }
 
+/// <summary>A grid index with synchronous access to local records.</summary>
+public interface IPagedGridSource : IPagedGridIndex
+{
+    /// <summary>Return exactly count records in display order, starting at the zero-based index.</summary>
+    IReadOnlyList<object> LoadPage(int start, int count);
+}
+
 public partial class DataGridView
 {
-    private IPagedGridSource? _pagedSource;
-    private LocalPagedItems? _pagedRows;
-    private int _pageSize;
-    private int _cachedPages;
+    private IPagedGridIndex? _pagedSource;
+    private PagedItems? _pagedRows;
+    private Func<int, PagedItems>? _createPages;
 
     internal event EventHandler? PagesChanged;
     internal bool IsPaged => _pagedSource is not null;
@@ -50,19 +53,58 @@ public partial class DataGridView
     /// <summary>Replace all rows with a paged source. Pass null to return to an empty writable Items collection.</summary>
     /// <remarks>Persist edits in the column setter or CellValueChanged handler. After external
     /// changes call Refresh to discard cached pages and restore selection by key.</remarks>
-    public void SetPagedSource(IPagedGridSource? source, int pageSize = 128, int cachedPages = 8)
+    public void SetPagedSource(IPagedGridSource? source, int pageSize = 128, int cachedPages = 8) =>
+        BindPages(source, source is null ? null :
+            count => new LocalPagedItems(count, source.LoadPage, pageSize, cachedPages), pageSize, cachedPages);
+
+    /// <summary>Load visible pages asynchronously. The placeholder must work with every column.
+    /// Its second argument is null while loading and contains the exception on failure.</summary>
+    /// <remarks>Capture the current sort order before awaiting. Use SetPagedSource(null)
+    /// to cancel pending work and return to writable items.</remarks>
+    public void SetAsyncPagedSource(IPagedGridIndex source,
+        Func<int, int, CancellationToken, Task<IReadOnlyList<object>>> loadPage,
+        Func<int, Exception?, object> placeholder, int pageSize = 128, int cachedPages = 8)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(loadPage);
+        ArgumentNullException.ThrowIfNull(placeholder);
+        BindPages(source, count => new AsyncPagedItems(count, loadPage, placeholder,
+            pageSize, cachedPages, PageReady), pageSize, cachedPages);
+    }
+
+    /// <summary>Retry failed visible pages without reloading successful or pending pages.</summary>
+    public void RetryFailedPages()
+    {
+        if (_pagedRows is not AsyncPagedItems pages) return;
+        EnsureLayout();
+        pages.RetryFailedPages();
+        Invalidate();
+    }
+
+    /// <summary>Whether this display row has a record available synchronously.</summary>
+    public bool IsRowLoaded(int row) => row >= 0 && row < RowCount &&
+        (_pagedRows is not AsyncPagedItems pages || pages.IsLoaded(row));
+
+    private void PageReady()
+    {
+        Invalidate();
+        PagesChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void BindPages(IPagedGridIndex? source, Func<int, PagedItems>? createPages,
+        int pageSize, int cachedPages)
     {
         if (source is null && !IsPaged) return;
         if (!AcceptsDataSource)
             throw new InvalidOperationException("This grid builds its own rows.");
 
-        LocalPagedItems? pages = null;
+        PagedItems? pages = null;
         if (source is not null)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pageSize);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cachedPages);
             source.ApplySort(SortColumnIndex, SortDescending);
-            pages = new LocalPagedItems(source.Count, source.LoadPage, pageSize, cachedPages);
+            pages = createPages!(source.Count);
         }
 
         CancelEdit();
@@ -71,11 +113,11 @@ public partial class DataGridView
         if (DataSource is not null) DataSource = null;
         if (Items.Count > 0) Items.Clear();
 
+        if (_pagedRows is AsyncPagedItems previous) previous.Detach();
         _order = null;
         _pagedSource = source;
         _pagedRows = pages;
-        _pageSize = pageSize;
-        _cachedPages = cachedPages;
+        _createPages = createPages;
         ((ItemCollection)Items).IsBound = source is not null;
         _scrollY = 0;
         _visibleFirst = 0;

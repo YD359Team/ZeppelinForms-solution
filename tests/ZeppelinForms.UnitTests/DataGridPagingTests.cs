@@ -130,4 +130,95 @@ public class DataGridPagingTests
         grid.Items.Add(new Entry(7));
         Assert.Equal(7L, grid.RowItem<Entry>(0).Key);
     }
+
+    private static Entry Placeholder(int row, Exception? error) =>
+        new(row) { Name = error is null ? "Pending" : "Failed" };
+
+    [Fact]
+    public void ScrollingAndSortingCancelOldRequestsEvenAtTheSameOffset()
+    {
+        var source = new Source();
+        var grid = Create(source);
+        var platform = new HeadlessPlatform();
+        var form = new Form { Size = new Size(480, 300), Content = grid };
+        platform.CreateWindow(form);
+        try
+        {
+            var pending = new TaskCompletionSource<IReadOnlyList<object>>();
+            var tokens = new List<CancellationToken>();
+            grid.SetAsyncPagedSource(source, (start, count, token) =>
+            {
+                tokens.Add(token);
+                return tokens.Count <= 2 ? pending.Task : Task.FromResult(source.LoadPage(start, count));
+            }, Placeholder, pageSize: 64, cachedPages: 1);
+            form.UpdateLayout();
+            grid.ScrollTo(0, 0);
+            platform.PumpAll();
+            Assert.Single(tokens);
+            grid.SelectedIndex = 0;
+            Assert.Equal("Pending", grid.CellText(0, 0));
+            Assert.False(grid.BeginEdit(0, 0));
+            Assert.False(grid.SetCellValue(0, 0, "Invalid"));
+            Assert.Empty(grid.GetSelectionText());
+            grid.ScrollTo(0, grid.RowHeight * 256);
+            Assert.True(tokens[0].IsCancellationRequested);
+            platform.PumpAll();
+            Assert.Equal(2, tokens.Count);
+            grid.SortBy(0, descending: true);
+            Assert.True(tokens[1].IsCancellationRequested);
+            grid.ScrollTo(0, grid.RowHeight * 256);
+            platform.PumpAll();
+            pending.SetResult(source.LoadPage(0, 64));
+            platform.PumpAll();
+            Assert.True(grid.IsRowLoaded(256));
+            Assert.Equal(source.GetRowKey(256), grid.RowItem<Entry>(256).Key);
+            Assert.Equal(source.Count - 1, grid.SelectedIndex);
+            Assert.False(grid.IsRowLoaded(0));
+            Assert.Equal(3, tokens.Count);
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
+    public void RetryOnlyReloadsFailedVisiblePagesAndRebindingCancelsPendingWork()
+    {
+        var source = new Source { Count = 6 };
+        var grid = Create(source);
+        var platform = new HeadlessPlatform();
+        var form = new Form { Size = new Size(480, 300), Content = grid };
+        platform.CreateWindow(form);
+        try
+        {
+            var pending = new TaskCompletionSource<IReadOnlyList<object>>();
+            CancellationToken last = default;
+            var starts = new List<int>();
+            grid.SetAsyncPagedSource(source, (start, count, token) =>
+            {
+                starts.Add(start);
+                if (start == 0 && starts.Count == 1) throw new InvalidOperationException();
+                if (start != 4) return Task.FromResult(source.LoadPage(start, count));
+                last = token;
+                return pending.Task;
+            }, Placeholder, pageSize: 2, cachedPages: 1);
+            form.UpdateLayout();
+            grid.ScrollTo(0, 0);
+            platform.PumpAll();
+            Assert.Equal("Failed", grid.CellText(0, 0));
+            Assert.True(grid.IsRowLoaded(2));
+            Assert.False(grid.IsRowLoaded(4));
+            grid.RetryFailedPages();
+            grid.RetryFailedPages();
+            platform.PumpAll();
+            Assert.Equal([0, 2, 4, 0], starts);
+            Assert.True(grid.IsRowLoaded(0));
+            Assert.True(grid.IsCellEditable(0, 0));
+            Assert.False(last.IsCancellationRequested);
+            grid.SetPagedSource(null);
+            Assert.True(last.IsCancellationRequested);
+            pending.SetResult(source.LoadPage(4, 2));
+            platform.PumpAll();
+            Assert.Equal(0, grid.RowCount);
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
 }

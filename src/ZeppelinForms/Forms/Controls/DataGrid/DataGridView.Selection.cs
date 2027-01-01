@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.Runtime.CompilerServices;
 using System.Text;
+using ZeppelinForms.Forms.Controls.Base;
 using ZeppelinForms.Forms.Enums;
 using ZeppelinForms.Forms.Markup;
 
@@ -367,6 +368,9 @@ public partial class DataGridView
         List<int> rows = SelectionUnit == DataGridViewSelectionUnit.FullColumn
             ? [.. Enumerable.Range(0, RowCount)]
             : [.. SelectedIndices];
+
+        // Never put placeholders or a partial selection on the clipboard.
+        if (_pagedRows is AsyncPagedItems && rows.Any(row => !IsRowLoaded(row))) return string.Empty;
 
         List<int> columns = SelectionUnit switch
         {

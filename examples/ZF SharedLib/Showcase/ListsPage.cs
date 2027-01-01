@@ -66,7 +66,13 @@ internal static class ListsPage
             Size = new(260, 240),
             Columns = { new DataGridViewColumn { Header = "Number", Value = item => item } },
         };
-        table.SetPagedSource(new Numbers());
+        var numbers = new Numbers();
+        table.SetAsyncPagedSource(numbers, async (start, count, token) =>
+        {
+            var rows = numbers.LoadPage(start, count);
+            await Task.Delay(180, token);
+            return rows;
+        }, static (_, error) => error is null ? "Loading…" : "Page unavailable");
 
         var huge = new VirtualizingStackPanel
         {
@@ -109,7 +115,7 @@ internal static class ListsPage
             Demo.Section("Selection", selection, "SelectionMode: Single, Multiple (every click toggles) or Extended (Ctrl and Shift)"),
             Demo.Section("Check boxes", Demo.Column(todo, checkedCount), "ToggleOnRowClick: a click anywhere on the row checks it"),
             Demo.Section("Item template", rich, "ItemTemplate turns each item into the element that shows it"),
-            Demo.Section("Paged grid", table, "Select a number and sort by the header. The selection follows the number across a million rows."),
+            Demo.Section("Paged grid", table, "Scroll or sort a million rows while pages load asynchronously. Selection follows the number."),
             Demo.Section("One million rows", huge, "Scroll anywhere to load rows on demand. The cache holds eight pages of 128 rows"),
             Demo.Section("Menu list", Demo.Column(menu, invoked), "The arrows move along it and skip the separator and the disabled item"));
     }

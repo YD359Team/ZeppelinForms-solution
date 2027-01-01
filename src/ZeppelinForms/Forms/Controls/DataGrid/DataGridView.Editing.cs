@@ -80,7 +80,7 @@ public partial class DataGridView
 
     /// <summary>Whether a cell can be edited: the grid and the column allow it.</summary>
     public bool IsCellEditable(int row, int column) =>
-        !ReadOnly && row >= 0 && row < RowCount && column >= 0 && column < Columns.Count &&
+        !ReadOnly && IsRowLoaded(row) && column >= 0 && column < Columns.Count &&
         Columns[column].IsEditable;
 
     /// <summary>Begin editing the current cell — the lead row, the current column.</summary>
@@ -150,7 +150,7 @@ public partial class DataGridView
 
         // the record may have left the rows while it was edited
         int row = DisplayIndexOf(identity);
-        if (row >= 0) WriteCell(IsPaged ? RowItem(row) : record, column, value);
+        if (row >= 0) WriteCell(IsPaged && IsRowLoaded(row) ? RowItem(row) : record, column, value);
 
         return true;
     }
@@ -406,6 +406,8 @@ public partial class DataGridView
 
         // a source that outlives the window must not hold it through its events
         _dataSource?.OnDetached();
+        _form = null;
+        if (_pagedRows is AsyncPagedItems pages) pages.Detach();
 
         base.OnDetached();
     }
