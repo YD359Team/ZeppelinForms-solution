@@ -94,6 +94,7 @@ ZeppelinForms.Forms.Controls.VirtualizingStackPanel.SetAsyncPagedSource(int coun
 ZeppelinForms.Forms.Controls.VirtualizingStackPanel.SetPagedSource(int count, System.Func<int, int, System.Collections.Generic.IReadOnlyList<object!>!>! loadPage, int pageSize = 128, int cachedPages = 8) -> void
 ZeppelinForms.Forms.Form.Profiler.get -> ZeppelinForms.Diagnostics.FrameProfiler?
 ZeppelinForms.Forms.Form.Profiler.set -> void
+ZeppelinForms.Forms.Form.ShowCommandPalette(System.Collections.Generic.IEnumerable<ZeppelinForms.Forms.Controls.MenuItem!>! items) -> void
 ZeppelinForms.Input.Commands.UndoHistory
 ZeppelinForms.Input.Commands.UndoHistory.CanRedo.get -> bool
 ZeppelinForms.Input.Commands.UndoHistory.CanUndo.get -> bool
@@ -120,6 +121,8 @@ override ZeppelinForms.Headless.HeadlessGraphics.DrawTexturedTriangles(System.Re
 override ZeppelinForms.Headless.HeadlessGraphics.DrawTexturedTriangles16(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> textureCoordinates, System.ReadOnlySpan<ushort> indices, ZeppelinForms.Drawing.Imaging.Image! image) -> void
 static ZeppelinForms.Data.State.Batch(System.Action! update) -> void
 static ZeppelinForms.Drawing.Camera2D.Fit(ZeppelinForms.Drawing.Primitives.Rectangle world, ZeppelinForms.Drawing.Primitives.Rectangle viewport) -> ZeppelinForms.Drawing.Camera2D
+static readonly ZeppelinForms.Core.Globalization.ZfText.NoCommands -> ZeppelinForms.Core.Globalization.TextKey!
+static readonly ZeppelinForms.Core.Globalization.ZfText.SearchCommands -> ZeppelinForms.Core.Globalization.TextKey!
 virtual ZeppelinForms.Drawing.Graphics.ApplyTransform(System.Numerics.Matrix3x2 matrix) -> void
 virtual ZeppelinForms.Drawing.Graphics.DrawLines(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> points, ZeppelinForms.Drawing.Primitives.Color color, float width) -> void
 virtual ZeppelinForms.Drawing.Graphics.DrawPoints(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> points, ZeppelinForms.Drawing.Primitives.Color color, float diameter) -> void

@@ -6,6 +6,9 @@ namespace ZeppelinForms.Core.Globalization;
 /// by registering a table of its own with the same keys.</summary>
 public static class ZfText
 {
+    public static readonly TextKey SearchCommands = new("zf.palette.search", "Search commands");
+    public static readonly TextKey NoCommands = new("zf.palette.empty", "No matching commands");
+
     // ===== buttons =====
 
     public static readonly TextKey Ok = new("zf.button.ok", "OK");

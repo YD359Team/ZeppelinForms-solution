@@ -9,6 +9,12 @@
   `UndoTextByteLimit = long.MaxValue` to restore unrestricted history.
   A single edit above the byte limit applies and clears history.
 
+### Command palette
+
+- Search menu actions by caption, group or shortcut with
+  `Form.ShowCommandPalette`. Navigate with the arrows and Enter or click a
+  result. Escape returns focus to the previous control.
+
 ### Touch and markup
 
 - A second finger cancels the pending context menu. A hold no longer opens

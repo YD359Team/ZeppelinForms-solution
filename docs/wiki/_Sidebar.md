@@ -11,6 +11,7 @@
 - [Lists and virtualization](Lists-and-Virtualization)
 - [Data grid](DataGridView)
 - [Docking](Docking)
+- [Command palette](Command-Palette)
 - [Undo and redo](Undo-and-Redo)
 - [Data binding](Data-Binding)
 - [Mobile and navigation](Mobile-and-Navigation)
