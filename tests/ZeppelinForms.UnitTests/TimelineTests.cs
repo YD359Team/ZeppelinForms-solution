@@ -75,6 +75,29 @@ public class TimelineTests
         Assert.Equal(At(8), ruler.Playhead);
     }
 
+    private sealed class RecordingGraphics : HeadlessGraphics
+    {
+        public List<float> MarkerPositions { get; } = [];
+
+        public override void DrawLine(Point from, Point to, Color color, float width)
+        {
+            if (width == 3 && from.Y > 0 && from.X == to.X)
+                MarkerPositions.Add(from.X);
+        }
+    }
+
+    [Fact]
+    public void DenseMarkersShareOneStrokeAndOutOfRangeTimesStayHidden()
+    {
+        var (_, ruler) = Create();
+        ruler.Markers.AddRange([At(-1), At(2), At(2) + TimeSpan.FromTicks(1), At(6), At(9)]);
+        var graphics = new RecordingGraphics();
+        ElementTreeRenderer.Draw(ruler, graphics);
+        Assert.Collection(graphics.MarkerPositions,
+            x => Assert.True(x < ruler.ActualSize.Width / 2),
+            x => Assert.True(x > ruler.ActualSize.Width / 2));
+    }
+
     [Fact]
     public void AnInterruptedScrubRestoresThePreviousTime()
     {

@@ -1,4 +1,5 @@
 ﻿using ZeppelinForms.Core.Collections;
+using ZeppelinForms.Core.Globalization;
 using ZeppelinForms.Drawing;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms.Controls.Base;
@@ -181,7 +182,7 @@ public partial class Timeline : InteractiveControl
             if (!major || height < 44 || Travel < 156) continue;
 
             double seconds = Duration.TotalSeconds * i / (divisions * 5);
-            string label = seconds.ToString("0.###");
+            string label = seconds.ToString("0.###", Localization.Culture);
             float left = Math.Clamp(x - 40, 0, ActualSize.Width - 80);
             g.DrawTextLine(label, new Rectangle(new Point(left, 0), new Size(80, baseline - 10)),
                 RulerColor, EffectiveFont, i == 0 ? HorizontalContentAlignment.Left :
