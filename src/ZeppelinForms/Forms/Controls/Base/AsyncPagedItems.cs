@@ -119,10 +119,10 @@ internal sealed class AsyncPagedItems : PagedItems
         }
 
         if (token.IsCancellationRequested || !source.TryGetTarget(out var target)) return;
-        target._owner?.BeginInvoke(() => target.Complete(start, token, result, error));
+        target._owner?.BeginInvoke(() => target.Complete(start, result, error, token));
     }
 
-    private void Complete(int start, CancellationToken token, object[]? result, Exception? error)
+    private void Complete(int start, object[]? result, Exception? error, CancellationToken token)
     {
         // A refresh can replace a request at the same offset between dispatch
         // and delivery. A loader is also free to finish after cancellation.
