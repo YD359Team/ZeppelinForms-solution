@@ -400,6 +400,35 @@ public class TreeDataGridTests
     }
 
     [Fact]
+    public void TheLeadFollowsTheSelectedOccurrenceThroughRangeChanges()
+    {
+        var folder = new Entry("folder", 3);
+        folder.Children.Add(new Entry("one", 1));
+        folder.Children.Add(new Entry("two", 2));
+        var shared = new Entry("shared", 4);
+        var (form, grid) = Show([shared, folder, shared, new Entry("tail", 5)]);
+        try
+        {
+            grid.SelectionMode = SelectionMode.Extended;
+            grid.Focus();
+            var selected = grid.NodeAt(2)!;
+            grid.SelectedNode = selected;
+            var branch = grid.NodeAt(1)!;
+            branch.Expand();
+            Assert.Equal(4, grid.SelectedIndex);
+            Assert.Same(selected, grid.SelectedNode);
+            branch.Collapse();
+            Assert.Equal(2, grid.SelectedIndex);
+            Assert.Same(selected, grid.SelectedNode);
+
+            HeadlessInput.PressKey(form, Key.Down, KeyModifiers.Shift);
+            Assert.True(grid.IsRowSelected(3));
+            Assert.False(grid.IsRowSelected(1));
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
     public void RemovingADuplicateModelKeepsTheOtherOccurrenceAndItsExpansion()
     {
         var folder = new Entry("folder", 1);

@@ -64,6 +64,7 @@ public partial class DataGridView
     /// <summary>Where a Shift range starts: the record and the column of the last
     /// press without Shift.</summary>
     private object? _anchorRecord;
+    private int _anchorRow = -1;
     private int _anchorColumn = -1;
 
     /// <summary>The column of the lead cell; −1 — none yet.</summary>
@@ -338,6 +339,7 @@ public partial class DataGridView
         }
 
         _anchorRecord = null;
+        _anchorRow = -1;
         _anchorColumn = -1;
 
         if (had || leadMoved) RaiseSelectionChanged();
@@ -491,6 +493,7 @@ public partial class DataGridView
     private void SetAnchor(int row, int column)
     {
         _anchorRecord = row >= 0 && row < Items.Count ? RowItem(row) : null;
+        _anchorRow = _anchorRecord is null ? -1 : row;
         _anchorColumn = column;
     }
 
@@ -501,7 +504,7 @@ public partial class DataGridView
         if (SelectionUnit == DataGridViewSelectionUnit.FullColumn)
             return _anchorColumn >= 0 && _anchorColumn < Columns.Count ? (SelectedIndex, _anchorColumn) : null;
 
-        int row = DisplayIndexOf(_anchorRecord);
+        int row = _anchorRow;
 
         return row >= 0 ? (row, _anchorColumn) : null;
     }
@@ -623,6 +626,36 @@ public partial class DataGridView
         return -1;
     }
 
+    // In display order an indexed edit shifts a surviving occurrence exactly.
+    // Looking up the record from the start would also pick the wrong occurrence
+    // when several tree nodes display the same model.
+    private int RestoreRow(object? record, int row, NotifyCollectionChangedEventArgs? change)
+    {
+        if (record is null) return -1;
+        if (_order is null && row >= 0)
+        {
+            switch (change)
+            {
+                case { Action: NotifyCollectionChangedAction.Add, NewStartingIndex: >= 0, NewItems: { } added }:
+                    if (row >= change.NewStartingIndex) row += added.Count;
+                    break;
+                case { Action: NotifyCollectionChangedAction.Remove, OldStartingIndex: >= 0, OldItems: { } removed }:
+                    if (row >= change.OldStartingIndex)
+                    {
+                        if (row < change.OldStartingIndex + removed.Count) return DisplayIndexOf(record);
+                        row -= removed.Count;
+                    }
+                    break;
+                default:
+                    return DisplayIndexOf(record);
+            }
+
+            if (row < Items.Count && ReferenceEquals(RowItem(row), record)) return row;
+        }
+
+        return DisplayIndexOf(record);
+    }
+
     /// <summary>The rows changed or were sorted: the records that left go out of the
     /// selection, and the lead follows its record to the row it is on now.</summary>
     /// <remarks>
@@ -637,11 +670,12 @@ public partial class DataGridView
         bool changed = change is not null && ForgetRemovedRecords(change);
 
         int before = SelectedIndex;
-        int row = DisplayIndexOf(_selectedRecord);
+        int row = RestoreRow(_selectedRecord, before, change);
 
         SetLeadRow(row);
 
-        if (DisplayIndexOf(_anchorRecord) < 0) _anchorRecord = null;
+        _anchorRow = RestoreRow(_anchorRecord, _anchorRow, change);
+        if (_anchorRow < 0) _anchorRecord = null;
 
         if (changed || before != row) RaiseSelectionChanged();
     }
@@ -651,6 +685,7 @@ public partial class DataGridView
     /// with a selection walks no rows.</summary>
     private bool ForgetRemovedRecords(NotifyCollectionChangedEventArgs change)
     {
+        if (change.Action == NotifyCollectionChangedAction.Add) return false;
         if (_selectedRows.Count == 0 && _selectedCells.Count == 0) return false;
 
         List<object> candidates = change.Action == NotifyCollectionChangedAction.Reset
