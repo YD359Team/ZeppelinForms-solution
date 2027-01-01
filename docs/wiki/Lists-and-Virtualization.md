@@ -59,6 +59,28 @@ With virtualization the children are no longer one per item, and a child's index
 
 `TreeView` and `VirtualizingStackPanel` virtualize with the same engine.
 
+## Loading pages on demand
+
+For a fixed row count, give `VirtualizingStackPanel` a page loader. The panel
+requests only pages intersecting its layout window, including overscan.
+
+```csharp
+var list = new VirtualizingStackPanel { ItemHeight = 24 };
+list.SetPagedSource(1_000_000, (offset, count) =>
+    Enumerable.Range(offset + 1, count).Select(i => (object)$"Row {i}").ToArray(),
+    pageSize: 128, cachedPages: 8);
+```
+
+The loader runs synchronously on the UI thread. Use fast local data and keep
+network or database waits outside layout. Return exactly the requested count,
+which can be smaller on the last page. The least recently used page is evicted
+first. Visible containers also retain their records. Call `Refresh()` after
+changing data or set the source again when the count changes.
+
+`ItemsSource` is read-only in this mode. Explicit enumeration or searching
+through the entire list still loads its pages. The panel skips exit animations
+for paged rows so refreshing never needs a full membership scan.
+
 ## Scrolling
 
 The keys move the selection and bring the row they reach into sight: Home, End, the

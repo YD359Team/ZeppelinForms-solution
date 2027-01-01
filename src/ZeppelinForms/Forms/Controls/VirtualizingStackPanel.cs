@@ -39,6 +39,14 @@ public class VirtualizingStackPanel : DecoratedPanel
         }
     } = [];
 
+    /// <summary>Show a read-only list with a known length. The loader receives
+    /// a zero-based offset and the exact number of rows to return, including
+    /// a shorter final page. It runs synchronously during layout on the UI
+    /// thread. Use a fast local source. Refresh discards the cached pages.</summary>
+    public void SetPagedSource(int count, Func<int, int, IReadOnlyList<object>> loadPage,
+        int pageSize = 128, int cachedPages = 8) =>
+        ItemsSource = new PagedItems(count, loadPage, pageSize, cachedPages);
+
     public Func<object, UIElement>? ItemTemplate
     {
         get;
@@ -103,6 +111,7 @@ public class VirtualizingStackPanel : DecoratedPanel
     /// <summary>The contents or order of ItemsSource changed.</summary>
     public void Refresh()
     {
+        if (ItemsSource is PagedItems pages) pages.Invalidate();
         // children are not touched here: clearing them now means showing an empty
         // list in the frame between Refresh and the next measure — that is
         // the flicker. It is enough to declare the range invalid,

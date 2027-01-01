@@ -9,7 +9,7 @@ using ZF_SharedLib.Models;
 namespace ZF_SharedLib.Showcase;
 
 /// <summary>Lists: one choice or many, check boxes in the rows, rows of any look,
-/// ten thousand rows at no cost, and a menu laid out as a list.</summary>
+/// a million paged rows, and a menu laid out as a list.</summary>
 internal static class ListsPage
 {
     public static UIElement Create()
@@ -49,13 +49,10 @@ internal static class ListsPage
 
         // ===== virtualization =====
 
-        object[] numbers = [.. Enumerable.Range(1, 10_000).Select(i => (object)i)];
-
         var huge = new VirtualizingStackPanel
         {
             Size = new(260, 240),
             ItemHeight = 28,
-            ItemsSource = numbers,
             ItemTemplate = item => new Label
             {
                 Text = $"Row {item:N0}",
@@ -64,6 +61,9 @@ internal static class ListsPage
             },
             OverflowY = Overflow.Auto,
         };
+
+        huge.SetPagedSource(1_000_000, static (start, count) =>
+            Enumerable.Range(start + 1, count).Select(i => (object)i).ToArray());
 
         // ===== menu =====
 
@@ -87,7 +87,7 @@ internal static class ListsPage
             Demo.Section("Selection", selection, "SelectionMode: Single, Multiple (every click toggles) or Extended (Ctrl and Shift)"),
             Demo.Section("Check boxes", Demo.Column(todo, checkedCount), "ToggleOnRowClick: a click anywhere on the row checks it"),
             Demo.Section("Item template", rich, "ItemTemplate turns each item into the element that shows it"),
-            Demo.Section("Ten thousand rows", huge, "VirtualizingStackPanel makes rows only for the visible part: scroll as fast as you like"),
+            Demo.Section("One million rows", huge, "Scroll anywhere to load rows on demand. The cache holds eight pages of 128 rows"),
             Demo.Section("Menu list", Demo.Column(menu, invoked), "The arrows move along it and skip the separator and the disabled item"));
     }
 

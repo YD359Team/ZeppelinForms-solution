@@ -9,6 +9,11 @@
   `UndoTextByteLimit = long.MaxValue` to restore unrestricted history.
   A single edit above the byte limit applies and clears history.
 
+### Virtual lists
+
+- Load rows on demand with `VirtualizingStackPanel.SetPagedSource`. The panel
+  keeps a bounded page cache and can jump directly to a distant viewport.
+
 ### Graphics
 
 - Pan, zoom around the pointer and fit a scene with `Camera2D`. Use

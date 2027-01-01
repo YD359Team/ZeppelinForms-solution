@@ -1,4 +1,6 @@
 ﻿using Xunit;
+using ZeppelinForms.Animation;
+using ZeppelinForms.Forms.Controls.Base;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms;
 using ZeppelinForms.Forms.Controls;
@@ -37,6 +39,73 @@ public class VirtualizationTests
 
     private static IEnumerable<string> RealizedTexts(VirtualizingStackPanel panel) =>
         panel.Children.OfType<Label>().Select(label => label.Text)!;
+
+    [Fact]
+    public void AJumpInAMillionRowsSkipsIntermediatePagesEvenWithExitTransitions()
+    {
+        var (form, panel) = CreateList(0, new Size(400, 300));
+        try
+        {
+            panel.ChildrenExitTransition = VisibilityTransition.Fade(200, Easing.Linear);
+            List<int> offsets = [];
+            panel.SetPagedSource(1_000_000, (start, count) =>
+            {
+                if (offsets.Count >= 8) throw new InvalidOperationException("The whole list was scanned.");
+                offsets.Add(start);
+                return Enumerable.Range(start, count).Select(i => (object)i.ToString()).ToArray();
+            }, pageSize: 64, cachedPages: 2);
+            form.UpdateLayout();
+            Assert.Equal([0], offsets);
+            panel.ScrollTo(0, 100_010 * 20);
+            form.UpdateLayout();
+            Assert.Contains("100010", RealizedTexts(panel));
+            Assert.Equal([0, 99_968], offsets);
+            panel.ScrollTo(0, 0);
+            form.UpdateLayout();
+            Assert.Equal(2, offsets.Count);
+            panel.Refresh();
+            form.UpdateLayout();
+            Assert.Equal([0, 99_968, 0], offsets);
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
+    public void PageHitsKeepRecentlyUsedRowsAndTheLastRequestIsShort()
+    {
+        var panel = new VirtualizingStackPanel();
+        List<(int Start, int Count)> requests = [];
+        panel.SetPagedSource(10, (start, count) =>
+        {
+            requests.Add((start, count));
+            return Enumerable.Range(start, count).Cast<object>().ToArray();
+        }, pageSize: 4, cachedPages: 2);
+
+        var rows = panel.ItemsSource;
+        Assert.Empty(requests);
+        Assert.Equal(0, rows[0]);
+        Assert.Equal(4, rows[4]);
+        Assert.Equal(3, rows[3]);
+        Assert.Equal(9, rows[9]);
+        Assert.Equal(1, rows[1]);
+        Assert.Equal(5, rows[5]);
+        Assert.Equal([(0, 4), (4, 4), (8, 2), (4, 4)], requests);
+        Assert.Throws<NotSupportedException>(() => rows.Add("extra"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => rows[10]);
+    }
+
+    [Fact]
+    public void AnIncompletePageCanBeRetriedWithoutEvictingThePreviousPage()
+    {
+        var panel = new VirtualizingStackPanel();
+        int calls = 0;
+        panel.SetPagedSource(2, (start, _) => ++calls == 2 ? [] : [start], pageSize: 1, cachedPages: 1);
+        Assert.Equal(0, panel.ItemsSource[0]);
+        Assert.Throws<InvalidOperationException>(() => panel.ItemsSource[1]);
+        Assert.Equal(0, panel.ItemsSource[0]);
+        Assert.Equal(1, panel.ItemsSource[1]);
+        Assert.Equal(3, calls);
+    }
 
     [Fact]
     public void ScrollRealizesRowsInsideViewport()

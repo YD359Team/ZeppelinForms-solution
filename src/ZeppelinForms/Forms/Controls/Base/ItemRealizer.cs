@@ -40,7 +40,7 @@ internal sealed class ItemRealizer
     // so that scrolling doesn't allocate memory per row
     private readonly Dictionary<object, UIElement> _byItem = new(ReferenceEqualityComparer.Instance);
     private readonly List<UIElement> _unmatched = [];
-    private readonly List<int> _missing = [];
+    private readonly List<(int Index, object Item)> _missing = [];
 
     private int _firstVisible;
     private int _visibleCount;
@@ -154,7 +154,9 @@ internal sealed class ItemRealizer
         // scrolling with the source's contents unchanged: rows don't appear
         // or disappear, they roll into the window and out of it. It becomes
         // appearing and disappearing only after Refresh
-        bool scrolling = _rangeValid;
+        // A paged snapshot cannot answer membership queries without fetching
+        // the entire source. Its viewport changes never animate row removal.
+        bool scrolling = _rangeValid || items is PagedItems;
 
         // after Refresh an outgoing row may simply be pushed beyond the edge —
         // its item is still in the source. Only the row whose item was removed
@@ -186,7 +188,7 @@ internal sealed class ItemRealizer
                 if (item is not null && _byItem.Remove(item, out UIElement? kept))
                     _next[i] = kept;
                 else
-                    _missing.Add(i);
+                    _missing.Add((i, item!));
             }
 
             // whatever didn't make it into the new window is free
@@ -198,9 +200,8 @@ internal sealed class ItemRealizer
             // back immediately
             int free = 0;
 
-            foreach (int index in _missing)
+            foreach (var (index, item) in _missing)
             {
-                object item = items[index];
                 UIElement container;
 
                 while (free < _unmatched.Count && !_canReuse(_unmatched[free]))
@@ -247,6 +248,10 @@ internal sealed class ItemRealizer
         }
         finally
         {
+            // A page loader can fail while matching the next viewport. A
+            // retry must start with the currently displayed containers only.
+            _byItem.Clear();
+            _next.Clear();
             _unmatched.Clear();
             _missing.Clear();
 
