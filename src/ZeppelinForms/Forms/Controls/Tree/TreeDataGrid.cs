@@ -1,4 +1,5 @@
-﻿using ZeppelinForms.Data;
+﻿using System.Collections.Specialized;
+using ZeppelinForms.Data;
 using ZeppelinForms.Drawing;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms.Controls.DataGrid;
@@ -61,6 +62,7 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
         _root.Changed += OnTreeChanged;
         _root.Expanding += OnNodeExpanding;
         _root.ExpansionChanged += OnExpansionChanged;
+        _root.LevelChanged += OnLevelChanged;
 
         // the records are the tree's: a write from outside throws, as with a data source
         ((ItemCollection)Items).IsBound = true;
@@ -200,10 +202,6 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
 
     private void OnTreeChanged(TreeNode node, TreeChangeKind kind)
     {
-        // Children realized by this expansion are not in the visible list yet.
-        // OnExpansionChanged publishes them together in their final order.
-        if (kind == TreeChangeKind.Structure && ReferenceEquals(node, _expanding)) return;
-
         if (kind == TreeChangeKind.Content)
         {
             int row = RowOf(node);
@@ -224,6 +222,84 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
         Flatten();
     }
 
+    private void OnLevelChanged(TreeNode parent, NotifyCollectionChangedEventArgs change)
+    {
+        // Children realized by this expansion are not in the visible list yet.
+        // OnExpansionChanged publishes them together in their final order.
+        if (ReferenceEquals(parent, _expanding)) return;
+        for (TreeNode? ancestor = parent; ancestor is not null && ancestor != _root; ancestor = ancestor.Parent)
+        {
+            if (ancestor.IsExpanded) continue;
+            // A collapsed node can gain or lose its expander.
+            InvalidateVisual();
+            return;
+        }
+
+        if (_updateDepth > 0)
+        {
+            _rebuildPending = true;
+            return;
+        }
+
+        if (change.Action == NotifyCollectionChangedAction.Add && change.NewItems is { Count: 1 } &&
+            change.NewStartingIndex >= 0)
+        {
+            var node = parent.Children[change.NewStartingIndex];
+            int start = InsertionRow(parent, change.NewStartingIndex);
+            if (start >= 0)
+            {
+                List<TreeNode> added = [node];
+                if (node.IsExpanded) AppendDescendants(node, added);
+                InsertVisible(start, added);
+                return;
+            }
+        }
+        else if (change.Action == NotifyCollectionChangedAction.Remove && change.OldItems is { Count: 1 } old &&
+            old[0] is TreeNode removed)
+        {
+            int start = RowOf(removed);
+            if (start >= 0)
+            {
+                RemoveVisible(start, 1);
+                return;
+            }
+        }
+
+        Flatten();
+    }
+
+    private int InsertionRow(TreeNode parent, int index)
+    {
+        var siblings = parent.Children;
+        int previous = index - 1;
+        if (SiblingOrder() is { } order)
+        {
+            // Find the predecessor in the stable sort without sorting unrelated branches.
+            previous = -1;
+            for (int i = 0; i < siblings.Count; i++)
+            {
+                if (i == index) continue;
+                int comparison = order.Compare(siblings[i], siblings[index]);
+                if (comparison > 0 || (comparison == 0 && i > index)) continue;
+                if (previous < 0 || order.Compare(siblings[i], siblings[previous]) >= 0) previous = i;
+            }
+        }
+        else if (parent == _root && index == siblings.Count - 1)
+            return _rows.Count;
+        else if (index + 1 < siblings.Count)
+            return RowOf(siblings[index + 1]);
+
+        if (previous < 0)
+        {
+            if (parent == _root) return 0;
+            int row = RowOf(parent);
+            return row < 0 ? -1 : row + 1;
+        }
+
+        int before = RowOf(siblings[previous]);
+        return before < 0 ? -1 : AfterBranches(before, 1);
+    }
+
     private void OnExpansionChanged(TreeNode node)
     {
         if (_updateDepth > 0)
@@ -236,50 +312,60 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
         if (row < 0) return;
 
         int start = row + 1;
-        var items = (ItemCollection)Items;
+        InvalidateVisual();
+        if (node.IsExpanded)
+        {
+            // A lazy loader can have rebuilt the rows in EndUpdate already.
+            if (start < _rows.Count && ReferenceEquals(_rows[start].Parent, node)) return;
+            List<TreeNode> added = [];
+            AppendDescendants(node, added);
+            if (added.Count > 0) InsertVisible(start, added);
+        }
+        else
+        {
+            // An expanding handler can collapse the node before any children
+            // have reached the grid. The next visible row is then a sibling.
+            if (start >= _rows.Count || !ReferenceEquals(_rows[start].Parent, node)) return;
+            RemoveVisible(start, node.Children.Count);
+        }
+    }
+
+    // The old rows are in preorder. Count pending children instead
+    // of walking the parent chain for every row in a deep branch.
+    private int AfterBranches(int start, int remaining)
+    {
+        int end = start;
+        while (remaining > 0 && end < _rows.Count)
+        {
+            TreeNode child = _rows[end++];
+            remaining--;
+            if (child.IsExpanded) remaining += child.Children.Count;
+        }
+        return end;
+    }
+
+    private void InsertVisible(int start, List<TreeNode> added)
+    {
+        _rows.InsertRange(start, added);
+        object[] records = new object[added.Count];
+        for (int i = 0; i < records.Length; i++)
+            records[i] = added[i].Content ?? added[i];
+
         bool previous = _flattening;
         _flattening = true;
-        try
-        {
-            if (node.IsExpanded)
-            {
-                // A lazy loader can have rebuilt the rows in EndUpdate already.
-                if (start < _rows.Count && ReferenceEquals(_rows[start].Parent, node)) return;
-                List<TreeNode> added = [];
-                AppendDescendants(node, added);
-                if (added.Count == 0) return;
-                _rows.InsertRange(start, added);
-                object[] records = new object[added.Count];
-                for (int i = 0; i < records.Length; i++)
-                    records[i] = added[i].Content ?? added[i];
-                items.InsertRows(start, records);
-            }
-            else
-            {
-                // An expanding handler can collapse the node before any children
-                // have reached the grid. The next visible row is then a sibling.
-                if (start >= _rows.Count || !ReferenceEquals(_rows[start].Parent, node)) return;
+        try { ((ItemCollection)Items).InsertRows(start, records); }
+        finally { _flattening = previous; }
+    }
 
-                // The old rows are in preorder. Count pending children instead
-                // of walking the parent chain for every row in a deep branch.
-                int remaining = node.Children.Count;
-                int end = start;
-                while (remaining > 0 && end < _rows.Count)
-                {
-                    TreeNode child = _rows[end++];
-                    remaining--;
-                    if (child.IsExpanded) remaining += child.Children.Count;
-                }
-                if (end == start) return;
-                _rows.RemoveRange(start, end - start);
-                items.RemoveRows(start, end - start);
-            }
-        }
-        finally
-        {
-            _flattening = previous;
-            InvalidateVisual();
-        }
+    private void RemoveVisible(int start, int branches)
+    {
+        int count = AfterBranches(start, branches) - start;
+        if (count == 0) return;
+        _rows.RemoveRange(start, count);
+        bool previous = _flattening;
+        _flattening = true;
+        try { ((ItemCollection)Items).RemoveRows(start, count); }
+        finally { _flattening = previous; }
     }
 
     private void OnNodeExpanding(TreeNode node)

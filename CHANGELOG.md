@@ -69,6 +69,8 @@
 
 ### TreeDataGrid
 
+- Insert or remove a record without rebuilding unrelated rows. Removing a duplicate
+  keeps the expansion state of the remaining occurrence.
 - Opening or closing a loaded branch inserts or removes its visible rows in one range notification.
 - Refresh rows when a node receives a replacement record. Right Arrow
   follows the first visible child after sorting.

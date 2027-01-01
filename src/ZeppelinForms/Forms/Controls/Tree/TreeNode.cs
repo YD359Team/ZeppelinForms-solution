@@ -211,6 +211,10 @@ public sealed class TreeNode : INotifyPropertyChanged
     // Other tree hosts continue to receive the usual structure notification.
     internal event Action<TreeNode>? ExpansionChanged;
 
+    // A row-based host needs the original indices, including for a removed
+    // child whose Parent has already been cleared.
+    internal event Action<TreeNode, NotifyCollectionChangedEventArgs>? LevelChanged;
+
     /// <summary>The children of a node of the subtree changed — raised at the root, as
     /// <see cref="Changed"/> is, with the node and the children added (null — none,
     /// or the collection was reset). Before the <see cref="TreeChangeKind.Structure"/>
@@ -291,7 +295,8 @@ public sealed class TreeNode : INotifyPropertyChanged
         }
 
         RaiseChildrenChanged(e.Action == NotifyCollectionChangedAction.Reset ? Children : e.NewItems);
-        RaiseChanged(TreeChangeKind.Structure);
+        if (Root.LevelChanged is { } update) update(this, e);
+        else RaiseChanged(TreeChangeKind.Structure);
         NotifyHasChildren();
     }
 

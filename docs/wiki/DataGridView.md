@@ -244,3 +244,9 @@ and a `DataSource` is not taken.
 | `ExpandAll`, `CollapseAll`, `BeginUpdate`, `EndUpdate` | As on `TreeView` |
 | `NodeExpanding` | The place to make a node's children on demand |
 | `Indent`, `GlyphColor` | The look of the tree's column |
+
+A single indexed insertion or removal in an observable list updates the affected
+rows, including visible descendants. A collapsed branch keeps its changes until
+you expand it. Removing one occurrence of a repeated record preserves the other
+nodes and their expansion state. Use `BeginUpdate()` and `EndUpdate()` around
+bulk edits to rebuild the visible rows once.

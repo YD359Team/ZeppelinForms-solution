@@ -301,6 +301,125 @@ public class TreeDataGridTests
     }
 
     [Fact]
+    public void AChangeAmongTenThousandRootsReadsOnlyTheNewModelsChildren()
+    {
+        ObservableCollection<Entry> roots = new(Enumerable.Range(0, 10_000).Select(i => new Entry("row", i)));
+        int reads = 0;
+        var grid = new TreeDataGrid
+        {
+            ItemsSource = TreeItemsSource.Create(roots, item =>
+            {
+                reads++;
+                return item.Children;
+            }),
+        };
+        var form = new Form { Size = new Size(400, 300), Content = grid };
+        var window = new HeadlessPlatform().CreateWindow(form);
+        try
+        {
+            form.UpdateLayout();
+            var tail = grid.NodeAt(9_999);
+            grid.SelectedIndex = 9_999;
+            List<NotifyCollectionChangedEventArgs> changes = [];
+            grid.Items.CollectionChanged += (_, e) => changes.Add(e);
+            reads = 0;
+            roots.Insert(5000, new Entry("inserted", 0));
+            Assert.Equal(1, reads);
+            Assert.Equal(10_000, grid.SelectedIndex);
+            Assert.Same(tail, grid.SelectedNode);
+            var add = Assert.Single(changes);
+            Assert.Equal(NotifyCollectionChangedAction.Add, add.Action);
+            Assert.Equal(5000, add.NewStartingIndex);
+
+            changes.Clear();
+            roots.RemoveAt(5000);
+            Assert.Equal(1, reads);
+            Assert.Same(tail, grid.SelectedNode);
+            var remove = Assert.Single(changes);
+            Assert.Equal(NotifyCollectionChangedAction.Remove, remove.Action);
+            Assert.Equal(5000, remove.OldStartingIndex);
+        }
+        finally { window.Close(); }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InsertingAnEqualSiblingSkipsThePreviousSiblingsExpandedRows(bool descending)
+    {
+        var folder = new Entry("folder", 3);
+        folder.Children.Add(new Entry("leaf", 1));
+        ObservableCollection<Entry> roots = [folder, new Entry("tail", 3)];
+        var (form, grid) = Show(roots);
+        try
+        {
+            grid.SortBy(1, descending);
+            grid.NodeAt(0)!.Expand();
+            grid.SelectedIndex = 2;
+            var tail = grid.SelectedNode;
+            List<NotifyCollectionChangedEventArgs> changes = [];
+            grid.Items.CollectionChanged += (_, e) => changes.Add(e);
+
+            roots.Insert(1, new Entry("middle", 3));
+            Assert.Equal(["folder", "leaf", "middle", "tail"], Rows(grid));
+            Assert.Equal(2, Assert.Single(changes).NewStartingIndex);
+            Assert.Same(tail, grid.SelectedNode);
+
+            changes.Clear();
+            roots.RemoveAt(0);
+            Assert.Equal(["middle", "tail"], Rows(grid));
+            var removed = Assert.Single(changes);
+            Assert.Equal(NotifyCollectionChangedAction.Remove, removed.Action);
+            Assert.Equal(2, removed.OldItems!.Count);
+            Assert.Same(tail, grid.SelectedNode);
+            folder.Children.Clear();
+            Assert.Single(changes);
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
+    public void ChangesUnderACollapsedParentWaitUntilItReopens()
+    {
+        var (form, grid) = Show(Entries(out var src, out _, out _, out _));
+        try
+        {
+            var parent = grid.NodeAt(0)!;
+            parent.Expand();
+            parent.Collapse();
+            List<NotifyCollectionChangedEventArgs> changes = [];
+            grid.Items.CollectionChanged += (_, e) => changes.Add(e);
+            src.Children.RemoveAt(0);
+            src.Children.Add(new Entry("new", 7));
+            Assert.Empty(changes);
+            parent.Expand();
+            Assert.Equal(["src", "a.cs", "new", "readme"], Rows(grid));
+            Assert.Equal(2, Assert.Single(changes).NewItems!.Count);
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
+    public void RemovingADuplicateModelKeepsTheOtherOccurrenceAndItsExpansion()
+    {
+        var folder = new Entry("folder", 1);
+        folder.Children.Add(new Entry("leaf", 2));
+        ObservableCollection<Entry> roots = [folder, folder];
+        var (form, grid) = Show(roots);
+        try
+        {
+            var kept = grid.NodeAt(1)!;
+            kept.Expand();
+            roots.RemoveAt(0);
+            Assert.Same(kept, grid.NodeAt(0));
+            Assert.Equal(["folder", "leaf"], Rows(grid));
+            folder.Children.Add(new Entry("next", 3));
+            Assert.Equal(["folder", "leaf", "next"], Rows(grid));
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
     public void TheDataFollowsTheSource()
     {
         ObservableCollection<Entry> entries = Entries(out Entry src, out _, out _, out _);

@@ -434,12 +434,47 @@ public sealed class TreeItemsSource<T> : TreeItemsSource where T : class
         _listening && _byModel.TryGetValue(model, out List<TreeNode>? nodes) &&
         nodes.Any(other => !ReferenceEquals(other, node) && _nodes.ContainsKey(other));
 
-    private void OnRootsChanged(object? sender, NotifyCollectionChangedEventArgs e) => Sync(null, _roots);
+    private void OnRootsChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        ApplyChange(null, _roots, e);
+
+    private void ApplyChange(TreeNode? parent, IEnumerable<T>? models, NotifyCollectionChangedEventArgs e)
+    {
+        // Indexed changes from a grid's observable list identify the exact
+        // occurrence, even if the same model appears twice. A reset, move or
+        // unindexed notification still needs the full reconciliation.
+        if (_tree is TreeDataGrid grid && models is IList<T> list)
+        {
+            IList<TreeNode> level = parent?.Children ?? grid.Nodes;
+            if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems is { Count: 1 } added &&
+                e.NewStartingIndex >= 0 && e.NewStartingIndex <= level.Count &&
+                list.Count == level.Count + 1 && added[0] is T model &&
+                ReferenceEquals(list[e.NewStartingIndex], model))
+            {
+                var node = Make(model);
+                level.Insert(e.NewStartingIndex, node);
+                ReadExpanded(node, model);
+                return;
+            }
+
+            if (e.Action == NotifyCollectionChangedAction.Remove && e.OldItems is { Count: 1 } removed &&
+                e.OldStartingIndex >= 0 && e.OldStartingIndex < level.Count &&
+                list.Count == level.Count - 1 && _nodes.TryGetValue(level[e.OldStartingIndex], out var info) &&
+                ReferenceEquals(info.Model, removed[0]))
+            {
+                var gone = level[e.OldStartingIndex];
+                level.RemoveAt(e.OldStartingIndex);
+                Release(gone);
+                return;
+            }
+        }
+
+        Sync(parent, models);
+    }
 
     private void OnChildrenChanged(TreeNode node, NodeInfo info, NotifyCollectionChangedEventArgs e)
     {
         if (info.Realized)
-            Sync(node, info.Children);
+            ApplyChange(node, info.Children, e);
         else
             node.HasUnrealizedChildren = HasAny(info.Children);
     }
