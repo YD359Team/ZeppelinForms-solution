@@ -173,13 +173,13 @@ jobs:
       - name: Сборка (Linux)
         if: matrix.os == 'ubuntu-latest'
         run: |
-          dotnet restore
+          dotnet restore -p:Configuration=Release
           dotnet build --no-restore --configuration Release
 
       - name: Сборка (Windows)
         if: matrix.os == 'windows-latest'
         run: |
-          dotnet restore .github/ci/windows.slnf
+          dotnet restore .github/ci/windows.slnf -p:Configuration=Release
           dotnet build .github/ci/windows.slnf --no-restore --configuration Release -p:RunAnalyzersDuringBuild=false
 
       # the test projects one by one: dotnet test without a project reads the whole
