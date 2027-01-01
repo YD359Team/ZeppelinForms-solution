@@ -11,6 +11,10 @@
 
 ### DataGridView
 
+- Ctrl+A and whole-grid Shift ranges on paged tables keep only deselected
+  keys or cells. New rows join the selection on refresh. `SelectedIndices`
+  snapshots store only the skipped positions for these selections.
+
 - Load visible rows with `SetAsyncPagedSource`. Obsolete requests are
   cancelled on scroll, sort, refresh and detach. Check `IsRowLoaded`
   before reading a record and use `RetryFailedPages` to retry only failed

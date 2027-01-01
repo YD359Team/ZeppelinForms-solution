@@ -61,9 +61,18 @@ synchronous on the UI thread, so keep network requests out of these methods.
   cache is discarded. Call `Refresh()` after external changes. The grid
   does not observe individual paged records.
 
-Selecting all rows still stores all their keys. Copying a selection or
-reading `SelectedItems` loads the selected records. For sparse selections
-use `SelectedIndices` to avoid reading pages.
+On paged grids, Ctrl+A and a Shift range covering the whole grid select
+all rows or cells, including new ones on refresh. Ctrl-click to exclude a
+row or cell by stable key. Removing the last selected unit, clearing the
+selection or replacing the source ends this mode. Partial ranges keep
+the specific records selected at the time.
+
+For a whole-grid selection, `SelectedIndices` captures the skipped display
+positions. Reading its count or indexing the snapshot does not enumerate
+the grid. Sorting later leaves the snapshot unchanged. Enumerating all
+indices still takes time proportional to the row count. `SelectedItems`
+and `SelectedCells` materialize their results. Copying a large selection
+from a synchronous provider can load many pages.
 
 ### Asynchronous pages
 

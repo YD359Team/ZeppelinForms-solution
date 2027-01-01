@@ -7,6 +7,7 @@ using ZeppelinForms.Forms.Controls.DataGrid;
 using ZeppelinForms.Forms.Enums;
 using ZeppelinForms.Headless;
 using ZeppelinForms.Forms.Controls.Text;
+using ZeppelinForms.Input.Keyboard;
 
 namespace ZeppelinForms.UnitTests;
 
@@ -26,7 +27,13 @@ public class DataGridPagingTests
         public Dictionary<long, string> Names { get; } = [];
 
         public void ApplySort(int columnIndex, bool descending) => _descending = columnIndex >= 0 && descending;
-        public long GetRowKey(int row) => _descending ? Count - 1 - row : row;
+        public int KeyReads { get; private set; }
+
+        public long GetRowKey(int row)
+        {
+            KeyReads++;
+            return _descending ? Count - 1 - row : row;
+        }
         public int IndexOfKey(long key) => key < 0 || key >= Count ? -1 : (int)GetRowKey((int)key);
 
         public IReadOnlyList<object> LoadPage(int start, int count)
@@ -218,6 +225,107 @@ public class DataGridPagingTests
             pending.SetResult(source.LoadPage(4, 2));
             platform.PumpAll();
             Assert.Equal(0, grid.RowCount);
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
+    public void SelectAllStoresOnlyExceptionsAndSnapshotsTheirPositions()
+    {
+        var source = new Source();
+        var grid = Create(source);
+        grid.SelectionMode = SelectionMode.Extended;
+        grid.SelectAll();
+        var all = grid.SelectedIndices;
+        Assert.Equal(source.Count, all.Count);
+        Assert.Equal(source.Count - 1, all[^1]);
+        Assert.Equal(0, source.KeyReads);
+        Assert.Empty(source.Reads);
+
+        grid.SetRowSelected(0, false);
+        grid.SetRowSelected(1, false);
+        grid.SetRowSelected(3, false);
+        grid.SetRowSelected(source.Count - 1, false);
+        var snapshot = grid.SelectedIndices;
+        Assert.Equal(source.Count - 4, snapshot.Count);
+        Assert.Equal([2, 4, 5], snapshot.Take(3));
+        Assert.Equal(2, snapshot[0]);
+        Assert.Equal(4, snapshot[1]);
+        Assert.Equal(source.Count - 2, snapshot[^1]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => snapshot[snapshot.Count]);
+        grid.SortBy(0, descending: true);
+        Assert.False(grid.IsRowSelected(source.Count - 4));
+        Assert.True(grid.IsRowSelected(3));
+        Assert.Equal(1, grid.SelectedIndices[0]);
+        Assert.Equal(2, snapshot[0]);
+        Assert.InRange(source.KeyReads, 1, 40);
+        Assert.Empty(source.Reads);
+
+        grid.SetRowSelected(0, true);
+        Assert.True(grid.IsRowSelected(0));
+        grid.SelectionMode = SelectionMode.Single;
+        Assert.Equal([0], grid.SelectedIndices);
+        grid.ClearSelection();
+        Assert.Empty(grid.SelectedIndices);
+    }
+
+    [Fact]
+    public void PagedCellExceptionsRespectClipboardAndColumnRemoval()
+    {
+        var source = new Source { Count = 3 };
+        var grid = Create(source);
+        grid.Columns.Add(new DataGridViewColumn<Entry, long>(entry => entry.Key));
+        grid.SelectionMode = SelectionMode.Extended;
+        grid.SelectionUnit = DataGridViewSelectionUnit.Cell;
+        grid.SelectAll();
+        Assert.Equal(0, source.KeyReads);
+        grid.SetCellSelected(1, 0, false);
+        grid.SetCellSelected(1, 1, false);
+        grid.SetCellSelected(0, 0, false);
+        grid.SetCellSelected(2, 0, false);
+        Assert.Equal([0, 2], grid.SelectedIndices);
+        Assert.Equal([new DataGridViewCellIndex(0, 1), new DataGridViewCellIndex(2, 1)], grid.SelectedCells);
+        Assert.Equal("0" + Environment.NewLine + "2", grid.GetSelectionText());
+        grid.SetCellSelected(0, 0, true);
+        grid.Columns.RemoveAt(1);
+        Assert.Equal([0], grid.SelectedIndices);
+        grid.SetCellSelected(0, 0, false);
+        Assert.Empty(grid.SelectedCells);
+        Assert.Empty(grid.GetSelectionText());
+    }
+
+    [Fact]
+    public void WholeGridKeyboardRangesFollowRefreshAndReleaseOnRebinding()
+    {
+        var source = new Source();
+        var grid = Create(source);
+        grid.SelectionMode = SelectionMode.Extended;
+        var platform = new HeadlessPlatform();
+        var form = new Form { Size = new Size(480, 300), Content = grid };
+        platform.CreateWindow(form);
+        try
+        {
+            form.UpdateLayout();
+            form.FocusElement(grid);
+            grid.SelectedIndex = 0;
+            HeadlessInput.PressKey(form, Key.End, KeyModifiers.Shift);
+            Assert.Equal(source.Count, grid.SelectedIndices.Count);
+            Assert.InRange(source.KeyReads, 1, 100);
+            grid.ClearSelection();
+            HeadlessInput.PressKey(form, Key.A, KeyModifiers.Control);
+            grid.SetRowSelected(1, false);
+            grid.SetRowSelected(20, false);
+            source.Count = 4;
+            grid.Refresh();
+            platform.PumpAll();
+            Assert.Equal([0, 2, 3], grid.SelectedIndices);
+            source.Count = 21;
+            grid.Refresh();
+            platform.PumpAll();
+            Assert.False(grid.IsRowSelected(1));
+            Assert.True(grid.IsRowSelected(20));
+            grid.SetPagedSource(new Source());
+            Assert.Empty(grid.SelectedIndices);
         }
         finally { form.PlatformWindow!.Close(); }
     }

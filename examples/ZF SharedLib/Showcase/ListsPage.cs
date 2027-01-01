@@ -63,6 +63,7 @@ internal static class ListsPage
 
         var table = new DataGridView
         {
+            SelectionMode = SelectionMode.Extended,
             Size = new(260, 240),
             Columns = { new DataGridViewColumn { Header = "Number", Value = item => item } },
         };
@@ -115,7 +116,7 @@ internal static class ListsPage
             Demo.Section("Selection", selection, "SelectionMode: Single, Multiple (every click toggles) or Extended (Ctrl and Shift)"),
             Demo.Section("Check boxes", Demo.Column(todo, checkedCount), "ToggleOnRowClick: a click anywhere on the row checks it"),
             Demo.Section("Item template", rich, "ItemTemplate turns each item into the element that shows it"),
-            Demo.Section("Paged grid", table, "Scroll or sort a million rows while pages load asynchronously. Selection follows the number."),
+            Demo.Section("Paged grid", table, "Press Ctrl+A, Ctrl-click to exclude a number, then sort. Pages load asynchronously."),
             Demo.Section("One million rows", huge, "Scroll anywhere to load rows on demand. The cache holds eight pages of 128 rows"),
             Demo.Section("Menu list", Demo.Column(menu, invoked), "The arrows move along it and skip the separator and the disabled item"));
     }
