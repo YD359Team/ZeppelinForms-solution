@@ -65,3 +65,11 @@ jobs:
         if: always() && !cancelled() && steps.library.outcome == 'success'
         timeout-minutes: 12
         run: bash examples/Apple/smoke.sh ios
+      - name: Publish the macOS sample with NativeAOT
+        run: |
+          case "$(uname -m)" in
+            arm64) arch=arm64 ;;
+            x86_64) arch=x64 ;;
+            *) exit 2 ;;
+          esac
+          dotnet publish examples/Apple/AppleDemo.csproj -c Release -f net10.0-macos -p:DemoArchitecture="$arch"

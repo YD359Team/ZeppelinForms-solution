@@ -11,7 +11,7 @@
 
 ### Examples
 
-- [Release publishing](examples/Readme.md#publishing-with-aot) enables NativeAOT for the Windows and Linux showcase and AppleDemo on macOS and iOS devices. The Android and WebAssembly examples use their platform AOT compilers.
+- [Release publishing](examples/Readme.md#publishing-with-aot) enables NativeAOT for the Windows and Linux showcase and AppleDemo on macOS and iOS devices. The Android and WebAssembly examples use their platform AOT compilers. The browser keeps the SkiaSharp and HarfBuzzSharp wrappers interpreted to avoid a Mono compiler crash.
 - The [projects gallery](README.md#projects-using-zeppelinforms) opens with MdlVisZF, a Warcraft III model editor.
 
 ### Command palette

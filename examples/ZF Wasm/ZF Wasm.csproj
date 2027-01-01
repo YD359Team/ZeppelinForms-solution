@@ -22,6 +22,9 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<!-- mono-aot-cross 10.0.16 aborts at sgen-alloc.c:409 on these two bindings.
+		     Keep their managed wrappers as IL until the compiler accepts both. -->
+		<_AOT_InternalForceInterpretAssemblies Include="SkiaSharp.dll;HarfBuzzSharp.dll" Condition="'$(RunAOTCompilation)' == 'true'" />
 		<NativeFileReference Include="zf_webgl.cpp" />
         <ProjectReference Include="..\..\src\ZeppelinForms.Gles\ZeppelinForms.Gles.csproj" />
         <ProjectReference Include="..\..\src\ZeppelinForms.Browser\ZeppelinForms.Browser.csproj" />

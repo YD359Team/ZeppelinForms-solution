@@ -24,6 +24,8 @@ dotnet publish "examples/ZF Linux/ZF Linux.csproj" -c Release -r linux-x64
 ```
 
 The browser and Android projects use their workloads' AOT compilers in Release.
+WebAssembly keeps the managed SkiaSharp and HarfBuzzSharp wrappers interpreted because
+Mono 10.0.16 aborts while compiling them. The native graphics libraries still link into the WebAssembly module.
 Install the matching .NET 10 WebAssembly or Android workload first.
 
 ```sh
