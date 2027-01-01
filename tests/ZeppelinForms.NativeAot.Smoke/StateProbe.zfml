@@ -1,0 +1,4 @@
+<StackPanel Class="Smoke.StateProbe">
+    <TextBox Name="Draft" Text="{State Note, Mode=TwoWay}"/>
+    <Label Name="Preview" Text="{State Summary}"/>
+</StackPanel>

@@ -47,7 +47,7 @@ internal static class MarkupHover
 
             case MarkupPlace.AttributeValue when context.Tag is { } tag && context.Attribute is { } attribute &&
                                                  tag.Attributes.TryGetValue(attribute, out string? value) &&
-                                                 value.StartsWith("{Bind ", StringComparison.Ordinal):
+                                                 (value.StartsWith("{Bind ", StringComparison.Ordinal) || value.StartsWith("{State ", StringComparison.Ordinal)):
                 return BindingStep(text, position, context, symbols, value);
         }
 
@@ -57,9 +57,11 @@ internal static class MarkupHover
     /// <summary>The step of a binding's path under the pointer.</summary>
     private static (string, int, int)? BindingStep(string text, int position, MarkupContext context, MarkupSymbols symbols, string value)
     {
-        int pathStart = context.ValueStart + 6;
+        bool state = value.StartsWith("{State ", StringComparison.Ordinal);
+        int prefix = state ? 7 : 6;
+        int pathStart = context.ValueStart + prefix;
 
-        string rest = value[6..];
+        string rest = value[prefix..];
         int comma = rest.IndexOf(',');
         string path = (comma < 0 ? rest : rest[..comma]).TrimEnd('}', ' ');
 
@@ -83,6 +85,12 @@ internal static class MarkupHover
         if (index >= segments.Length) return null;
 
         INamedTypeSymbol? within = symbols.ClassOf(context);
+        if (state)
+        {
+            var member = within is null ? null : symbols.StateProperties(within).FirstOrDefault(p => p.Name == path);
+            return member is null ? null : (SymbolText.Markdown(member), pathStart, pathStart + path.Length);
+        }
+
         Dictionary<string, string> named = MarkupScanner.NamedElements(text);
 
         ITypeSymbol? source;

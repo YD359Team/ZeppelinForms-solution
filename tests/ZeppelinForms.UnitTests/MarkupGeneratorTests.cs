@@ -169,15 +169,15 @@ public class MarkupGeneratorTests
             """, ViewModels + """
 
             public partial class Card
+            {
+                private ZeppelinForms.Data.State<string> Note { get; } = new("A");
+                private ZeppelinForms.Data.Computed<string> Caption { get; }
+                public Card()
                 {
-                    private ZeppelinForms.Data.State<string> Note { get; } = new("A");
-                    private ZeppelinForms.Data.Computed<string> Caption { get; }
-                    public Card()
-                    {
-                        Caption = new(() => Note.Value + "!", Note);
-                        InitializeComponent();
-                    }
+                    Caption = new(() => Note.Value + "!", Note);
+                    InitializeComponent();
                 }
+            }
             """);
 
         Assert.Empty(result.Errors);
@@ -202,11 +202,7 @@ public class MarkupGeneratorTests
     [InlineData("Caption, Mode=TwoWay", "setter")]
     public void InvalidComponentStateBindingsFailAtBuildTime(string path, string message)
     {
-        Result result = Build($"""
-            <StackPanel Class="App.Card">
-              <TextBox Text="{State {{path}}}"/>
-            </StackPanel>
-            """, """
+        Result result = Build("<StackPanel Class=\"App.Card\"><TextBox Text=\"{State " + path + "}\"/></StackPanel>", """
             namespace App;
             public partial class Card
             {

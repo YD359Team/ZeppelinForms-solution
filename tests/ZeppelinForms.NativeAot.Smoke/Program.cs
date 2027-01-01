@@ -33,6 +33,8 @@ internal static class Program
         var window = platform.CreateWindow(form);
         try
         {
+            new Smoke.StateProbe().Check();
+            Console.WriteLine("NativeAOT component state and compiled two-way ZFML passed.");
             form.UpdateLayout();
             HeadlessInput.Click(form, 100, 100);
             if (clicks != 1) throw new InvalidOperationException("Button click failed.");
