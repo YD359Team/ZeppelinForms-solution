@@ -41,6 +41,8 @@
 
 ### macOS
 
+- Place windows with `Position`, center them on a screen or owner, and track
+  moves made in AppKit. Use system cursors and drop files or text onto controls.
 - Redirect activation of a blocked AppKit window to its deepest visible dialog.
 - Keep owned forms above their AppKit parent, route user close requests through
   `Form.Closing` and return keyboard focus after asynchronous dialogs.

@@ -98,6 +98,10 @@ public sealed partial class ApplePlatform : IPlatform
 #endif
         private bool Active => _enabled && host._active && host._visible && !_closed;
         internal Form? Input => Active ? form : null;
+#if !IOS
+        // Finder can drag to a visible window without making it key.
+        internal Form? DropTarget => _enabled && host._visible && !_closed && form.AllowDrop ? form : null;
+#endif
         internal Form Content => form;
         public float Scale { get; internal set; } = 1;
         public IFrameDriver Frames => this;
@@ -150,6 +154,9 @@ public sealed partial class ApplePlatform : IPlatform
 #endif
             if (form.IsActive) form.OnWindowFocusLost();
             CancelInput();
+#if !IOS
+            ((HostView)host.View).SetDrops(false);
+#endif
             host._window = null;
 #if !IOS
             CloseDesktopWindow();
@@ -194,8 +201,19 @@ public sealed partial class ApplePlatform : IPlatform
         // The native view receives the rest of a drag begun inside it.
         public void CaptureMouse() { }
         public void ReleaseMouseCapture() { }
-        public void SetCursor(CursorKind cursor) { }
-        public void SetDragDropEnabled(bool enabled) { }
+        public void SetCursor(CursorKind cursor)
+        {
+#if !IOS
+            if (Active) ((HostView)host.View).ApplyCursor(cursor);
+#endif
+        }
+
+        public void SetDragDropEnabled(bool enabled)
+        {
+#if !IOS
+            if (!_closed) ((HostView)host.View).SetDrops(enabled);
+#endif
+        }
         public void Activate()
         {
 #if !IOS
@@ -310,13 +328,16 @@ public sealed partial class ApplePlatform : IPlatform
 
         internal void ResetInput()
         {
+            EndDrop();
             _pressed = 0;
             _scroll.Reset();
         }
 
-        private Point Local(NSEvent e)
+        private Point Local(NSEvent e) => Local(e.LocationInWindow);
+
+        private Point Local(CGPoint location)
         {
-            var at = ConvertPointFromView(e.LocationInWindow, null);
+            var at = ConvertPointFromView(location, null);
             return new Point((float)at.X, (float)(IsFlipped ? at.Y : Bounds.Height - at.Y));
         }
 
@@ -337,7 +358,12 @@ public sealed partial class ApplePlatform : IPlatform
             _host._window?.Input?.OnPointerUp(Local(e), button, Modifiers(e));
         }
 
-        public override void MouseEntered(NSEvent e) => MouseMoved(e);
+        public override void MouseEntered(NSEvent e)
+        {
+            MouseMoved(e);
+            // The form caches its last cursor across a trip outside this view.
+            if (_host._window?.Input is not null) _cursor.Set();
+        }
         public override void MouseMoved(NSEvent e) => _host._window?.Input?.OnPointerMove(Local(e), Modifiers(e));
         public override void MouseExited(NSEvent e) => _host._window?.Input?.OnPointerLeaveWindow();
 

@@ -12,7 +12,7 @@ public sealed partial class ApplePlatform
     private HashSet<HostWindow>? _desktopWindows;
 
     public PlatformCapabilities Capabilities => _desktopWindows is null
-        ? PlatformCapabilities.None : PlatformCapabilities.WindowHiding;
+        ? PlatformCapabilities.None : PlatformCapabilities.WindowHiding | PlatformCapabilities.WindowPositioning;
 
     /// <summary>Let ZF own a native window for each form. Call on the AppKit
     /// thread after NSApplication starts. The application owns the event loop.</summary>
@@ -46,7 +46,7 @@ public sealed partial class ApplePlatform
         : HostWindow(surface, content), IDesktopWindow
     {
         public bool SupportsTransparency => false;
-        public bool SupportsPositioning => false;
+        public bool SupportsPositioning => true;
 
         public void SetTitle(string? title)
         {
@@ -62,7 +62,24 @@ public sealed partial class ApplePlatform
         {
             if (NativeWindow is not { } window) return;
             Size size = Content.ClampToSizeLimits(new Size(bounds.Width, bounds.Height));
-            window.SetContentSize(new CGSize(Math.Max(1, size.Width), Math.Max(1, size.Height)));
+            // AppKit resizes from the bottom. Keep the requested top edge and
+            // report only the final position, even when DidMove fires inline.
+            ApplyingBounds = true;
+            try
+            {
+                var wanted = new CGSize(Math.Max(1, size.Width), Math.Max(1, size.Height));
+                if (surface.View.Bounds.Size != wanted) window.SetContentSize(wanted);
+                if (NativeWindow is not null) Place(window, bounds.Position);
+            }
+            finally { ApplyingBounds = false; }
+            ReportPosition();
+        }
+
+        public void CenterOnScreen()
+        {
+            if (NativeWindow is not { } window) return;
+            Center(window, null);
+            ReportPosition();
         }
 
         public void SetSizeLimits(Size minimum, Size maximum)
@@ -105,6 +122,38 @@ public sealed partial class ApplePlatform
         private NSWindow? _native;
         internal NSWindow? NativeWindow => _native;
 
+        protected bool ApplyingBounds { get; set; }
+
+        // All displays share one point space. Switching scale at a monitor
+        // boundary would make the same desktop position jump on a Retina Mac.
+        protected static void Place(NSWindow window, Point position)
+        {
+            var primary = NSScreen.Screens[0];
+            double scale = (double)primary.BackingScaleFactor;
+            window.SetFrameTopLeftPoint(new CGPoint(position.X / scale,
+                (double)primary.Frame.Height - position.Y / scale));
+        }
+
+        protected static void Center(NSWindow window, NSWindow? owner)
+        {
+            var area = owner?.Frame ?? (window.Screen ?? NSScreen.Screens[0]).VisibleFrame;
+            var frame = window.Frame;
+            window.SetFrameTopLeftPoint(new CGPoint(area.X + (area.Width - frame.Width) / 2,
+                area.Y + (area.Height + frame.Height) / 2));
+        }
+
+        protected void ReportPosition()
+        {
+            if (ApplyingBounds || _native is not { } window) return;
+            var primary = NSScreen.Screens[0];
+            var frame = window.Frame;
+            var scale = primary.BackingScaleFactor;
+            Content.OnWindowMoved(new Point((float)(frame.X * scale),
+                (float)((primary.Frame.Height - frame.Y - frame.Height) * scale)));
+        }
+
+        private void Moved(object? sender, EventArgs e) => ReportPosition();
+
         internal void BindDesktop(ApplePlatform desktop)
         {
             _desktop = desktop;
@@ -126,7 +175,22 @@ public sealed partial class ApplePlatform
             _native.DidMiniaturize += Minimized;
             _native.DidDeminiaturize += Restored;
             _native.WillClose += Closing;
-            _native.Center();
+            switch (Content.WindowStartupLocation)
+            {
+                case WindowStartupLocation.Manual:
+                    Place(_native, Content.Position);
+                    break;
+                case WindowStartupLocation.CenterOwner when Content.Owner is { } owner:
+                    Center(_native, desktop.GetNativeWindow(owner));
+                    break;
+                case WindowStartupLocation.CenterScreen:
+                    Center(_native, null);
+                    break;
+                default:
+                    _native.Center();
+                    break;
+            }
+            _native.DidMove += Moved;
         }
 
         internal void SetSurfaceHidden() => host.SetVisible(false);
@@ -190,6 +254,7 @@ public sealed partial class ApplePlatform
             window.MakeFirstResponder(host.View);
             host.SetVisible(true);
             host.SetActive(window.IsKeyWindow);
+            ReportPosition();
         }
 
         private void Closing(object? sender, EventArgs e)
@@ -214,6 +279,7 @@ public sealed partial class ApplePlatform
             _desktop = null;
             window.WindowShouldClose = null;
             window.DidResize -= Resized;
+            window.DidMove -= Moved;
             window.ParentWindow?.RemoveChildWindow(window);
             window.DidBecomeKey -= BecameKey;
             window.DidResignKey -= ResignedKey;

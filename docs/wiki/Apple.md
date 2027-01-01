@@ -23,8 +23,18 @@ and a handler can cancel it. A direct AppKit `NSWindow.Close()` bypasses that
 request. Use `Form.Close()` for a cancellable programmatic close.
 
 `Hide()` and `Show()` keep the same desktop window. The host updates the title,
-opacity and content size of an open window. Manual screen positioning and a
-synchronous nested dialog loop are not provided.
+opacity and content size of an open window. Use `WindowStartupLocation.Manual` and `Position` to place the
+top left of the window in screen pixels from the primary display's upper left.
+The desktop uses the primary display scale for all positions. Sizes stay in
+logical points. Use `CenterOwner` for dialogs or call `CenterToScreen()` on an
+open window. There is no synchronous nested dialog loop.
+
+On macOS both the embedded view and the desktop host use system cursors and
+accept incoming file URLs and plain text. Set `AllowDrop` on the form and
+the receiving control, choose an effect in `DragOver`, and read `e.Data.Files`
+or `e.Data.Text` in `Drop`. The source must allow the requested operation.
+Try dropping a Finder file or selected text on the sample's main field.
+Dragging out of the application and promised files are not supported.
 
 The default constructor continues to embed one form in an AppKit or UIKit view.
 In embedded mode the application owns both the native window and event loop.

@@ -34,7 +34,7 @@ lists the packages and extensions available to install.
 [NativeAOT smoke tests](docs/wiki/Testing.md#nativeaot) open and paint Win32 and X11 windows on x64 and render the F12 inspector through Skia.
 
 On macOS, [ApplePlatform.CreateDesktop()](docs/wiki/Apple.md) creates an AppKit window per form with owned windows, hide/show and asynchronous dialogs. The default constructor retains the embedded view on both Apple platforms.
-AppKit forwards hover, three mouse buttons and two-axis scrolling.
+AppKit forwards hover, three mouse buttons and two-axis scrolling. It supports system cursors, incoming file and text drops, and desktop window placement.
 UIKit tracks simultaneous touches. Both hosts support drawing, timers and plain text clipboard access.
 Forward activation and visibility changes with `SetActive` and `SetVisible`
 to cancel interrupted presses and pause animations while hidden.

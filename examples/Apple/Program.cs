@@ -33,7 +33,7 @@ internal static class Program
     }
 }
 
-internal sealed class Demo
+internal sealed partial class Demo
 {
 #if IOS
     internal ApplePlatform Platform { get; } = new();
@@ -55,6 +55,10 @@ internal sealed class Demo
             Content = panel,
         };
 #if !IOS
+        form.AllowDrop = true;
+        editor.AllowDrop = true;
+        editor.DragOver += (_, e) => e.Effect = ZeppelinForms.Input.DragDrop.DragDropEffect.Copy;
+        editor.Drop += (_, e) => editor.Text = e.Data.HasFiles ? string.Join(", ", e.Data.Files) : e.Data.Text ?? "";
         var open = new Button { Docking = Dock.Bottom, Text = "Open dialog" };
         open.Click += async (_, _) =>
         {
@@ -192,6 +196,7 @@ internal sealed class Demo
     private async Task CheckDesktopAsync(Form form, TextBox editor)
     {
         var original = Platform.GetNativeWindow(form) ?? throw new InvalidOperationException("Missing main window.");
+        CheckDesktopInput(form);
         var second = new Form { Title = "Second" };
         int requests = 0, closed = 0;
         second.Closing += (_, e) => e.Cancel = ++requests == 1;
