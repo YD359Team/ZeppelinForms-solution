@@ -215,7 +215,7 @@ Platform-specific views and abstract base classes are described separately.
 | Run actions | `Button`, `PrimaryButton`, `SecondaryButton`, `DangerButton`, `SplitButton`, `ToggleButton`, `AttachButton`, `AppBarButton` |
 | Choose values | `CheckBox`, `RadioButton`, `ToggleSwitch`, `ComboBox`, `CheckedComboBox` |
 | Pick dates and colors | `Calendar`, `DateTimePicker`, `TimePicker`, `ColorPicker` |
-| Adjust ranges and show progress | `TrackBar`, `RangeSlider`, `ScrollBar`, `ProgressBar`, `CircularProgressBar`, `Loader` |
+| Adjust ranges and show progress | `TrackBar`, `RangeSlider`, `Timeline`, `ScrollBar`, `ProgressBar`, `CircularProgressBar`, `Loader` |
 | Work with lists and trees | `ItemsControl`, `ListBox`, `CheckedListBox`, `DragList`, `TreeView`, `TreeViewItem` |
 | Display and edit data | `Table`, `DataGridView`, `TreeDataGrid`, `PropertyGrid` |
 | Lay out children | `Panel`, `StackPanel`, `VirtualizingStackPanel`, `WrapPanel`, `Grid`, `UniformGrid`, `DockPanel`, `GridSplitter`, `SplitContainer` |

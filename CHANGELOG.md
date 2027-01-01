@@ -9,6 +9,10 @@
   `UndoTextByteLimit = long.MaxValue` to restore unrestricted history.
   A single edit above the byte limit applies and clears history.
 
+### Timeline
+
+- Scrub through a clip with the new [Timeline](docs/wiki/Timeline.md) control. Move by a configurable frame interval with the arrow keys or jump to markers with Ctrl+Left and Ctrl+Right. An interrupted drag restores the previous time.
+
 ### Examples
 
 - [Release publishing](examples/Readme.md#publishing-with-aot) enables NativeAOT for the Windows and Linux showcase and AppleDemo on macOS and iOS devices. The Android and WebAssembly examples use their platform AOT compilers. The browser keeps the SkiaSharp and HarfBuzzSharp wrappers interpreted to avoid a Mono compiler crash.

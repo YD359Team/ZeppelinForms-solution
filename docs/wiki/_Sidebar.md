@@ -8,6 +8,7 @@
 **Building the UI**
 - [Layout](Layout)
 - [Controls](Controls)
+- [Timeline](Timeline)
 - [Lists and virtualization](Lists-and-Virtualization)
 - [Data grid](DataGridView)
 - [Docking](Docking)

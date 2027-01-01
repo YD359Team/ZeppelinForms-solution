@@ -440,6 +440,12 @@ public static partial class Themes
                 bar.ThumbBorderColor = c.Border;
             })
 
+            .For<Timeline>((timeline, c) =>
+            {
+                timeline.RulerColor = c.Text;
+                timeline.PlayheadColor = c.Accent;
+            })
+
                         .For<RangeSlider>((slider, c) =>
                         {
                             slider.TrackColor = c.SurfaceHover;

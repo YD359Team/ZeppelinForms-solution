@@ -65,9 +65,15 @@ internal static class RangesPage
                 Demo.Labeled("Bar", loaders[3])),
             toggle);
 
+        var timeline = new Timeline { Duration = TimeSpan.FromSeconds(8), Size = new(320, 52) };
+        timeline.Markers.AddRange([TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3.5), TimeSpan.FromSeconds(6)]);
+        Label time = Demo.Note("0.00 s");
+        timeline.PlayheadChanged += (_, _) => time.Text = $"{timeline.Playhead.TotalSeconds:F2} s";
+
         return Demo.Page("Ranges and progress", "Sliders, a two-thumb range, progress bars and loaders.",
             Demo.Section("Sliders and progress", sliders, "Arrows, Page Up/Down, Home and End move a focused slider"),
             Demo.Section("Range", Demo.Column(range, price), "Two thumbs that keep MinimumGap between them and snap to Step"),
+            Demo.Section("Timeline", Demo.Column(timeline, time), "Drag to seek. Arrows step by 40 ms. Ctrl+arrows jump to markers."),
             Demo.Section("Waiting", waiting, "A loader that is not on screen does not animate: it costs nothing while hidden"));
     }
 }

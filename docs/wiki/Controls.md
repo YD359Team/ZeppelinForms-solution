@@ -38,7 +38,7 @@ would no longer be valid. Use `int.MaxValue` and `long.MaxValue` to opt out.
 `ToggleButton`, `SplitButton`, `CheckBox`, `RadioButton`, `ToggleSwitch`, `ComboBox`,
 `CheckedComboBox`
 
-**Ranges and progress** — `TrackBar`, `RangeSlider`, `ProgressBar`, `CircularProgressBar`,
+**Ranges and progress** — `TrackBar`, `RangeSlider`, `Timeline`, `ProgressBar`, `CircularProgressBar`,
 `Loader`, `ScrollBar`
 
 **Pickers** — `DateTimePicker`, `TimePicker`, `Calendar`, `ColorPicker`
