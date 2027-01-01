@@ -55,6 +55,34 @@ With a setter the binding goes both ways. Every `PropertyChanged` of the view mo
 the value again, and the element is written only when it changed. A data context that
 isn't the lambda's type gives no value: the property's default.
 
+### Local state in a card
+
+The Markup showcase's `StateCard.zfml` binds to an immutable record with
+`x:DataType="local:QuantityState"`, `Text="{Bind Summary}"` and
+`IsEnabled="{Bind CanRemove}"`. The same binding in C# is
+`label.Bind(Label.TextProperty, (QuantityState state) => state.Summary)`.
+
+```csharp
+private QuantityState _state = new(0); // assign DataContext = _state after InitializeComponent()
+
+private void SetState(Func<QuantityState, QuantityState> update)
+{
+    var next = update(_state);
+    if (next == _state) return;
+    _state = next;
+    DataContext = next;
+}
+
+// In the Add handler
+// SetState(s => s with { Quantity = s.Quantity + 1 });
+```
+
+`SetState` is a local helper in the example. Updating the context on the UI
+thread re-evaluates bindings in that subtree without rebuilding controls.
+Use a small container because it overrides the inherited context. An unbound
+text box keeps its draft. Use a mutable notifying model for two-way input,
+or an explicit source binding when the parent view model must stay in scope.
+
 ### Paths
 
 A path of several steps follows every object on the way: `Customer.Name` reads the

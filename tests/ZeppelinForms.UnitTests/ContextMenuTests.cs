@@ -5,6 +5,7 @@ using ZeppelinForms.Forms.Controls;
 using ZeppelinForms.Forms.Controls.Base;
 using ZeppelinForms.Headless;
 using ZeppelinForms.Input.Keyboard;
+using ZeppelinForms.Input.Pointer;
 
 namespace ZeppelinForms.UnitTests;
 
@@ -184,5 +185,71 @@ public class ContextMenuTests
         s.Platform.PumpAll();
 
         Assert.Empty(Menus(s.Form));
+    }
+
+    [Fact]
+    public void TwoStationaryFingersDisarmTheMenuUntilTheNextPress()
+    {
+        Setup s = Make();
+        try
+        {
+            HeadlessInput.TouchDown(s.Form, 0, s.At.X, s.At.Y);
+            HeadlessInput.TouchDown(s.Form, 1, s.At.X + 40, s.At.Y);
+            WaitPastHold(s);
+            Assert.Empty(Menus(s.Form));
+            HeadlessInput.TouchUp(s.Form, 1, s.At.X + 40, s.At.Y);
+            HeadlessInput.TouchUp(s.Form, 0, s.At.X, s.At.Y);
+            HeadlessInput.TouchDown(s.Form, 0, s.At.X, s.At.Y);
+            Pump(s.Platform, () => Menus(s.Form).Count != 0);
+            Assert.Single(Menus(s.Form));
+            HeadlessInput.TouchUp(s.Form, 0, s.At.X, s.At.Y);
+        }
+        finally { s.Form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
+    public void AMenuRemovedDuringAHoldDoesNotOpenTheParentsMenu()
+    {
+        Setup s = Make();
+        try
+        {
+            var parent = Assert.IsType<StackPanel>(s.Form.Content);
+            parent.ContextMenu = [new MenuItem { Text = "Parent" }];
+            HeadlessInput.TouchDown(s.Form, 0, s.At.X, s.At.Y);
+            s.Area.ContextMenu = null;
+            WaitPastHold(s);
+            Assert.Empty(Menus(s.Form));
+            HeadlessInput.TouchUp(s.Form, 0, s.At.X, s.At.Y);
+            HeadlessInput.RightClick(s.Form, s.At.X, s.At.Y);
+            Assert.Single(Menus(s.Form));
+        }
+        finally { s.Form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
+    public void MovementAndPlatformCancellationPreventAHeldMenu()
+    {
+        Setup s = Make();
+        try
+        {
+            HeadlessInput.TouchDown(s.Form, 0, s.At.X, s.At.Y);
+            HeadlessInput.TouchMove(s.Form, 0, s.At.X + 90, s.At.Y);
+            WaitPastHold(s);
+            Assert.Empty(Menus(s.Form));
+            HeadlessInput.TouchCancel(s.Form, 0);
+            HeadlessInput.TouchDown(s.Form, 1, s.At.X, s.At.Y);
+            HeadlessInput.TouchCancel(s.Form, 1);
+            WaitPastHold(s);
+            Assert.Empty(Menus(s.Form));
+        }
+        finally { s.Form.PlatformWindow!.Close(); }
+    }
+
+    private static void WaitPastHold(Setup s)
+    {
+        bool elapsed = false;
+        using var timer = s.Form.Schedule(PointerThresholds.LongPressMs + 100, () => elapsed = true);
+        Pump(s.Platform, () => elapsed);
+        Assert.True(elapsed);
     }
 }

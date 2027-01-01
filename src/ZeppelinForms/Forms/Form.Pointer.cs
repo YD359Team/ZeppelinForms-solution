@@ -91,6 +91,11 @@ public partial class Form
         }
         if (hit is { IsEnabled: false }) return;
 
+        // A second finger can stay still before a pinch or rotation starts.
+        // Disarm only the implicit menu timer, leaving the other gestures in play.
+        if (e.Kind != PointerKind.Mouse && !_contacts.ContainsKey(e.PointerId))
+            PrimaryContact?.Arena?.CancelMenuHold();
+
         // the right and the middle button, like the left one, click only when
         // the press and the release land on the same element — see OnPointerUp
         RememberPress(e.Button, hit);

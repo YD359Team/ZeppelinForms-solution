@@ -16,6 +16,8 @@ internal static class MarkupPage
                 "SignUpCard.zfml lays it out, SignUpCard.cs handles the buttons; the greeting is bound to the name field with {Bind NameBox.Text}"),
             Demo.Section("A form in markup", WholeForm(form),
                 "FeedbackForm.zfml is the whole window: <Form Class=\"…\"> at the root, no namespaces to declare; FeedbackForm.cs answers its two buttons"),
+            Demo.Section("Local state", new StateCard(),
+                "Type a note and change the quantity. SetState replaces the card's data context and keeps the controls in place."),
             Demo.Section("A view model", new ProfileCard { DataContext = new ProfileViewModel() },
                 "ProfileCard.zfml binds to ProfileViewModel, its DataContext: x:DataType says what it is, {Bind Name, Mode=TwoWay} and {Bind Address.City} are checked and compiled at build time, Command=\"{Bind Save}\" follows the command's CanExecute"),
             Demo.Section("Design apart from code", DesignedForm(form),

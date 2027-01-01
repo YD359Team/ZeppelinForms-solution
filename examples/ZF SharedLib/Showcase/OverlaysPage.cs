@@ -135,7 +135,7 @@ internal static class OverlaysPage
             Background = new Color(20, 128, 128, 128),
             Child = new Label
             {
-                Text = "Right-click, or hold a finger here",
+                Text = "Right-click or hold one finger here for half a second",
                 HorizontalContentAlign = HorizontalContentAlignment.Center,
                 VerticalContentAlign = VerticalContentAlignment.Center,
             },

@@ -15,6 +15,27 @@ namespace ZeppelinForms.UnitTests;
 [Collection("Platform")]
 public class DataContextBindingTests
 {
+    private sealed record QuantityState(int Quantity);
+
+    [Fact]
+    public void ReplacingLocalStateKeepsTheEditorAndTheOuterDataContext()
+    {
+        var label = new Label();
+        var note = new TextBox { Text = "Keep this" };
+        var card = new StackPanel { Children = { label, note } };
+        var outer = new OrderViewModel();
+        var form = new Form { DataContext = outer, Content = card };
+        label.Bind(Label.TextProperty, (QuantityState state) => $"Quantity {state.Quantity}");
+        var state = new QuantityState(0);
+        card.DataContext = state;
+        Assert.Equal("Quantity 0", label.Text);
+        card.DataContext = state with { Quantity = 2 };
+        Assert.Equal("Quantity 2", label.Text);
+        Assert.Same(note, card.Children[1]);
+        Assert.Equal("Keep this", note.Text);
+        Assert.Same(outer, form.DataContext);
+    }
+
     private abstract class Observable : INotifyPropertyChanged
     {
         public event PropertyChangedEventHandler? PropertyChanged;

@@ -194,7 +194,9 @@ public partial class Form
         }
     }
 
-    internal void OnContextMenu(Point point)
+    internal void OnContextMenu(Point point) => OpenHeldMenu(point, null);
+
+    internal void OpenHeldMenu(Point point, UIElement? expectedOwner)
     {
         UIElement? hit = HitTestAll(point);
 
@@ -209,6 +211,8 @@ public partial class Form
 
             if (items is { Count: > 0 })
             {
+                // The layout or the menu may have changed during the hold.
+                if (expectedOwner is not null && !ReferenceEquals(current, expectedOwner)) return;
                 ShowContextMenu(items, point);
                 return;
             }

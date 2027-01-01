@@ -9,6 +9,13 @@
   `UndoTextByteLimit = long.MaxValue` to restore unrestricted history.
   A single edit above the byte limit applies and clears history.
 
+### Touch and markup
+
+- A second finger cancels the pending context menu. A hold no longer opens
+  another element's menu after the original menu disappears.
+- Try local immutable state in the Markup showcase. The card updates its
+  typed bindings without recreating the note editor.
+
 ### Commands and property editing
 
 - Share a bounded `UndoHistory` across document commands and property grids.
