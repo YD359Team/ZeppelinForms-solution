@@ -195,12 +195,23 @@ public sealed partial class ApplePlatform
 
         internal void SetSurfaceHidden() => host.SetVisible(false);
 
+        private void SyncClientSize()
+        {
+            // AppKit can deliver input before the first Skia paint. Hit testing
+            // already needs the view's client area at that point.
+            var bounds = host.View.Bounds.Size;
+            if (bounds.Width <= 0 || bounds.Height <= 0) return;
+            var size = new Size((float)bounds.Width, (float)bounds.Height);
+            if (Content.ClientSize.Equals(size)) return;
+            Content.ClientSize = size;
+            Content.Invalidate();
+        }
+
         private void Resized(object? sender, EventArgs e)
         {
             if (_native is not { } window) return;
-            var size = host.View.Bounds.Size;
-            if (size.Width > 0 && size.Height > 0)
-                Content.OnWindowResized(new Size((float)size.Width, (float)size.Height));
+            SyncClientSize();
+            if (!_closed) Content.OnWindowResized(Content.ClientSize);
             if (!_closed && !window.IsMiniaturized)
                 Content.SetWindowStateFromPlatform(window.IsZoomed ? WindowState.Maximized : WindowState.Normal);
         }
@@ -250,6 +261,8 @@ public sealed partial class ApplePlatform
                 window.ParentWindow?.RemoveChildWindow(window);
                 parent.AddChildWindow(window, NSWindowOrderingMode.Above);
             }
+            SyncClientSize();
+            if (_closed) return;
             window.MakeKeyAndOrderFront(null);
             window.MakeFirstResponder(host.View);
             host.SetVisible(true);

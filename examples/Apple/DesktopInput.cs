@@ -35,6 +35,8 @@ internal sealed partial class Demo
         {
             var window = Platform.GetNativeWindow(tool) ?? throw new InvalidOperationException("No tool window.");
             var view = window.ContentView ?? throw new InvalidOperationException("No drop view.");
+            if (tool.ClientSize.Width != 300 || tool.ClientSize.Height != 180)
+                throw new InvalidOperationException($"No initial client area before painting: {tool.ClientSize}");
             var scale = NSScreen.Screens[0].BackingScaleFactor;
             if (Math.Abs((double)(window.Frame.X * scale) - 120) > 1)
                 throw new InvalidOperationException("The startup position was ignored.");
@@ -48,6 +50,8 @@ internal sealed partial class Demo
             if (Math.Abs(tool.Position.X - 140 * (double)scale) > 1 || Math.Abs(tool.Position.Y - 120 * (double)scale) > 1)
                 throw new InvalidOperationException("The form missed a native move.");
             tool.CenterToScreen();
+            if (tool.ClientSize.Width != 340 || tool.ClientSize.Height != 210)
+                throw new InvalidOperationException($"The client did not resize before painting: {tool.ClientSize}");
             tool.UpdateLayout();
             Console.WriteLine("ZF_MACOS_POSITION_OK");
 
@@ -73,7 +77,10 @@ internal sealed partial class Demo
                 if (view.DraggingEntered(info) != NSDragOperation.None || view.PerformDragOperation(info))
                     throw new InvalidOperationException("A move-only source was copied.");
                 info.DraggingSourceOperationMask = NSDragOperation.Copy;
-                if (view.DraggingEntered(info) != NSDragOperation.Copy || view.DraggingUpdated(info) != NSDragOperation.Copy ||
+                var entered = view.DraggingEntered(info);
+                if (entered != NSDragOperation.Copy)
+                    throw new InvalidOperationException($"Drag enter returned {entered}, target {target.ActualSize}, leaves {leaves}.");
+                if (view.DraggingUpdated(info) != NSDragOperation.Copy ||
                     !view.PrepareForDragOperation(info) || !view.PerformDragOperation(info))
                     throw new InvalidOperationException("The view refused a valid drop.");
                 view.DraggingEntered(info);
