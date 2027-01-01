@@ -631,7 +631,7 @@ public partial class DataGridView
         return true;
     }
 
-    private IReadOnlyList<int> AllSelectedIndices()
+    private SelectedRowSnapshot AllSelectedIndices()
     {
         // A cell selection skips a row only when every column was unchecked.
         IEnumerable<object> omitted = _allPaged == DataGridViewSelectionUnit.FullRow
