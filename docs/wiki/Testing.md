@@ -131,5 +131,12 @@ dotnet run --project bench/ZeppelinForms.Benchmarks -c Release
 dotnet run --project bench/ZeppelinForms.Benchmarks -c Release -- --update-baseline
 ```
 
+Run just the paged grid scenarios with
+`dotnet run --project bench/ZeppelinForms.Benchmarks -c Release -- --filter grid.paged`.
+Compare Select All at 1,000 and 1,000,000 rows, ten deselections and a
+100,000-row Shift range. The two scrolling scenarios include Skia rendering
+at 800 × 480 with 128 rows per page. Page and key counters include warmup.
+Allocation and GC measurements exclude warmup. These scenarios use local data.
+
 Run-to-run spread on a desktop reaches tens of percent: take the median of three, and record
 a baseline only on a quiet machine.

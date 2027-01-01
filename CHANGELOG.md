@@ -11,6 +11,9 @@
 
 ### DataGridView
 
+- Added paged grid benchmarks for selection, exceptions, keyboard ranges
+  and Skia frames with cached and newly loaded rows.
+
 - Ctrl+A and whole-grid Shift ranges on paged tables keep only deselected
   keys or cells. New rows join the selection on refresh. `SelectedIndices`
   snapshots store only the skipped positions for these selections.

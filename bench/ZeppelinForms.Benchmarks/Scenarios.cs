@@ -73,6 +73,7 @@ public static class Scenarios
         RichTextPlainLineHeightFast(),
         RichTextPlainLineHeightRuns(),
         RenderGradients(),
+        .. PagedGridBenchmarks.All(),
     ];
 
     /// <summary>
