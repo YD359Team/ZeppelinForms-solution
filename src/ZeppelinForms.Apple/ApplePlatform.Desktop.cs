@@ -68,7 +68,7 @@ public sealed partial class ApplePlatform
             try
             {
                 var wanted = new CGSize(Math.Max(1, size.Width), Math.Max(1, size.Height));
-                if (surface.View.Bounds.Size != wanted) window.SetContentSize(wanted);
+                if (window.ContentView?.Bounds.Size != wanted) window.SetContentSize(wanted);
                 if (NativeWindow is not null) Place(window, bounds.Position);
             }
             finally { ApplyingBounds = false; }
