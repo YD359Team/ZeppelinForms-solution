@@ -6,6 +6,7 @@ using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Forms.Enums;
 using ZeppelinForms.Forms.Styling;
 using ZeppelinForms.Forms.Validation;
+using ZeppelinForms.Input.Commands;
 
 namespace ZF_SharedLib.Showcase;
 
@@ -166,25 +167,18 @@ internal static class StylesPage
         };
 
         // every edit is one step, however many turns of the wheel it took
-        var history = new Stack<PropertyValueChangedEventArgs>();
-        var undo = new Button { Text = "Undo", IsEnabled = false };
-
-        grid.PropertyValueChanged += (_, e) =>
+        var history = new UndoHistory();
+        grid.History = history;
+        var undo = new Button { Text = "Undo", Command = history.UndoCommand };
+        var redo = new Button { Text = "Redo", Command = history.RedoCommand };
+        history.Changed += (_, _) =>
         {
-            history.Push(e);
-            undo.IsEnabled = true;
-        };
-
-        undo.Click += (_, _) =>
-        {
-            if (history.Count == 0) return;
-
-            history.Pop().Undo();
-            undo.IsEnabled = history.Count > 0;
+            undo.Text = history.UndoName is { } previous ? $"Undo {previous}" : "Undo";
+            redo.Text = history.RedoName is { } next ? $"Redo {next}" : "Redo";
         };
 
         var root = new StackPanel { Orientation = Orientation.Vertical, Spacing = 10, CrossAxisAlignment = CrossAxisAlignment.Stretch };
-        root.Children.AddRange([Demo.Row(target, undo), grid]);
+        root.Children.AddRange([Demo.Row(target, undo, redo), grid]);
         return root;
     }
 

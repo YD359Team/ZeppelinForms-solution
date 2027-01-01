@@ -1,4 +1,5 @@
 ﻿using System.Collections.Specialized;
+using ZeppelinForms.Forms.Enums;
 
 namespace ZeppelinForms.Forms.Controls.DataGrid;
 
@@ -39,7 +40,10 @@ public partial class DataGridView
         // the column being edited taken out: there is nowhere to write
         if (_editColumn is not null && !present.Contains(_editColumn)) CancelEdit();
 
-        if (dropped > 0) RaiseSelectionChanged();
+        bool allCells = _allPaged == DataGridViewSelectionUnit.Cell;
+        if (allCells && !HasSelection) ClearSets();
+        if (dropped > 0 || (allCells && (before.Length != Columns.Count || before.Any(column => !present.Contains(column)))))
+            RaiseSelectionChanged();
 
         // the widths are of the old columns: the next layout measures the new ones
         Invalidate();

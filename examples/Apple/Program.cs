@@ -33,9 +33,13 @@ internal static class Program
     }
 }
 
-internal sealed class Demo
+internal sealed partial class Demo
 {
+#if IOS
     internal ApplePlatform Platform { get; } = new();
+#else
+    internal ApplePlatform Platform { get; } = ApplePlatform.CreateDesktop();
+#endif
 
     internal void Start()
     {
@@ -43,12 +47,42 @@ internal sealed class Demo
         int clicks = 0;
         button.Click += (_, _) => button.Text = $"Clicks: {++clicks}";
         var editor = new TextBox { Docking = Dock.Top, Watermark = "Type here" };
+        var panel = new DockPanel { Docking = Dock.Fill };
         var form = new Form
         {
             Title = "ZeppelinForms",
             FocusOnShow = false,
-            Content = new DockPanel { Docking = Dock.Fill, Children = { editor, button } },
+            Content = panel,
         };
+#if !IOS
+        form.AllowDrop = true;
+        editor.AllowDrop = true;
+        editor.DragOver += (_, e) => e.Effect = ZeppelinForms.Input.DragDrop.DragDropEffect.Copy;
+        editor.Drop += (_, e) => editor.Text = e.Data.HasFiles ? string.Join(", ", e.Data.Files) : e.Data.Text ?? "";
+        var open = new Button { Docking = Dock.Bottom, Text = "Open dialog" };
+        open.Click += async (_, _) =>
+        {
+            var accept = new Button { Text = "Apply", Docking = Dock.Bottom };
+            var field = new TextBox { Text = editor.Text, Docking = Dock.Top };
+            var dialog = new Form
+            {
+                Title = "Edit text",
+                Size = new(360, 120),
+                CanResize = false,
+                CanMinimize = false,
+                Content = new DockPanel { Docking = Dock.Fill, Children = { field, accept } },
+            };
+            accept.Click += (_, _) => dialog.Accept(field.Text);
+            var result = await dialog.ShowDialogAsync<string>(form);
+            if (!form.Visible) return;
+            if (result.TryGetValue(out var text)) editor.Text = text;
+            editor.Focus();
+        };
+        // Dock the button before the fill child so it gets its own row.
+        panel.Children.Add(open);
+#endif
+        panel.Children.Add(editor);
+        panel.Children.Add(button);
         var app = new App(Platform) { MainForm = form };
 
         if (Environment.GetEnvironmentVariable("ZF_APPLE_SMOKE") == "1")
@@ -65,7 +99,11 @@ internal sealed class Demo
                     form.ClientSize.Width <= 0 || form.ClientSize.Height <= 0) return;
 
                 scheduled = true;
+#if IOS
                 DispatchQueue.MainQueue.DispatchAsync(() =>
+#else
+                DispatchQueue.MainQueue.DispatchAsync(async () =>
+#endif
                 {
                     if (!resumed)
                     {
@@ -80,6 +118,20 @@ internal sealed class Demo
                         throw new InvalidOperationException("The restored form is inactive.");
 
                     CheckKeyboard(editor, button);
+#if !IOS
+                    try
+                    {
+                        await CheckDesktopAsync(form, editor);
+                    }
+                    catch (Exception error)
+                    {
+                        // An async exception crossing the AppKit callback can lose
+                        // its managed stack trace in a native crash report.
+                        Console.Error.WriteLine(error);
+                        Environment.Exit(1);
+                        return;
+                    }
+#endif
                     Platform.Exit();
                     Platform.Exit();
                     if (closed != 1 || Form.OpenForms.Contains(form))
@@ -152,6 +204,96 @@ internal sealed class Demo
     }
 
 #if !IOS
+    private async Task CheckDesktopAsync(Form form, TextBox editor)
+    {
+        var original = Platform.GetNativeWindow(form) ?? throw new InvalidOperationException("Missing main window.");
+        CheckDesktopInput(form);
+        var second = new Form { Title = "Second" };
+        int requests = 0, closed = 0;
+        second.Closing += (_, e) => e.Cancel = ++requests == 1;
+        second.Closed += (_, _) => closed++;
+        second.Show(form);
+        var other = Platform.GetNativeWindow(second);
+        if (other is null || other == original || other.ParentWindow != original ||
+            other.Title != "Second" || !other.IsVisible || Platform.View.Window != original)
+            throw new InvalidOperationException("The forms did not get independent owned windows.");
+
+        second.Title = "Updated";
+        second.Opacity = 0.75f;
+        second.Size = new(420, 260);
+        if (other.Title != "Updated" || (double)other.AlphaValue != 0.75 ||
+            other.ContentView?.Bounds.Width != 420 || other.ContentView?.Bounds.Height != 260)
+            throw new InvalidOperationException("The desktop properties were not applied.");
+
+        second.Hide();
+        if (other.IsVisible || second.Visible || !Form.OpenForms.Contains(second) || closed != 0)
+            throw new InvalidOperationException("Hiding the form destroyed it or left it visible.");
+        second.Show();
+        if (!other.IsVisible || other.ParentWindow != original || Platform.GetNativeWindow(second) != other)
+            throw new InvalidOperationException("Showing the form lost its window or owner.");
+
+        other.PerformClose(null);
+        if (requests != 1 || closed != 0 || !other.IsVisible)
+            throw new InvalidOperationException("A cancelled native close destroyed the form.");
+        other.PerformClose(null);
+        second.Close();
+        if (requests != 2 || closed != 1 || Platform.GetNativeWindow(second) is not null ||
+            Platform.GetNativeWindow(form) != original || form.OwnedForms.Count != 0)
+            throw new InvalidOperationException("Closing a secondary window affected the wrong form.");
+
+        editor.Focus();
+        var before = editor.Text;
+        var dialog = new Form { Title = "Modal" };
+        var result = dialog.ShowDialogAsync<int>(form);
+        var modal = Platform.GetNativeWindow(dialog);
+        if (modal is null || modal.ParentWindow != original || form.IsActive)
+            throw new InvalidOperationException("The dialog did not take ownership of input.");
+        SendKey("x", 7);
+        original.PerformClose(null);
+        if (editor.Text != before || !original.IsVisible || result.IsCompleted)
+            throw new InvalidOperationException("A modal owner accepted keyboard input or closed.");
+        dialog.Accept(42);
+        var answer = await result;
+        if (!answer.IsAccepted || answer.Value != 42 || original.FirstResponder != Platform.View ||
+            Platform.GetNativeWindow(dialog) is not null || form.OwnedForms.Count != 0)
+            throw new InvalidOperationException("The dialog result or first responder was lost.");
+
+        var cancel = new Form { Title = "Cancel" };
+        var pending = cancel.ShowDialogAsync<int>(form);
+        var native = Platform.GetNativeWindow(cancel) ?? throw new InvalidOperationException("Missing cancel dialog.");
+        native.PerformClose(null);
+        if ((await pending).IsAccepted || Platform.GetNativeWindow(cancel) is not null)
+            throw new InvalidOperationException("Native close did not cancel the dialog.");
+        var first = new Form { Title = "First" };
+        var firstResult = first.ShowDialogAsync<int>(form);
+        var sibling = new Form { Title = "Sibling" };
+        var siblingResult = sibling.ShowDialogAsync<int>(form);
+        first.Cancel();
+        if ((await firstResult).IsAccepted || form.IsActive || siblingResult.IsCompleted)
+            throw new InvalidOperationException("Closing a sibling released a modal owner.");
+
+        var nested = new Form { Title = "Nested" };
+        var nestedResult = nested.ShowDialogAsync<int>(sibling);
+        var parent = Platform.GetNativeWindow(sibling) ?? throw new InvalidOperationException("Missing sibling.");
+        var leaf = Platform.GetNativeWindow(nested) ?? throw new InvalidOperationException("Missing nested dialog.");
+        original.MakeKeyAndOrderFront(null);
+        original.PerformClose(null);
+        parent.PerformClose(null);
+        if (!original.IsVisible || !parent.IsVisible || leaf.ParentWindow != parent ||
+            form.IsActive || sibling.IsActive || siblingResult.IsCompleted || nestedResult.IsCompleted)
+            throw new InvalidOperationException("An ancestor accepted input during a nested dialog.");
+        leaf.PerformClose(null);
+        if ((await nestedResult).IsAccepted || parent.FirstResponder != parent.ContentView ||
+            Platform.GetNativeWindow(nested) is not null)
+            throw new InvalidOperationException("The nested dialog did not return focus to its parent.");
+        sibling.Accept(17);
+        var final = await siblingResult;
+        if (!final.IsAccepted || final.Value != 17 || original.FirstResponder != Platform.View ||
+            form.OwnedForms.Count != 0 || Platform.GetNativeWindow(sibling) is not null)
+            throw new InvalidOperationException("The last dialog did not release its owner.");
+        Console.WriteLine("ZF_MACOS_OWNERS_DIALOGS_OK");
+    }
+
     private void SendKey(string text, ushort code)
     {
         using var down = NSEvent.KeyEvent(NSEventType.KeyDown, CGPoint.Empty, 0, 0,
@@ -230,28 +372,10 @@ public sealed class SceneDelegate : UIWindowSceneDelegate
 public sealed class AppDelegate : NSApplicationDelegate
 {
     private Demo? _demo;
-    private NSWindow? _window;
 
     public override void DidFinishLaunching(NSNotification notification)
     {
         _demo = new Demo();
-        _window = new NSWindow(new CGRect(100, 100, 640, 400),
-            NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Resizable | NSWindowStyle.Miniaturizable,
-            NSBackingStore.Buffered, false)
-        {
-            Title = "ZeppelinForms",
-            ContentView = _demo.Platform.View,
-            AcceptsMouseMovedEvents = true,
-        };
-        _window.DidBecomeKey += (_, _) => _demo.Platform.SetActive(true);
-        _window.DidResignKey += (_, _) => _demo.Platform.SetActive(false);
-        _window.DidMiniaturize += (_, _) => _demo.Platform.SetVisible(false);
-        _window.DidDeminiaturize += (_, _) => _demo.Platform.SetVisible(true);
-        _window.WillClose += (_, _) => _demo.Platform.Exit();
-        _window.Center();
-        _window.MakeKeyAndOrderFront(null);
-        _window.MakeFirstResponder(_demo.Platform.View);
-        _demo.Platform.SetActive(_window.IsKeyWindow);
         _demo.Start();
     }
 

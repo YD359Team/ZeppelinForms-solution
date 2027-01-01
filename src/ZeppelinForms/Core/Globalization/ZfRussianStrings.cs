@@ -8,6 +8,8 @@ internal sealed class ZfRussianStrings : StringTable
 {
     public ZfRussianStrings() : base("ru")
     {
+        Add(ZfText.SearchCommands, "Поиск команд");
+        Add(ZfText.NoCommands, "Подходящих команд нет");
         Add(ZfText.Ok, "ОК");
         Add(ZfText.Cancel, "Отмена");
         Add(ZfText.Yes, "Да");

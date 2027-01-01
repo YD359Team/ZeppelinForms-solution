@@ -25,7 +25,11 @@ public class DataGridPeer : UIElementPeer
         _grid = owner;
 
         owner.Items.CollectionChanged += OnRowsChanged;
-        owner.SortChanged += (_, _) => OnRowsChanged(null, null);
+        owner.SortChanged += (_, _) =>
+        {
+            if (!owner.IsPaged) OnRowsChanged(null, null);
+        };
+        owner.PagesChanged += (_, _) => OnRowsChanged(null, null);
 
         owner.SelectionChanged += (_, _) =>
         {
@@ -49,10 +53,20 @@ public class DataGridPeer : UIElementPeer
         {
             _header ??= new DataGridHeaderRowPeer(this);
 
-            var children = new List<AccessibilityPeer>(_grid.Items.Count + 1) { _header };
+            var (first, last) = _grid.AccessibleRows;
+            int focus = _grid.IsPaged && IsFocused(_grid) ? _grid.SelectedIndex : -1;
+            if (_grid.IsPaged)
+            {
+                foreach (int index in _rows.Keys)
+                    if (index != focus && (index < first || index > last))
+                        _rows.Remove(index);
+            }
 
-            for (int row = 0; row < _grid.Items.Count; row++)
+            var children = new List<AccessibilityPeer>(Math.Max(0, last - first + 1) + 1) { _header };
+            if (focus >= 0 && focus < first) children.Add(RowPeer(focus));
+            for (int row = first; row <= last; row++)
                 children.Add(RowPeer(row));
+            if (focus >= 0 && focus > last) children.Add(RowPeer(focus));
 
             return children;
         }
@@ -64,7 +78,7 @@ public class DataGridPeer : UIElementPeer
     {
         get
         {
-            if (!IsFocused(_grid) || _grid.SelectedIndex < 0) return null;
+            if (!IsFocused(_grid) || _grid.SelectedIndex < 0 || _grid.SelectedIndex >= _grid.RowCount) return null;
 
             DataGridRowPeer row = RowPeer(_grid.SelectedIndex);
 
@@ -109,7 +123,7 @@ public class DataGridRowPeer : AccessibilityPeer
 
     /// <summary>The cells read in a row — what a sighted user sees across it.</summary>
     public override string Name =>
-        _row < Grid.Items.Count
+        _row < Grid.RowCount
             ? string.Join(", ", Grid.Columns.Select(column => column.TextOf(Grid.RowItem(_row))))
             : string.Empty;
 
@@ -140,7 +154,7 @@ public class DataGridRowPeer : AccessibilityPeer
             : AccessibilityActions.ScrollIntoView;
 
     /// <summary>One-based among the data rows: the header row is not counted.</summary>
-    public override SetPosition? Position => new(_row + 1, Grid.Items.Count);
+    public override SetPosition? Position => new(_row + 1, Grid.RowCount);
 
     public override AccessibilityPeer? Parent => _grid;
 
@@ -154,7 +168,7 @@ public class DataGridRowPeer : AccessibilityPeer
 
     public override bool Select()
     {
-        if (!Grid.IsEffectivelyEnabled || _row >= Grid.Items.Count) return false;
+        if (!Grid.IsEffectivelyEnabled || _row >= Grid.RowCount) return false;
 
         Grid.SelectedIndex = _row;
         return true;
@@ -188,7 +202,7 @@ public class DataGridCellPeer : AccessibilityPeer
     public override AccessibilityRole Role => AccessibilityRole.Cell;
 
     public override string Name =>
-        _rowIndex < Grid.Items.Count && _column < Grid.Columns.Count
+        _rowIndex < Grid.RowCount && _column < Grid.Columns.Count
             ? Grid.Columns[_column].TextOf(Grid.RowItem(_rowIndex))
             : string.Empty;
 
@@ -225,7 +239,7 @@ public class DataGridCellPeer : AccessibilityPeer
 
     public override bool Select()
     {
-        if (!Grid.IsEffectivelyEnabled || _rowIndex >= Grid.Items.Count || _column >= Grid.Columns.Count ||
+        if (!Grid.IsEffectivelyEnabled || _rowIndex >= Grid.RowCount || _column >= Grid.Columns.Count ||
             Grid.SelectionUnit == DataGridViewSelectionUnit.FullRow)
             return false;
 

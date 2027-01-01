@@ -182,7 +182,7 @@ Only `src/ZeppelinForms` tracks its public API, in `PublicAPI.Shipped.txt` and
 ## What not to do
 
 - With the maintainer's permission, commit and push to the agreed working branch.
-  Keep changes for 0.22.0 on `DEV_0.22.0`. Track progress and remaining tests in #59.
+  Use the current version's agreed DEV branch and record checks in its tracking issue.
   Opening a draft PR, merging it and tagging a release are separate actions.
   Ask for any missing authorization and respect permission already given for that scope.
 - Don't edit `PublicAPI.Shipped.txt`, the analyzer release files of shipped versions, or

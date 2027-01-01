@@ -154,9 +154,10 @@ public sealed partial class ApplePlatform
             if (key != Key.None) form.OnKeyUp(key, Modifiers(e));
         }
 
-        private static KeyModifiers Modifiers(NSEvent e)
+        private static KeyModifiers Modifiers(NSEvent e) => Modifiers(e.ModifierFlags);
+
+        private static KeyModifiers Modifiers(NSEventModifierMask flags)
         {
-            var flags = e.ModifierFlags;
             KeyModifiers result = KeyModifiers.None;
             if ((flags & NSEventModifierMask.ShiftKeyMask) != 0) result |= KeyModifiers.Shift;
             if ((flags & NSEventModifierMask.AlternateKeyMask) != 0) result |= KeyModifiers.Alt;

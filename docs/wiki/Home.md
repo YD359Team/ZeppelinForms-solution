@@ -41,9 +41,12 @@ The showcase — every control, the styles and the effects — runs in the brows
 **Building the UI**
 - [Layout](Layout) — measure and arrange, sizes, alignment, panels, docking, scrolling
 - [Controls](Controls) — what there is, and how to write your own
+- [Timeline](Timeline)
 - [Lists and virtualization](Lists-and-Virtualization) — list boxes over long data
 - [Data grid](DataGridView) — typed columns, editing, selection, sorting
 - [Docking](Docking) — an IDE's panels: docked, tabbed, floating, auto-hidden, saved as JSON
+- [Command palette](Command-Palette)
+- [Undo and redo](Undo-and-Redo)
 - [Data binding](Data-Binding) — bindings, data sources, `DataSource<T>`
 - [Mobile and navigation](Mobile-and-Navigation) — a stack of pages, back, app and navigation bars, sheets, swipes, snackbars, the safe area
 

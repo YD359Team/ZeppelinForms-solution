@@ -267,7 +267,7 @@ public partial class PropertyGrid
         {
             Value = !context.IsMixed && context.Value is Color c ? c : Colors.Black,
             AllowAlpha = true,
-            HorizontalAlignment = HorizontalAlignment.Left,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
         };
 
         picker.ValueChanged += (_, _) => context.Change(picker.Value);

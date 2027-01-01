@@ -8,6 +8,7 @@ using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Forms.Dialogs;
 using ZeppelinForms.Forms.Enums;
 using ZeppelinForms.Forms.Layout;
+using ZeppelinForms.Input.Commands;
 
 namespace ZF_SharedLib.Showcase;
 
@@ -21,6 +22,7 @@ internal static class OverlaysPage
             Demo.Section("Tooltips", Tooltips(), "UIElement.ToolTip or ToolTipContent: on hover, and for the keyboard focus — Tab onto a button. Styled as ToolTip in a sheet"),
             Demo.Section("Toasts", Toasts(form), "form.ShowToast(message, duration, position): a note that goes away by itself"),
             Demo.Section("Flyout", Flyout(form), "form.ShowFlyout(anchor, content, placement): closes on a click outside or Esc"),
+            Demo.Section("Command palette", Palette(form), "Type part of a group or command, use the arrows and press Enter. Escape returns to the editor."),
             Demo.Section("Context menu", ContextMenu(), "UIElement.ContextMenu: a right click, the menu key, or a finger or a pen held on it; looked up the tree. An item with Items of its own — Share — opens a submenu"),
             Demo.Section("Message box", Messages(form), "await MessageBox.ShowAsync works everywhere, the browser included"),
             Demo.Section("Input box and own dialogs", Dialogs(form), "Any form is a dialog: ShowDialogAsync<T> waits for Accept(value) or Cancel()"),
@@ -112,6 +114,39 @@ internal static class OverlaysPage
         return Demo.Row(Demo.Labeled("Placement", placement), open);
     }
 
+    private static UIElement Palette(Form form)
+    {
+        var editor = new TextBox { Text = "Edit this text" };
+        var history = new UndoHistory();
+        var edit = new MenuItem { Text = "Edit" };
+        edit.Items.Add(new MenuItem { Text = "Undo", Command = history.UndoCommand });
+        edit.Items.Add(new MenuItem { Text = "Redo", Command = history.RedoCommand });
+        var convert = new MenuItem { Text = "Text" };
+        void Add(string caption, Func<string, string> transform)
+        {
+            convert.Items.Add(new MenuItem
+            {
+                Text = caption,
+                Command = new Command(() =>
+                {
+                    string before = editor.Text ?? string.Empty;
+                    string after = transform(before);
+                    if (before != after) history.Execute(caption, () => editor.Text = before, () => editor.Text = after);
+                }),
+            });
+        }
+        Add("Uppercase", text => text.ToUpperInvariant());
+        Add("Lowercase", text => text.ToLowerInvariant());
+        Add("Trim whitespace", text => text.Trim());
+        editor.TextChanged += (_, _) =>
+        {
+            if (history.CanUndo || history.CanRedo) history.Clear();
+        };
+        var open = new PrimaryButton { Text = "Search commands" };
+        open.Click += (_, _) => form.ShowCommandPalette([convert, edit]);
+        return Demo.Column(editor, open);
+    }
+
     private static UIElement ContextMenu()
     {
         Label chosen = Demo.Note("Nothing chosen");
@@ -135,7 +170,7 @@ internal static class OverlaysPage
             Background = new Color(20, 128, 128, 128),
             Child = new Label
             {
-                Text = "Right-click, or hold a finger here",
+                Text = "Right-click or hold one finger here for half a second",
                 HorizontalContentAlign = HorizontalContentAlignment.Center,
                 VerticalContentAlign = VerticalContentAlignment.Center,
             },

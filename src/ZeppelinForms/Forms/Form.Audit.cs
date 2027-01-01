@@ -3,6 +3,7 @@ using ZeppelinForms.Drawing;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms.Controls;
 using ZeppelinForms.Forms.Controls.Base;
+using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Forms.Enums;
 
 namespace ZeppelinForms.Forms;
@@ -10,8 +11,7 @@ namespace ZeppelinForms.Forms;
 /// <summary>The accessibility audit of the F12 inspector: the issues of the form
 /// listed at the bottom and outlined in place.</summary>
 /// <remarks>
-/// Run when the inspector opens — the state of the form at that moment; reopen the
-/// inspector to run it again. Choosing an issue shows its element in the property
+/// Run when the inspector opens or the user requests a new check. Choosing an issue shows its element in the property
 /// grid, where the fix usually is: AccessibleName, a color, a size.
 /// </remarks>
 public partial class Form
@@ -22,16 +22,14 @@ public partial class Form
     private AuditMarkers? _auditMarkers;
     private IReadOnlyList<AccessibilityIssue> _auditIssues = [];
 
-    /// <summary>The issues found when the inspector was last opened.</summary>
+    /// <summary>The current inspector report. Closing the inspector releases its element references.</summary>
     public IReadOnlyList<AccessibilityIssue> AccessibilityIssues => _auditIssues;
 
     private void ShowAudit()
     {
-        _auditIssues = AccessibilityAudit.Run(this);
-
         // the outlines first: overlays are drawn in the order they come, and the
         // list and the grid must stay readable over them
-        _auditMarkers = new AuditMarkers(_auditIssues)
+        _auditMarkers = new AuditMarkers()
         {
             Position = Point.Empty,
             Size = ClientSize,
@@ -44,18 +42,23 @@ public partial class Form
         // a card beside the grid's, with the same margins and shadow
         _auditList = new ListBox
         {
-            Position = new Point(InspectorMargin, Math.Max(0, ClientSize.Height - AuditListHeight - InspectorMargin)),
-            Size = new Size(Math.Max(160, ClientSize.Width - InspectorWidth - InspectorMargin * 3), AuditListHeight),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
             BoxShadow = BoxShadow.Large,
         };
 
-        if (_auditIssues.Count == 0)
-            _auditList.Items.Add("No accessibility issues found");
-
-        foreach (AccessibilityIssue issue in _auditIssues)
-            _auditList.Items.Add(issue.ToString());
+        _auditList.ItemTemplate = item => new Label
+        {
+            Text = item.ToString(),
+            ToolTip = item.ToString(),
+            TextWrapping = TextWrapping.Wrap,
+            TextTrimming = TextTrimming.WordEllipsis,
+            MaxLines = 2,
+            Padding = new Thickness(8, 4),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlign = HorizontalContentAlignment.Left,
+            VerticalContentAlign = VerticalContentAlignment.Center,
+        };
 
         _auditList.SelectionChanged += (_, _) =>
         {
@@ -65,13 +68,28 @@ public partial class Form
 
             UIElement element = _auditIssues[index].Element;
 
-            if (_inspectorGrid is not null) _inspectorGrid.SelectedObject = element;
-
-            InspectedElement = element;
-            InvalidateVisual();
+            if (ReferenceEquals(element.FindOwner(), this)) Inspect(element, fromAudit: true);
+            else RefreshAudit();
         };
 
+        RefreshAudit();
         AttachOverlay(_auditList);
+    }
+
+    private void RefreshAudit()
+    {
+        if (_auditList is null || _auditMarkers is null) return;
+        if (_inspectorTree is not null) _treeDirty = true;
+        _auditList.SelectedIndex = -1;
+        _auditList.Items.Clear();
+        _auditIssues = AccessibilityAudit.Run(this);
+        _auditMarkers.Issues = _auditIssues;
+        if (_auditIssues.Count == 0)
+            _auditList.Items.Add("No accessibility issues found");
+        foreach (AccessibilityIssue issue in _auditIssues)
+            _auditList.Items.Add(issue.Message);
+        LayoutInspector();
+        Invalidate();
     }
 
     private void HideAudit()
@@ -81,21 +99,22 @@ public partial class Form
 
         _auditList = null;
         _auditMarkers = null;
+        _auditIssues = [];
     }
 
     private bool IsInsideAudit(Point point) =>
         _auditList is not null && Controls.Tools.HitTester.HitTest(_auditList, point) is not null;
 
     /// <summary>The outlines of the elements with issues, over the whole form.</summary>
-    private sealed class AuditMarkers(IReadOnlyList<AccessibilityIssue> issues) : DecoratedControl
+    private sealed class AuditMarkers : DecoratedControl
     {
-        private static readonly Color Marker = new(255, 0xE8, 0x11, 0x23);
+        internal IReadOnlyList<AccessibilityIssue> Issues { get; set; } = [];
 
         protected override void DrawContent(Graphics g)
         {
             Point origin = GetAbsolutePosition();
 
-            foreach (AccessibilityIssue issue in issues)
+            foreach (AccessibilityIssue issue in Issues)
             {
                 UIElement element = issue.Element;
 
@@ -107,7 +126,7 @@ public partial class Form
                     new Rectangle(
                         new Point(position.X - origin.X - 1f, position.Y - origin.Y - 1f),
                         new Size(element.ActualSize.Width + 2f, element.ActualSize.Height + 2f)),
-                    Marker,
+                    App.Theme.Colors.Error,
                     2f);
             }
         }

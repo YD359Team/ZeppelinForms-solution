@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
   "name": "ZeppelinForms Markup Extensions",
   "scopeName": "markup-extension.injection.zfml",
-  "comment": "{Bind Path, Mode=TwoWay} and {x:Null} inside attribute values of .zfml.",
+  "comment": "{Bind Path, Mode=TwoWay}, {State Name} and {x:Null} inside attribute values of .zfml.",
   "injectionSelector": "L:text.xml.zfml string.quoted",
   "patterns": [
     { "include": "#null" },
@@ -18,7 +18,7 @@
       }
     },
     "bind": {
-      "begin": "(\\{)\\s*(Bind)\\b",
+      "begin": "(\\{)\\s*(Bind|State)\\b",
       "beginCaptures": {
         "1": { "name": "punctuation.definition.markup-extension.begin.zfml" },
         "2": { "name": "keyword.other.markup-extension.zfml" }

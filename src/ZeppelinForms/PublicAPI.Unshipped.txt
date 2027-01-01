@@ -1,4 +1,19 @@
 #nullable enable
+ZeppelinForms.Core.Text.TextDocument.UndoLimit.get -> int
+ZeppelinForms.Core.Text.TextDocument.UndoLimit.set -> void
+ZeppelinForms.Core.Text.TextDocument.UndoTextByteLimit.get -> long
+ZeppelinForms.Core.Text.TextDocument.UndoTextByteLimit.set -> void
+ZeppelinForms.Data.Computed<T>
+ZeppelinForms.Data.Computed<T>.Computed(System.Func<T>! read, params System.ComponentModel.INotifyPropertyChanged![]! sources) -> void
+ZeppelinForms.Data.Computed<T>.PropertyChanged -> System.ComponentModel.PropertyChangedEventHandler?
+ZeppelinForms.Data.Computed<T>.Value.get -> T
+ZeppelinForms.Data.State
+ZeppelinForms.Data.State<T>
+ZeppelinForms.Data.State<T>.PropertyChanged -> System.ComponentModel.PropertyChangedEventHandler?
+ZeppelinForms.Data.State<T>.State(T initialValue) -> void
+ZeppelinForms.Data.State<T>.Update(System.Func<T, T>! update) -> void
+ZeppelinForms.Data.State<T>.Value.get -> T
+ZeppelinForms.Data.State<T>.Value.set -> void
 ZeppelinForms.Diagnostics.FrameProfiler
 ZeppelinForms.Diagnostics.FrameProfiler.DrawPanel(ZeppelinForms.Drawing.Graphics! graphics, ZeppelinForms.Drawing.Primitives.Rectangle bounds, ZeppelinForms.Drawing.Font! font) -> void
 ZeppelinForms.Diagnostics.FrameProfiler.FrameCount.get -> long
@@ -8,8 +23,18 @@ ZeppelinForms.Diagnostics.FrameProfiler.LastAllocatedBytes.get -> long
 ZeppelinForms.Diagnostics.FrameProfiler.LastLayoutTime.get -> System.TimeSpan
 ZeppelinForms.Diagnostics.FrameProfiler.LastRenderTime.get -> System.TimeSpan
 ZeppelinForms.Diagnostics.FrameProfiler.Reset() -> void
+ZeppelinForms.Drawing.Camera2D
+ZeppelinForms.Drawing.Camera2D.Camera2D() -> void
+ZeppelinForms.Drawing.Camera2D.Camera2D(ZeppelinForms.Drawing.Primitives.Point center, float zoom) -> void
+ZeppelinForms.Drawing.Camera2D.Center.get -> ZeppelinForms.Drawing.Primitives.Point
+ZeppelinForms.Drawing.Camera2D.Pan(float dx, float dy) -> ZeppelinForms.Drawing.Camera2D
+ZeppelinForms.Drawing.Camera2D.ToScreen(ZeppelinForms.Drawing.Primitives.Point world, ZeppelinForms.Drawing.Primitives.Rectangle viewport) -> ZeppelinForms.Drawing.Primitives.Point
+ZeppelinForms.Drawing.Camera2D.ToWorld(ZeppelinForms.Drawing.Primitives.Point screen, ZeppelinForms.Drawing.Primitives.Rectangle viewport) -> ZeppelinForms.Drawing.Primitives.Point
+ZeppelinForms.Drawing.Camera2D.Zoom.get -> float
+ZeppelinForms.Drawing.Camera2D.ZoomAt(ZeppelinForms.Drawing.Primitives.Point cursor, float zoom, ZeppelinForms.Drawing.Primitives.Rectangle viewport) -> ZeppelinForms.Drawing.Camera2D
 ZeppelinForms.Drawing.Graphics.DrawWireframe(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<ushort> indices, ZeppelinForms.Drawing.Primitives.Color color, float width) -> void
 ZeppelinForms.Drawing.Graphics.PushTransform(System.Numerics.Matrix3x2 matrix) -> ZeppelinForms.Drawing.TransformScope
+ZeppelinForms.Drawing.Graphics.PushViewport(ZeppelinForms.Drawing.Primitives.Rectangle viewport, ZeppelinForms.Drawing.Camera2D camera) -> ZeppelinForms.Drawing.TransformScope
 ZeppelinForms.Drawing.Imaging.WritableBitmap
 ZeppelinForms.Drawing.Imaging.WritableBitmap.Height.get -> int
 ZeppelinForms.Drawing.Imaging.WritableBitmap.Image.get -> ZeppelinForms.Drawing.Imaging.Image!
@@ -23,6 +48,18 @@ ZeppelinForms.Drawing.TransformScope.TransformScope() -> void
 ZeppelinForms.Forms.Controls.CanvasPaintEventArgs
 ZeppelinForms.Forms.Controls.CanvasPaintEventArgs.Bounds.get -> ZeppelinForms.Drawing.Primitives.Rectangle
 ZeppelinForms.Forms.Controls.CanvasPaintEventArgs.Graphics.get -> ZeppelinForms.Drawing.Graphics!
+ZeppelinForms.Forms.Controls.DataGrid.DataGridView.IsRowLoaded(int row) -> bool
+ZeppelinForms.Forms.Controls.DataGrid.DataGridView.RetryFailedPages() -> void
+ZeppelinForms.Forms.Controls.DataGrid.DataGridView.RowCount.get -> int
+ZeppelinForms.Forms.Controls.DataGrid.DataGridView.SetAsyncPagedSource(ZeppelinForms.Forms.Controls.DataGrid.IPagedGridIndex! source, System.Func<int, int, System.Threading.CancellationToken, System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<object!>!>!>! loadPage, System.Func<int, System.Exception?, object!>! placeholder, int pageSize = 128, int cachedPages = 8) -> void
+ZeppelinForms.Forms.Controls.DataGrid.DataGridView.SetPagedSource(ZeppelinForms.Forms.Controls.DataGrid.IPagedGridSource? source, int pageSize = 128, int cachedPages = 8) -> void
+ZeppelinForms.Forms.Controls.DataGrid.IPagedGridIndex
+ZeppelinForms.Forms.Controls.DataGrid.IPagedGridIndex.ApplySort(int columnIndex, bool descending) -> void
+ZeppelinForms.Forms.Controls.DataGrid.IPagedGridIndex.Count.get -> int
+ZeppelinForms.Forms.Controls.DataGrid.IPagedGridIndex.GetRowKey(int row) -> long
+ZeppelinForms.Forms.Controls.DataGrid.IPagedGridIndex.IndexOfKey(long key) -> int
+ZeppelinForms.Forms.Controls.DataGrid.IPagedGridSource
+ZeppelinForms.Forms.Controls.DataGrid.IPagedGridSource.LoadPage(int start, int count) -> System.Collections.Generic.IReadOnlyList<object!>!
 ZeppelinForms.Forms.Controls.DrawingCanvas
 ZeppelinForms.Forms.Controls.DrawingCanvas.DrawingCanvas() -> void
 ZeppelinForms.Forms.Controls.DrawingCanvas.FramesPerSecond.get -> int
@@ -34,9 +71,58 @@ ZeppelinForms.Forms.Controls.DrawingCanvas.Profiler.get -> ZeppelinForms.Diagnos
 ZeppelinForms.Forms.Controls.DrawingCanvas.Profiler.set -> void
 ZeppelinForms.Forms.Controls.DrawingCanvas.RequestRedraw() -> void
 ZeppelinForms.Forms.Controls.DrawingCanvas.RequestRedraw(ZeppelinForms.Drawing.Primitives.Rectangle region) -> void
+ZeppelinForms.Forms.Controls.PropertyGrid.History.get -> ZeppelinForms.Input.Commands.UndoHistory?
+ZeppelinForms.Forms.Controls.PropertyGrid.History.set -> void
 ZeppelinForms.Forms.Controls.Text.CodeEdit.CollapseAllFolds() -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.UndoLimit.get -> int
+ZeppelinForms.Forms.Controls.Text.CodeEdit.UndoLimit.set -> void
+ZeppelinForms.Forms.Controls.Text.CodeEdit.UndoTextByteLimit.get -> long
+ZeppelinForms.Forms.Controls.Text.CodeEdit.UndoTextByteLimit.set -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.UndoLimit.get -> int
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.UndoLimit.set -> void
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.UndoTextByteLimit.get -> long
+ZeppelinForms.Forms.Controls.Text.DocumentEdit.UndoTextByteLimit.set -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.UndoLimit.get -> int
+ZeppelinForms.Forms.Controls.Text.RichTextBox.UndoLimit.set -> void
+ZeppelinForms.Forms.Controls.Text.RichTextBox.UndoTextByteLimit.get -> long
+ZeppelinForms.Forms.Controls.Text.RichTextBox.UndoTextByteLimit.set -> void
+ZeppelinForms.Forms.Controls.Text.TextBox.UndoLimit.get -> int
+ZeppelinForms.Forms.Controls.Text.TextBox.UndoLimit.set -> void
+ZeppelinForms.Forms.Controls.Text.TextBox.UndoTextByteLimit.get -> long
+ZeppelinForms.Forms.Controls.Text.TextBox.UndoTextByteLimit.set -> void
+ZeppelinForms.Forms.Controls.Timeline
+ZeppelinForms.Forms.Controls.Timeline.Duration.get -> System.TimeSpan
+ZeppelinForms.Forms.Controls.Timeline.Duration.set -> void
+ZeppelinForms.Forms.Controls.Timeline.Markers.get -> ZeppelinForms.Core.Collections.ZfCollection<System.TimeSpan>!
+ZeppelinForms.Forms.Controls.Timeline.Playhead.get -> System.TimeSpan
+ZeppelinForms.Forms.Controls.Timeline.Playhead.set -> void
+ZeppelinForms.Forms.Controls.Timeline.PlayheadChanged -> System.EventHandler?
+ZeppelinForms.Forms.Controls.Timeline.PlayheadColor.get -> ZeppelinForms.Drawing.Primitives.Color
+ZeppelinForms.Forms.Controls.Timeline.PlayheadColor.set -> void
+ZeppelinForms.Forms.Controls.Timeline.RulerColor.get -> ZeppelinForms.Drawing.Primitives.Color
+ZeppelinForms.Forms.Controls.Timeline.RulerColor.set -> void
+ZeppelinForms.Forms.Controls.Timeline.Step.get -> System.TimeSpan
+ZeppelinForms.Forms.Controls.Timeline.Step.set -> void
+ZeppelinForms.Forms.Controls.Timeline.Timeline() -> void
+ZeppelinForms.Forms.Controls.VirtualizingStackPanel.SetAsyncPagedSource(int count, System.Func<int, int, System.Threading.CancellationToken, System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<object!>!>!>! loadPage, System.Func<int, System.Exception?, object!>! placeholder, int pageSize = 128, int cachedPages = 8) -> void
+ZeppelinForms.Forms.Controls.VirtualizingStackPanel.SetPagedSource(int count, System.Func<int, int, System.Collections.Generic.IReadOnlyList<object!>!>! loadPage, int pageSize = 128, int cachedPages = 8) -> void
 ZeppelinForms.Forms.Form.Profiler.get -> ZeppelinForms.Diagnostics.FrameProfiler?
 ZeppelinForms.Forms.Form.Profiler.set -> void
+ZeppelinForms.Forms.Form.ShowCommandPalette(System.Collections.Generic.IEnumerable<ZeppelinForms.Forms.Controls.MenuItem!>! items) -> void
+ZeppelinForms.Input.Commands.UndoHistory
+ZeppelinForms.Input.Commands.UndoHistory.CanRedo.get -> bool
+ZeppelinForms.Input.Commands.UndoHistory.CanUndo.get -> bool
+ZeppelinForms.Input.Commands.UndoHistory.Changed -> System.EventHandler?
+ZeppelinForms.Input.Commands.UndoHistory.Clear() -> void
+ZeppelinForms.Input.Commands.UndoHistory.Execute(string! name, System.Action! undo, System.Action! redo) -> void
+ZeppelinForms.Input.Commands.UndoHistory.Record(string! name, System.Action! undo, System.Action! redo) -> void
+ZeppelinForms.Input.Commands.UndoHistory.Redo() -> bool
+ZeppelinForms.Input.Commands.UndoHistory.RedoCommand.get -> ZeppelinForms.Input.Commands.Command!
+ZeppelinForms.Input.Commands.UndoHistory.RedoName.get -> string?
+ZeppelinForms.Input.Commands.UndoHistory.Undo() -> bool
+ZeppelinForms.Input.Commands.UndoHistory.UndoCommand.get -> ZeppelinForms.Input.Commands.Command!
+ZeppelinForms.Input.Commands.UndoHistory.UndoHistory(int capacity = 100) -> void
+ZeppelinForms.Input.Commands.UndoHistory.UndoName.get -> string?
 override ZeppelinForms.Forms.Controls.DrawingCanvas.DrawContent(ZeppelinForms.Drawing.Graphics! g) -> void
 override ZeppelinForms.Forms.Controls.DrawingCanvas.MeasureOverride(ZeppelinForms.Drawing.Primitives.Size availableSize) -> ZeppelinForms.Drawing.Primitives.Size
 override ZeppelinForms.Forms.Controls.DrawingCanvas.OnAttached() -> void
@@ -45,8 +131,25 @@ override ZeppelinForms.Forms.Controls.Text.CodeEdit.OnMouseExit(ZeppelinForms.In
 override ZeppelinForms.Forms.Controls.Text.CodeEdit.OnPointerCanceled(ZeppelinForms.Input.Pointer.PointerCancelEventArgs! e) -> void
 override ZeppelinForms.Forms.Controls.Text.DocumentEdit.OnPointerCanceled(ZeppelinForms.Input.Pointer.PointerCancelEventArgs! e) -> void
 override ZeppelinForms.Forms.Controls.Text.RichTextBox.OnPointerCanceled(ZeppelinForms.Input.Pointer.PointerCancelEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Timeline.DrawContent(ZeppelinForms.Drawing.Graphics! g) -> void
+override ZeppelinForms.Forms.Controls.Timeline.MeasureOverride(ZeppelinForms.Drawing.Primitives.Size availableSize) -> ZeppelinForms.Drawing.Primitives.Size
+override ZeppelinForms.Forms.Controls.Timeline.OnKeyDown(ZeppelinForms.Input.Keyboard.KeyEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Timeline.OnMouseDown(ZeppelinForms.Input.Mouse.MouseButtonEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Timeline.OnMouseMove(ZeppelinForms.Input.Mouse.MouseMoveEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Timeline.OnMouseUp(ZeppelinForms.Input.Mouse.MouseButtonEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Timeline.OnPointerCanceled(ZeppelinForms.Input.Pointer.PointerCancelEventArgs! e) -> void
+override ZeppelinForms.Headless.HeadlessGraphics.DrawTexturedTriangles(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> textureCoordinates, System.ReadOnlySpan<int> indices, ZeppelinForms.Drawing.Imaging.Image! image) -> void
+override ZeppelinForms.Headless.HeadlessGraphics.DrawTexturedTriangles16(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> textureCoordinates, System.ReadOnlySpan<ushort> indices, ZeppelinForms.Drawing.Imaging.Image! image) -> void
+static ZeppelinForms.Data.State.Batch(System.Action! update) -> void
+static ZeppelinForms.Drawing.Camera2D.Fit(ZeppelinForms.Drawing.Primitives.Rectangle world, ZeppelinForms.Drawing.Primitives.Rectangle viewport) -> ZeppelinForms.Drawing.Camera2D
+static readonly ZeppelinForms.Core.Globalization.ZfText.NoCommands -> ZeppelinForms.Core.Globalization.TextKey!
+static readonly ZeppelinForms.Core.Globalization.ZfText.SearchCommands -> ZeppelinForms.Core.Globalization.TextKey!
+static readonly ZeppelinForms.Forms.Controls.Timeline.PlayheadColorProperty -> ZeppelinForms.Forms.Styling.StyledProperty<ZeppelinForms.Drawing.Primitives.Color>!
+static readonly ZeppelinForms.Forms.Controls.Timeline.RulerColorProperty -> ZeppelinForms.Forms.Styling.StyledProperty<ZeppelinForms.Drawing.Primitives.Color>!
 virtual ZeppelinForms.Drawing.Graphics.ApplyTransform(System.Numerics.Matrix3x2 matrix) -> void
 virtual ZeppelinForms.Drawing.Graphics.DrawLines(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> points, ZeppelinForms.Drawing.Primitives.Color color, float width) -> void
 virtual ZeppelinForms.Drawing.Graphics.DrawPoints(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> points, ZeppelinForms.Drawing.Primitives.Color color, float diameter) -> void
+virtual ZeppelinForms.Drawing.Graphics.DrawTexturedTriangles(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> textureCoordinates, System.ReadOnlySpan<int> indices, ZeppelinForms.Drawing.Imaging.Image! image) -> void
+virtual ZeppelinForms.Drawing.Graphics.DrawTexturedTriangles16(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> textureCoordinates, System.ReadOnlySpan<ushort> indices, ZeppelinForms.Drawing.Imaging.Image! image) -> void
 virtual ZeppelinForms.Drawing.Graphics.FillRectangles(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Rectangle> rectangles, ZeppelinForms.Drawing.Primitives.Color color) -> void
 virtual ZeppelinForms.Drawing.Graphics.FillTriangles(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<int> indices, ZeppelinForms.Drawing.Primitives.Color color) -> void

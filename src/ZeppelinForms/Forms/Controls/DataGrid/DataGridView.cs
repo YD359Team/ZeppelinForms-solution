@@ -141,7 +141,7 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
         RestoreSelection(e);
 
         // the record being edited went with them: there is nothing to write into
-        if (_editRecord is not null && DisplayIndexOf(_editRecord) < 0) CancelEdit();
+        if (_editRecord is not null && DisplayIndexOf(_editIdentity) < 0) CancelEdit();
 
         // EnsureLayout will clamp the offset, calling for layout is enough here
         Invalidate();
@@ -244,7 +244,7 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
 
     /// <summary>The data of a row by its place on screen. With sorting this
     /// is not the same as Items[row].</summary>
-    public object RowItem(int row) => Items[_order is null ? row : _order[row]];
+    public object RowItem(int row) => _pagedRows is { } pages ? pages[row] : Items[_order is null ? row : _order[row]];
 
     // ===== sorting =====
 
@@ -304,6 +304,14 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
     /// <summary>Build the display order for the current contents and sort column.</summary>
     private void BuildOrder()
     {
+        if (_pagedSource is { } source)
+        {
+            if (_pagedRows is AsyncPagedItems previous) previous.Detach();
+            source.ApplySort(SortColumnIndex, SortDescending);
+            _pagedRows = _createPages!(source.Count);
+            return;
+        }
+
         // a grid that orders its rows itself — a tree sorts siblings, not rows
         if (!SortsByOrder)
         {
@@ -321,9 +329,9 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
         // the column compares: a typed one without boxing its values
         DataGridViewColumn column = Columns[SortColumnIndex];
 
-        var order = new List<int>(Items.Count);
+        var order = new List<int>(RowCount);
 
-        for (int i = 0; i < Items.Count; i++) order.Add(i);
+        for (int i = 0; i < RowCount; i++) order.Add(i);
 
         order.Sort((left, right) =>
         {
@@ -397,7 +405,7 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
         }
     }
 
-    private float TotalHeight => Items.Count * RowHeight;
+    private float TotalHeight => RowCount * RowHeight;
 
     private float MaxScrollX => Overflow(TotalWidth, BodyBounds.Width);
 
@@ -446,7 +454,7 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
         float bodyHeightGuess = Math.Max(0, content.Height - HeaderHeight);
         float offset = Math.Min(_scrollY, Math.Max(0, TotalHeight - RowHeight));
         int first = RowHeight <= 0 ? 0 : Math.Max(0, (int)(offset / RowHeight));
-        int last = RowHeight <= 0 ? -1 : Math.Min(Items.Count - 1, (int)((offset + bodyHeightGuess) / RowHeight));
+        int last = RowHeight <= 0 ? -1 : Math.Min(RowCount - 1, (int)((offset + bodyHeightGuess) / RowHeight));
 
         // two passes: the bars take space from each other, and one isn't enough
         _verticalBar = TotalHeight > content.Height - HeaderHeight + OverflowTolerance;
@@ -469,10 +477,18 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
         _scrollX = Math.Clamp(_scrollX, 0, MaxScrollX);
         _scrollY = Math.Clamp(_scrollY, 0, MaxScrollY);
 
+        UpdateVisibleRows();
+    }
+
+    private void UpdateVisibleRows()
+    {
         float top = _scrollY + _overscroll.Y;
         _visibleFirst = RowHeight <= 0 ? 0 : Math.Max(0, (int)MathF.Floor(top / RowHeight));
         _visibleLast = RowHeight <= 0 ? -1 :
-            Math.Min(Items.Count - 1, (int)MathF.Ceiling((top + BodyBounds.Height) / RowHeight) - 1);
+            Math.Min(RowCount - 1, (int)MathF.Ceiling((top + BodyBounds.Height) / RowHeight) - 1);
+
+        if (_pagedRows is AsyncPagedItems pages && _form is { } owner)
+            pages.SetRange(_visibleFirst, Math.Max(0, _visibleLast - _visibleFirst + 1), owner);
     }
 
     /// <summary>Distributes the widths: first fixed and Auto,
@@ -498,7 +514,7 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
             }
 
             float width = column.Width.IsAuto
-                ? MeasureAuto(column, firstRow, lastRow)
+                ? MeasureAuto(column, _widths.Count, firstRow, lastRow)
                 : column.Width.Value;
 
             _widths.Add(width);
@@ -518,7 +534,7 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
     }
 
     /// <summary>The width by the header and the visible rows — not by all of them.</summary>
-    private float MeasureAuto(DataGridViewColumn column, int firstRow, int lastRow)
+    private float MeasureAuto(DataGridViewColumn column, int columnIndex, int firstRow, int lastRow)
     {
         Font font = this.EffectiveFont;
 
@@ -526,9 +542,9 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
             ? 0
             : TextMeasurer.Current.MeasureText(column.Header, font).Width;
 
-        for (int i = firstRow; i <= lastRow && i < Items.Count; i++)
+        for (int i = firstRow; i <= lastRow && i < RowCount; i++)
         {
-            float cell = TextMeasurer.Current.MeasureText(column.TextOf(RowItem(i)), font).Width;
+            float cell = TextMeasurer.Current.MeasureText(column.TextOf(RowItem(i)), font).Width + CellIndent(i, columnIndex);
 
             if (cell > width) width = cell;
         }
@@ -552,6 +568,7 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
 
         _scrollX = clampedX;
         _scrollY = clampedY;
+        if (_pagedRows is AsyncPagedItems) UpdateVisibleRows();
 
         // the cell being edited moved with the rows: its editor goes with it
         PlaceEditor();
@@ -603,7 +620,7 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
     /// <summary>Bring a row into the visible part.</summary>
     public void ScrollIntoView(int rowIndex)
     {
-        if (rowIndex < 0 || rowIndex >= Items.Count) return;
+        if (rowIndex < 0 || rowIndex >= RowCount) return;
 
         float top = rowIndex * RowHeight;
         float bottom = top + RowHeight;
@@ -737,7 +754,7 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
 
         int index = (int)((localY - bodyTop + _scrollY + _overscroll.Y) / RowHeight);
 
-        return index >= 0 && index < Items.Count ? index : -1;
+        return index >= 0 && index < RowCount ? index : -1;
     }
 
     /// <summary>Whether column boundaries can be dragged with the mouse.</summary>
@@ -1197,7 +1214,7 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
 
             // selecting rows, the row is the selection; selecting cells or columns,
             // the row is drawn as any other, and the selected cells over it
-            bool rowSelected = byRow && _selectedRows.Contains(item);
+            bool rowSelected = byRow && (IsPaged ? IsRowSelected(row) : _selectedRows.Contains(item));
 
             if (rowSelected)
             {
@@ -1438,6 +1455,6 @@ public partial class DataGridView : DecoratedControl, ITouchScrollTarget
         ResolveSize(
             new Size(
                 Columns.Count * 100f,
-                HeaderHeight + (Math.Min(Items.Count, 10) * RowHeight)),
+                HeaderHeight + (Math.Min(RowCount, 10) * RowHeight)),
             availableSize);
 }

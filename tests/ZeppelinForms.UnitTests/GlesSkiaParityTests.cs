@@ -362,6 +362,56 @@ public sealed class GlesSkiaParityTests : IClassFixture<SnapshotFixture>, IClass
         AssertParity(form, "local-transform", maxVisibleRatio: 0.002f);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TexturedTrianglesMirrorTheImageAndRespectTheClip(bool shortIndices)
+    {
+        var bitmap = new WritableBitmap(2, 2);
+        bitmap.UpdatePixels([255, 0, 0, 255, 0, 255, 0, 255,
+            0, 0, 255, 255, 255, 255, 255, 255]);
+        Form form = Form(new Scene(g =>
+        {
+            g.Save();
+            g.Translate(8, 8);
+            g.ClipRect(new Rectangle(2, 0, 14, 16));
+            ReadOnlySpan<Point> points = [new(0, 0), new(16, 0), new(16, 16), new(0, 16)];
+            ReadOnlySpan<Point> uv = [new(1, 0), new(0, 0), new(0, 1), new(1, 1)];
+            if (shortIndices)
+                g.DrawTexturedTriangles16(points, uv, [0, 1, 2, 0, 2, 3], bitmap.Image);
+            else
+                g.DrawTexturedTriangles(points, uv, [0, 1, 2, 0, 2, 3], bitmap.Image);
+            g.Restore();
+            g.FillRectangle(new Rectangle(30, 4, 8, 8), Ink);
+        }), 64, 40);
+        AssertParity(form, "textured-mesh", maxVisibleRatio: 0.002f);
+        Image frame = _gl.Render(64, 40, g => FormRenderer.Render(form, g));
+        static byte[] Pixel(Image image, int x, int y) =>
+            image.Pixels.AsSpan((y * image.Width + x) * 4, 4).ToArray();
+        Assert.Equal(new byte[] { 0, 255, 0, 255 }, Pixel(frame, 11, 11));
+        Assert.Equal(new byte[] { 255, 0, 0, 255 }, Pixel(frame, 21, 11));
+        Assert.Equal(new byte[] { 0, 0, 255, 255 }, Pixel(frame, 21, 21));
+        Assert.NotEqual(new byte[] { 0, 255, 0, 255 }, Pixel(frame, 9, 11));
+        Assert.Equal(Ink.R, frame.Pixels[(8 * 64 + 34) * 4]);
+    }
+
+    [Fact]
+    public void SideBySideCamerasKeepTheirOwnClips()
+    {
+        Form form = Form(new Scene(g =>
+        {
+            using (g.PushViewport(new Rectangle(4, 4, 16, 16), new Camera2D(new Point(5, 5), 2)))
+                g.FillRectangle(new Rectangle(5, 5, 40, 40), Ink);
+            using (g.PushViewport(new Rectangle(30, 4, 16, 16), default))
+                g.FillRectangle(new Rectangle(0, 0, 4, 4), Ink);
+        }), 64, 40);
+        AssertParity(form, "camera-clips", maxVisibleRatio: 0.002f);
+        Image frame = _gl.Render(64, 40, g => FormRenderer.Render(form, g));
+        Assert.Equal(Ink.R, frame.Pixels[(14 * 64 + 14) * 4]);
+        Assert.NotEqual(Ink.R, frame.Pixels[(14 * 64 + 24) * 4]);
+        Assert.Equal(Ink.R, frame.Pixels[(14 * 64 + 40) * 4]);
+    }
+
     [Fact]
     public void IndexedTrianglesRespectClipAndLeaveTheNextQuadIntact()
     {

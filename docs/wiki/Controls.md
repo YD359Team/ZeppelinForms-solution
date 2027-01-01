@@ -24,11 +24,21 @@ Every element supports padding, a margin, transparency, a box shadow, transforms
 folding and completion, `DocumentEdit` for paginated text. Handle `PrintRequested`
 to send a snapshot of the document to a printer. See the Editors page in the showcase.
 
+**Editor history** — `TextBox`, `CodeEdit`, `RichTextBox`, `DocumentEdit` and
+`TextDocument` share the same history limits. For example, set
+`editor.UndoLimit = 250` and `editor.UndoTextByteLimit = 4 * 1024 * 1024`.
+The defaults are 1,000 edits and 64 MiB of inserted plus removed UTF-16 text
+across undo and redo. Merged typing counts as one edit. The byte limit excludes
+formatting, object overhead and unused buffer capacity. Lowering a limit drops
+older undo entries first, then the furthest redo entries. Zero disables history.
+A larger single edit still applies and clears both stacks, since older offsets
+would no longer be valid. Use `int.MaxValue` and `long.MaxValue` to opt out.
+
 **Buttons and choices** — `Button` (`PrimaryButton`, `SecondaryButton`, `DangerButton`),
 `ToggleButton`, `SplitButton`, `CheckBox`, `RadioButton`, `ToggleSwitch`, `ComboBox`,
 `CheckedComboBox`
 
-**Ranges and progress** — `TrackBar`, `RangeSlider`, `ProgressBar`, `CircularProgressBar`,
+**Ranges and progress** — `TrackBar`, `RangeSlider`, `Timeline`, `ProgressBar`, `CircularProgressBar`,
 `Loader`, `ScrollBar`
 
 **Pickers** — `DateTimePicker`, `TimePicker`, `Calendar`, `ColorPicker`

@@ -81,24 +81,20 @@ public partial class Form
         }
 
         UIElement? hit = HitTestAll(e.Location);
-        if (hit is { IsEnabled: false }) return;
-
-        if (IsInspectorEnabled && _inspectorGrid is not null && !IsInsideInspector(e.Location))
+        if (IsInspectorEnabled && _inspectorGrid is not null && (_picking || (!IsInsideInspector(e.Location) && !IsInsideAnyFlyout(e.Location))))
         {
             UIElement? picked = Content is not null ? HitTester.HitTest(Content, e.Location) : null;
 
-            if (picked is not null)
-            {
-                _inspectorGrid.SelectedObject = picked;
-
-                // the picked element is outlined on the form, as one chosen from the
-                // audit list is: the grid alone didn't say which of two alike it was
-                InspectedElement = picked;
-
-                Invalidate();
-                return;
-            }
+            if (_picking) SetPicking(false);
+            if (picked is not null) Inspect(picked);
+            return;
         }
+        if (hit is { IsEnabled: false }) return;
+
+        // A second finger can stay still before a pinch or rotation starts.
+        // Disarm only the implicit menu timer, leaving the other gestures in play.
+        if (e.Kind != PointerKind.Mouse && !_contacts.ContainsKey(e.PointerId))
+            PrimaryContact?.Arena?.CancelMenuHold();
 
         // the right and the middle button, like the left one, click only when
         // the press and the release land on the same element — see OnPointerUp

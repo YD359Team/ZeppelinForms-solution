@@ -394,8 +394,8 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         return low;
     }
 
-    private readonly List<FoldCheckpoint> _savedCheckpoints = [];
-    private readonly List<FoldRegion> _savedFolds = [];
+    private readonly List<FoldCheckpoint> _changedCheckpoints = [];
+    private readonly List<FoldRegion> _changedFolds = [];
 
     private void RebuildFoldsIncremental(int editPosition, int removedLength, int insertedLength)
     {
@@ -416,22 +416,8 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         int oldSuffixStart = editPosition + removedLength;
         int newSuffixStart = editPosition + insertedLength;
         int offsetDelta = insertedLength - removedLength;
-        int suffixCheckpointIndex = FindFirstFoldCheckpointAtOrAfter(oldSuffixStart);
-        for (int i = suffixCheckpointIndex; i < _foldCheckpoints.Count; i++)
-            _savedCheckpoints.Add(_foldCheckpoints[i]);
-
-        // Folds are appended when their closing brace is parsed, so EndIndex is
-        // monotonically increasing. Binary search avoids scanning the whole list.
-        int suffixFoldIndex = FindFirstFoldEndingAtOrAfter(oldSuffixStart);
-        for (int i = suffixFoldIndex; i < _folds.Count; i++)
-            _savedFolds.Add(_folds[i]);
-
-        int affectedFoldIndex = FindFirstFoldEndingAtOrAfter(checkpoint.Offset);
-        if (affectedFoldIndex < _folds.Count)
-            _folds.RemoveRange(affectedFoldIndex, _folds.Count - affectedFoldIndex);
-        if (_foldCheckpoints.Count > checkpointIndex + 1)
-            _foldCheckpoints.RemoveRange(checkpointIndex + 1, _foldCheckpoints.Count - checkpointIndex - 1);
-
+        // Keep the existing lists in place. Only the rescanned part needs
+        // scratch storage, even if the edit is on line one of a large file.
         RebuildFoldsFrom(
             checkpoint.Offset,
             checkpoint.Line,
@@ -440,10 +426,10 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             oldSuffixStart,
             newSuffixStart,
             offsetDelta,
-            _savedCheckpoints,
-            _savedFolds);
-        _savedCheckpoints.Clear();
-        _savedFolds.Clear();
+            checkpointIndex,
+            FindFirstFoldEndingAtOrAfter(checkpoint.Offset));
+        _changedCheckpoints.Clear();
+        _changedFolds.Clear();
     }
 
     private void RebuildFoldsFrom(
@@ -454,10 +440,13 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         int oldSuffixStart = int.MaxValue,
         int newSuffixStart = int.MaxValue,
         int offsetDelta = 0,
-        List<FoldCheckpoint>? oldSuffixCheckpoints = null,
-        List<FoldRegion>? oldSuffixFolds = null)
+        int resumeCheckpoint = -1,
+        int firstFold = 0)
     {
-        if (startOffset == 0)
+        bool incremental = resumeCheckpoint >= 0;
+        List<FoldCheckpoint> checkpoints = incremental ? _changedCheckpoints : _foldCheckpoints;
+        List<FoldRegion> folds = incremental ? _changedFolds : _folds;
+        if (!incremental)
         {
             _folds.Clear();
             _foldCheckpoints.Clear();
@@ -477,8 +466,8 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         int rawQuoteCount = initialState.RawQuoteCount;
         int currentLine = startLine;
 
-        if (_foldCheckpoints.Count == 0)
-            AddFoldCheckpoint(startOffset, currentLine, inLineComment, inBlockComment,
+        if (!incremental)
+            AddFoldCheckpoint(checkpoints, startOffset, currentLine, inLineComment, inBlockComment,
                 inString, inChar, verbatim, inRawString, rawQuoteCount, openBraces);
 
         FoldLastScannedCharacters = 0;
@@ -489,10 +478,10 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
             if (i > startOffset && text[i - 1] == '\n')
             {
                 currentLine++;
-                AddFoldCheckpoint(i, currentLine, inLineComment, inBlockComment,
+                AddFoldCheckpoint(checkpoints, i, currentLine, inLineComment, inBlockComment,
                     inString, inChar, verbatim, inRawString, rawQuoteCount, openBraces);
 
-                if (oldSuffixCheckpoints is not null &&
+                if (incremental &&
                     i >= newSuffixStart &&
                     TryReuseFoldSuffix(
                         i,
@@ -507,8 +496,8 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                         openBraces,
                         oldSuffixStart,
                         offsetDelta,
-                        oldSuffixCheckpoints,
-                        oldSuffixFolds!))
+                        resumeCheckpoint,
+                        firstFold))
                 {
                     FoldLastScannedCharacters = i - startOffset;
                     return;
@@ -646,16 +635,37 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 int openIndex = opening.Index;
                 int closeLine = currentLine;
                 if (closeLine > openLine)
-                    _folds.Add(new FoldRegion(openLine, closeLine, openIndex, i));
+                    folds.Add(new FoldRegion(openLine, closeLine, openIndex, i));
             }
         }
 
         if (text.Length > startOffset && text[^1] == '\n')
         {
             currentLine++;
-            AddFoldCheckpoint(text.Length, currentLine, inLineComment, inBlockComment,
+            AddFoldCheckpoint(checkpoints, text.Length, currentLine, inLineComment, inBlockComment,
                 inString, inChar, verbatim, inRawString, rawQuoteCount, openBraces);
         }
+
+        if (incremental)
+            CommitFoldPatch(resumeCheckpoint, firstFold, _foldCheckpoints.Count, _folds.Count);
+    }
+
+    private void CommitFoldPatch(int resume, int firstFold, int checkpointEnd, int foldEnd)
+    {
+        ReplaceRange(_foldCheckpoints, resume + 1, checkpointEnd, _changedCheckpoints);
+        ReplaceRange(_folds, firstFold, foldEnd, _changedFolds);
+    }
+
+    private static void ReplaceRange<T>(List<T> target, int start, int end, List<T> replacement)
+    {
+        if (end - start == replacement.Count)
+        {
+            for (int i = 0; i < replacement.Count; i++) target[start + i] = replacement[i];
+            return;
+        }
+
+        target.RemoveRange(start, end - start);
+        target.InsertRange(start, replacement);
     }
 
     internal int FoldLastScannedCharacters { get; private set; }
@@ -673,36 +683,16 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         OpenBraceNode? openBraces,
         int oldSuffixStart,
         int offsetDelta,
-        IReadOnlyList<FoldCheckpoint> oldSuffixCheckpoints,
-        IReadOnlyList<FoldRegion> oldSuffixFolds)
+        int resumeCheckpoint,
+        int firstFold)
     {
         int oldOffset = newOffset - offsetDelta;
-        if (oldOffset < oldSuffixStart)
-            return false;
+        if (oldOffset < oldSuffixStart) return false;
 
-        int low = 0;
-        int high = oldSuffixCheckpoints.Count - 1;
-        int checkpointIndex = -1;
-        while (low <= high)
-        {
-            int middle = low + ((high - low) / 2);
-            int candidateOffset = oldSuffixCheckpoints[middle].Offset;
-            if (candidateOffset == oldOffset)
-            {
-                checkpointIndex = middle;
-                break;
-            }
-
-            if (candidateOffset < oldOffset)
-                low = middle + 1;
-            else
-                high = middle - 1;
-        }
-
-        if (checkpointIndex < 0)
-            return false;
-
-        FoldCheckpoint oldCheckpoint = oldSuffixCheckpoints[checkpointIndex];
+        int checkpointIndex = FindFirstFoldCheckpointAtOrAfter(oldOffset);
+        if (checkpointIndex == _foldCheckpoints.Count) return false;
+        FoldCheckpoint oldCheckpoint = _foldCheckpoints[checkpointIndex];
+        if (oldCheckpoint.Offset != oldOffset) return false;
 
         var newState = new FoldParserState(
             inLineComment, inBlockComment, inString, inChar,
@@ -717,24 +707,27 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
         // The current checkpoint already represents the convergence point. Reuse
         // only folds that close after it; earlier folds were produced by this scan.
-        foreach (FoldRegion fold in oldSuffixFolds)
+        int suffixFold = FindFirstFoldEndingAtOrAfter(oldOffset);
+        CommitFoldPatch(resumeCheckpoint, firstFold, checkpointIndex + 1, suffixFold);
+        if (offsetDelta == 0 && lineDelta == 0) return true;
+
+        for (int i = firstFold + _changedFolds.Count; i < _folds.Count; i++)
         {
-            if (fold.EndIndex < oldOffset)
-                continue;
+            FoldRegion fold = _folds[i];
 
             bool startsInSuffix = fold.StartIndex >= oldSuffixStart;
-            _folds.Add(new FoldRegion(
+            _folds[i] = new FoldRegion(
                 fold.StartLine + (startsInSuffix ? lineDelta : 0),
                 fold.EndLine + lineDelta,
                 fold.StartIndex + (startsInSuffix ? offsetDelta : 0),
-                fold.EndIndex + offsetDelta));
+                fold.EndIndex + offsetDelta);
         }
 
         long shiftStamp = ++_foldShiftStamp;
-        for (int i = checkpointIndex + 1; i < oldSuffixCheckpoints.Count; i++)
+        for (int i = resumeCheckpoint + 1 + _changedCheckpoints.Count; i < _foldCheckpoints.Count; i++)
         {
-            FoldCheckpoint oldCheckpointAfter = oldSuffixCheckpoints[i];
-            _foldCheckpoints.Add(new FoldCheckpoint(
+            FoldCheckpoint oldCheckpointAfter = _foldCheckpoints[i];
+            _foldCheckpoints[i] = new FoldCheckpoint(
                 oldCheckpointAfter.Offset + offsetDelta,
                 oldCheckpointAfter.Line + lineDelta,
                 oldCheckpointAfter.State,
@@ -743,7 +736,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                     oldSuffixStart,
                     offsetDelta,
                     lineDelta,
-                    shiftStamp)));
+                    shiftStamp));
         }
 
         return true;
@@ -1012,7 +1005,8 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         }
         return false;
     }
-    private void AddFoldCheckpoint(
+    private static void AddFoldCheckpoint(
+        List<FoldCheckpoint> checkpoints,
         int offset,
         int line,
         bool inLineComment,
@@ -1024,7 +1018,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
         int rawQuoteCount,
         OpenBraceNode? openBraces)
     {
-        _foldCheckpoints.Add(new FoldCheckpoint(
+        checkpoints.Add(new FoldCheckpoint(
             offset,
             line,
             new FoldParserState(inLineComment, inBlockComment, inString, inChar,
@@ -1220,6 +1214,20 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
     }
 
 
+    /// <inheritdoc cref="TextDocument.UndoLimit"/>
+    public int UndoLimit
+    {
+        get => _document.UndoLimit;
+        set => _document.UndoLimit = value;
+    }
+
+    /// <inheritdoc cref="TextDocument.UndoTextByteLimit"/>
+    public long UndoTextByteLimit
+    {
+        get => _document.UndoTextByteLimit;
+        set => _document.UndoTextByteLimit = value;
+    }
+
     /// <summary>Whether <see cref="Undo"/> has an edit to take back.</summary>
     public bool CanUndo => _document.CanUndo && !IsReadOnly;
 
@@ -1286,12 +1294,14 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                 e.Handled = true;
                 break;
             case Key.Backspace when !IsReadOnly:
-                _document.Backspace();
+                if (ctrl) _document.DeleteWord(backward: true);
+                else _document.Backspace();
                 TryOpenCompletion();
                 e.Handled = true;
                 break;
             case Key.Delete when !IsReadOnly:
-                _document.Delete();
+                if (ctrl) _document.DeleteWord(backward: false);
+                else _document.Delete();
                 e.Handled = true;
                 break;
             case Key.Left when ctrl:

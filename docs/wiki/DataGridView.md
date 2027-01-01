@@ -38,6 +38,71 @@ next frame are joined into one.
 `RowItem(row)` and `RowItem<T>(row)` give the record of a row on screen: with sorting that
 is not `Items[row]`. `CellValue(row, column)` and `CellText(row, column)` read one cell.
 
+## Paged rows
+
+Use `grid.SetPagedSource(source, pageSize: 128, cachedPages: 8)` for a large
+local table. The Lists showcase uses the asynchronous variant below.
+`RowCount` includes uncached rows. `Items` stays empty and locked.
+Assigning `DataSource` replaces paging. `SetPagedSource(null)` returns to
+empty writable items.
+
+Implement `IPagedGridSource` over one consistent snapshot. All calls are
+synchronous on the UI thread, so keep network requests out of these methods.
+
+- `Count` and `LoadPage(start, count)` describe the current display order.
+  Return exactly the requested records, including a short final page.
+- `GetRowKey(row)` and `IndexOfKey(key)` map between display indices and
+  unique stable long keys. Return -1 for a missing key. Keep these lookups
+  cheap. Selection and editing use them even after page eviction.
+- `ApplySort(columnIndex, descending)` updates the entire order in the
+  provider. A column of -1 means source order. The grid reapplies the
+  order on binding, refresh and successful edits.
+- Persist changes in the column setter or `CellValueChanged` before the
+  cache is discarded. Call `Refresh()` after external changes. The grid
+  does not observe individual paged records.
+
+On paged grids, Ctrl+A and a Shift range covering the whole grid select
+all rows or cells, including new ones on refresh. Ctrl-click to exclude a
+row or cell by stable key. Removing the last selected unit, clearing the
+selection or replacing the source ends this mode. Partial ranges keep
+the specific records selected at the time.
+
+For a whole-grid selection, `SelectedIndices` captures the skipped display
+positions. Reading its count or indexing the snapshot does not enumerate
+the grid. Sorting later leaves the snapshot unchanged. Enumerating all
+indices still takes time proportional to the row count. `SelectedItems`
+and `SelectedCells` materialize their results. Copying a large selection
+from a synchronous provider can load many pages.
+
+### Asynchronous pages
+
+```csharp
+grid.SetAsyncPagedSource(index, async (start, count, token) =>
+{
+    var order = index.CurrentOrder; // capture an immutable snapshot on the UI thread
+    return await store.ReadRowsAsync(order, start, count, token);
+}, (row, error) => new Customer { Name = error is null ? "Loading…" : "Unavailable" });
+```
+
+Implement `IPagedGridIndex` for the synchronous count, key lookups and
+sort order. Here `CurrentOrder` is an application property on that index.
+The loader starts on the UI thread after layout. Keep the synchronous part
+short and return exactly the requested number of rows. The placeholder
+must be accepted by all typed columns and row style callbacks.
+
+The grid pins visible pages even when they exceed the cache capacity.
+Leaving the viewport cancels pending requests. Sorting, refreshing,
+changing sources and detaching also discard previous results. Failed pages
+stay visible until `RetryFailedPages()`, a new snapshot or leaving the
+viewport. Retrying preserves successful and pending pages.
+
+`RowItem` and `SelectedItem` can return placeholders. Reading a row does
+not start an offscreen fetch. Check `IsRowLoaded(row)` before using its
+values. Selection tracks keys immediately, but editing requires a loaded
+record. If any selected row is unavailable, copying leaves the clipboard
+unchanged. An edit already in progress can commit to the original record
+after eviction, so persist writes by key.
+
 ## Columns
 
 A column takes the value out of a record with a delegate, never by reflection.
@@ -244,3 +309,14 @@ and a `DataSource` is not taken.
 | `ExpandAll`, `CollapseAll`, `BeginUpdate`, `EndUpdate` | As on `TreeView` |
 | `NodeExpanding` | The place to make a node's children on demand |
 | `Indent`, `GlyphColor` | The look of the tree's column |
+
+A single indexed insertion or removal in an observable list updates the affected
+rows, including visible descendants. A collapsed branch keeps its changes until
+you expand it. Removing one occurrence of a repeated record preserves the other
+nodes and their expansion state. Use `BeginUpdate()` and `EndUpdate()` around
+bulk edits to rebuild the visible rows once.
+
+For an unsorted grid, append a page with `ZfCollection<T>.AddRange(page)`.
+The grid reads the new models and publishes their rows together. Children stay
+lazy until expansion. A sorted page can span several positions, so the grid
+rebuilds the visible order. Loading pages remains the application's job.

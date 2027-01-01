@@ -11,6 +11,12 @@ internal sealed class GestureArena
     private readonly Action<PointerContact, PointerCancelReason> _onWon;
 
     private GestureRecognizer? _winner;
+    private LongPressGestureRecognizer? _menuHold;
+
+    internal void CancelMenuHold()
+    {
+        if (_menuHold is { State: GestureState.Possible } hold) hold.CancelExternally();
+    }
 
     /// <summary>The fight is already decided: someone has claimed the contact.</summary>
     public bool HasWinner => _winner is not null;
@@ -57,7 +63,8 @@ internal sealed class GestureArena
         // a right click does: the platforms send no context menu for a held touch —
         // Android none at all — so the form recognizes the hold itself. Last in the
         // arena: a pan or a swipe the contact turns into goes first
-        if (contact.Kind != PointerKind.Mouse && ContextMenuHold(contact) is { } hold)
+        var hold = contact.IsPrimary && contact.Kind != PointerKind.Mouse ? ContextMenuHold(contact) : null;
+        if (hold is not null)
         {
             candidates ??= [];
             candidates.Add(hold);
@@ -66,7 +73,7 @@ internal sealed class GestureArena
         if (candidates is null) return null;
 
         List<GestureRecognizer> members = [];
-        var arena = new GestureArena(contact, members, onWon);
+        var arena = new GestureArena(contact, members, onWon) { _menuHold = hold };
 
         foreach (GestureRecognizer recognizer in candidates)
         {
@@ -109,7 +116,7 @@ internal sealed class GestureArena
 
             var hold = new LongPressGestureRecognizer { Element = element };
 
-            hold.Triggered += (_, e) => element.FindOwner()?.OnContextMenu(e.Location);
+            hold.Triggered += (_, e) => element.FindOwner()?.OpenHeldMenu(e.Location, element);
 
             return hold;
         }

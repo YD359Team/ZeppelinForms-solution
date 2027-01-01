@@ -1,5 +1,145 @@
 # Changes
 
+## [0.23.0] — The Library of Alexandria
+
+### Breaking changes
+
+- Text editors now keep up to 1,000 undo and redo entries together and
+  64 MiB of UTF-16 edit text. Set `UndoLimit = int.MaxValue` and
+  `UndoTextByteLimit = long.MaxValue` to restore unrestricted history.
+  A single edit above the byte limit applies and clears history.
+
+### Timeline
+
+- Scrub through a clip with the new [Timeline](docs/wiki/Timeline.md) control. Move by a configurable frame interval with the arrow keys or jump to markers with Ctrl+Left and Ctrl+Right. An interrupted drag restores the previous time.
+
+### Examples
+
+- [Release publishing](examples/Readme.md#publishing-with-aot) enables NativeAOT for the Windows and Linux showcase and AppleDemo on macOS and iOS devices. The Android and WebAssembly examples use their platform AOT compilers. The browser keeps the SkiaSharp and HarfBuzzSharp wrappers interpreted to avoid a Mono compiler crash.
+- The [projects gallery](README.md#projects-using-zeppelinforms) opens with MdlVisZF, a Warcraft III model editor.
+
+### Command palette
+
+- Search menu actions by caption, group or shortcut with
+  `Form.ShowCommandPalette`. Navigate with the arrows and Enter or click a
+  result. Escape returns focus to the previous control.
+
+### Touch and markup
+
+- A second finger cancels the pending context menu. A hold no longer opens
+  another element's menu after the original menu disappears.
+- Bind component-local `State<T>` and read-only `Computed<T>` properties
+  with `{State Name}` in ZFML. `State.Batch` groups notifications. The
+  Markup showcase has two cards with independent state and typed input.
+
+### Commands and property editing
+
+- Share a bounded `UndoHistory` across document commands and property grids.
+  Bind its Undo and Redo commands to buttons, menus or form shortcuts.
+  The Styles showcase uses both commands.
+- Redo restores each edited object's actual value when setters clamp the
+  same input differently.
+
+### DataGridView
+
+- Reuse numeric key storage when extending a partial row selection with
+  Shift in paged grids. Rebinding releases the previous range capacity.
+
+- Added paged grid benchmarks for selection, exceptions, keyboard ranges
+  and Skia frames with cached and newly loaded rows.
+
+- Ctrl+A and whole-grid Shift ranges on paged tables keep only deselected
+  keys or cells. New rows join the selection on refresh. `SelectedIndices`
+  snapshots store only the skipped positions for these selections.
+
+- Load visible rows with `SetAsyncPagedSource`. Obsolete requests are
+  cancelled on scroll, sort, refresh and detach. Check `IsRowLoaded`
+  before reading a record and use `RetryFailedPages` to retry only failed
+  visible pages. Loading and error placeholders cannot be edited or copied.
+
+- Bind large local tables with `SetPagedSource` and `IPagedGridSource`.
+  The grid caches a bounded number of pages, delegates sorting to the
+  source and tracks selection and edits by stable key. Use `RowCount`
+  for both paged and ordinary grids. The Lists showcase includes a
+  sortable million-row table.
+
+### Virtual lists
+
+- Load pages asynchronously with `SetAsyncPagedSource`. Provide placeholders
+  for loading and failed rows. Scrolling away cancels pending requests.
+- Load rows on demand with `VirtualizingStackPanel.SetPagedSource`. The panel
+  keeps a bounded page cache and can jump directly to a distant viewport.
+
+### Graphics
+
+- Pan, zoom around the pointer and fit a scene with `Camera2D`. Use
+  `Graphics.PushViewport` to clip independent views on the same canvas.
+- Share 16-bit indices between textured meshes and wireframes. Skia reuses
+  the last partial batch across frames.
+
+- Map images onto projected triangles with normalized UV coordinates in
+  Skia and GLES. The drawing canvas demo overlays wireframe edges on a texture.
+
+### NativeAOT
+
+- Generate the Win32 OLE drop target and data object wrappers at build time.
+  Desktop smoke tests now open, paint and close actual Win32 and X11 windows.
+
+### Browser and text editing
+
+- Keep two distant edits in a large document without copying the entire text.
+- CodeEdit keeps unchanged folding checkpoints in place when replacing text.
+- Reuse the line index when splitting and joining lines near the caret.
+- Carry fractional trackpad movement across wheel events on both axes.
+- Handle native paste events, undo, redo and word deletion from on-screen keyboards.
+- Use Ctrl+Backspace and Ctrl+Delete in all four editors. Keep a selection
+  intact on undo and clamp oversized rich text formatting ranges to the document.
+
+### Dialogs
+
+- Keep an owner disabled until its last modal dialog closes. Reject cyclic
+  ownership and repeated dialog opens without losing the pending result.
+
+### macOS
+
+- Place windows with `Position`, center them on a screen or owner, and track
+  moves made in AppKit. Use system cursors and drop files or text onto controls.
+- Redirect activation of a blocked AppKit window to its deepest visible dialog.
+- Keep owned forms above their AppKit parent, route user close requests through
+  `Form.Closing` and return keyboard focus after asynchronous dialogs.
+- Hide and restore desktop windows and update their title, opacity and content size.
+
+- Use `ApplePlatform.CreateDesktop()` to give each form its own AppKit window.
+  Existing applications can keep embedding the view.
+
+### F12 inspector
+
+- Browse the visual tree, reveal the picked element, filter styled properties
+  by value source and compare measured and arranged sizes after resizing.
+
+- Pick through inspector panels, navigate to the parent and rerun accessibility
+  checks without losing the property filter. The report clears on close.
+- Wrap audit messages, trim long names and follow the theme for selection
+  spacing and issue outlines. Holding F12 no longer toggles repeatedly.
+- Give long property names more room on desktop and stretch color pickers across the value column.
+- Keep the property grid and audit list apart when the form shrinks.
+  Draw the selection underneath the cards and keep the label inside the window.
+  Closing the inspector releases the inspected element.
+- Reserve room for the scrollbar beside property editors and shrink the audit list for short reports.
+- Wrap vector and spacing fields when the value column is too narrow.
+
+### TreeDataGrid
+
+- Append an unsorted page with `AddRange` without rereading earlier records.
+  Refresh expanders for child lists that changed while the tree was detached.
+- Insert or remove a record without rebuilding unrelated rows. Removing a duplicate
+  keeps the expansion state of the remaining occurrence.
+- Keep the lead on the selected occurrence when another branch opens or closes.
+- Opening or closing a loaded branch inserts or removes its visible rows in one range notification.
+- Refresh rows when a node receives a replacement record. Right Arrow
+  follows the first visible child after sorting.
+- Include the expander and indentation when sizing tree columns automatically.
+
 ## [0.22.2]
 
 ### Dependencies

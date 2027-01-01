@@ -435,7 +435,7 @@ internal sealed unsafe class GlesRenderer : IDisposable
         return _vertices.AsSpan(0, count);
     }
 
-    public void DrawMesh(BatchState state, ReadOnlySpan<Vertex> vertices, ReadOnlySpan<int> indices)
+    public void DrawMesh<T>(BatchState state, ReadOnlySpan<Vertex> vertices, ReadOnlySpan<T> indices) where T : unmanaged
     {
         Apply(state);
         if (_meshIndices == 0)
@@ -450,9 +450,10 @@ internal sealed unsafe class GlesRenderer : IDisposable
         {
             fixed (Vertex* v = vertices)
                 _gl.BufferData(Gl.GL_ARRAY_BUFFER, checked(vertices.Length * Vertex.Size), v, Gl.GL_STREAM_DRAW);
-            fixed (int* i = indices)
-                _gl.BufferData(Gl.GL_ELEMENT_ARRAY_BUFFER, checked(indices.Length * sizeof(int)), i, Gl.GL_STREAM_DRAW);
-            _gl.DrawElements(Gl.GL_TRIANGLES, indices.Length, Gl.GL_UNSIGNED_INT, 0);
+            fixed (T* i = indices)
+                _gl.BufferData(Gl.GL_ELEMENT_ARRAY_BUFFER, checked(indices.Length * sizeof(T)), i, Gl.GL_STREAM_DRAW);
+            _gl.DrawElements(Gl.GL_TRIANGLES, indices.Length,
+                typeof(T) == typeof(ushort) ? Gl.GL_UNSIGNED_SHORT : Gl.GL_UNSIGNED_INT, 0);
         }
         finally
         {

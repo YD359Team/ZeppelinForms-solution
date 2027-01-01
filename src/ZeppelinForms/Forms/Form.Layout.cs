@@ -65,6 +65,7 @@ public partial class Form
 
     internal void AttachTree(UIElement root)
     {
+        if (_inspectorTree is not null && Content is { } content && IsInTree(content, root)) _treeDirty = true;
         Walk(root, element =>
         {
             NameScope.Register(element);
@@ -79,6 +80,7 @@ public partial class Form
 
     internal void DetachTree(UIElement root)
     {
+        if (_inspectorTree is not null && Content is { } content && IsInTree(content, root)) _treeDirty = true;
         Walk(root, element =>
         {
             NameScope.Unregister(element);
@@ -125,7 +127,7 @@ public partial class Form
         // that happens on every mouse move and would wipe out the inspector's
         // selection along with it
         if (InspectedElement is not null && IsInTree(root, InspectedElement))
-            InspectedElement = null;
+            Inspect(null);
 
         // the element whose tooltip is waited for or shown left: the tooltip goes too,
         // or it would hang over the place the element was until the pointer moved
@@ -246,6 +248,12 @@ public partial class Form
             Content.Arrange(new Rectangle(Point.Empty, ClientSize));
         }
 
+        if (_inspectorTree is not null)
+        {
+            RefreshInspectorTree();
+            // The number of rows can change without a new selection.
+            LayoutInspector();
+        }
         foreach (var overlay in _overlays)
         {
             overlay.Measure(new Size(float.PositiveInfinity, float.PositiveInfinity));

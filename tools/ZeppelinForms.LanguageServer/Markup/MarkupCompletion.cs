@@ -209,6 +209,7 @@ internal static class MarkupCompletion
                 }
 
                 // any property binds: a styled one both ways, another one way
+                items.Add(new CompletionEntry("{State }", CompletionKind.Snippet, "Local component state", Insert: "{State $1}", Rank: 3));
                 items.Add(new CompletionEntry("{Bind }", CompletionKind.Snippet, "A binding", Insert: "{Bind $1}", Rank: 3));
                 break;
         }
@@ -343,15 +344,17 @@ internal static class MarkupCompletion
     {
         string before = context.ValueBefore;
 
-        if (!before.StartsWith("{Bind ", StringComparison.Ordinal))
+        bool state = before.StartsWith("{State ", StringComparison.Ordinal);
+        if (!state && !before.StartsWith("{Bind ", StringComparison.Ordinal))
         {
             return ([
                 new CompletionEntry("{Bind }", CompletionKind.Snippet, "A binding: a path from the data context or a named element", Insert: "{Bind $1}"),
+                new CompletionEntry("{State }", CompletionKind.Snippet, "Local component state", Insert: "{State $1}"),
                 new CompletionEntry("{x:Null}", CompletionKind.Keyword, "Null"),
             ], context.ValueStart);
         }
 
-        string body = before[6..];
+        string body = before[(state ? 7 : 6)..];
 
         // after a comma: the options
         int comma = body.LastIndexOf(',');
@@ -378,6 +381,13 @@ internal static class MarkupCompletion
         int replaceFrom = position - typing.Length;
 
         INamedTypeSymbol? within = symbols.ClassOf(context);
+        if (state)
+        {
+            if (within is null) return ([], replaceFrom);
+            return ([.. symbols.StateProperties(within).Select(p => new CompletionEntry(
+                p.Name, CompletionKind.Property, SymbolText.Detail(p), Documentation: SymbolText.Summary(p)))], replaceFrom);
+        }
+
         Dictionary<string, string> named = MarkupScanner.NamedElements(text);
 
         var items = new List<CompletionEntry>();

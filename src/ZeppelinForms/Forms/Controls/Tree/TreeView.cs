@@ -57,6 +57,8 @@ public partial class TreeView : DecoratedPanel, IInputElement, ITreeHost
     /// one per node.</summary>
     public IList<TreeNode> Nodes => _root.Children;
 
+    internal int VisibleNodeCount => _flat.Count;
+
     /// <summary>The indent per nesting level.</summary>
     public float Indent
     {

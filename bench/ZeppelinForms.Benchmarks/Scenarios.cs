@@ -30,6 +30,7 @@ public static class Scenarios
         SplitCanvas(true),
         Wireframe(false),
         Wireframe(true),
+        TexturedGrid(),
         VertexMarkers(false),
         VertexMarkers(true),
         MeasureText(),
@@ -44,6 +45,8 @@ public static class Scenarios
         LineBlobPressure(),
         AnimationFrame(),
         TypingLongDocument(),
+        TypingDocument("text.line-split-50k", 50_000, 100, 5, "\n"),
+        TypingDocument("text.line-split-500k", 500_000, 100, 5, "\n"),
         TypingMediumDocument(),
         TypingShortDocument(),
         TypingCodeEdit(100, highlight: true),
@@ -53,6 +56,7 @@ public static class Scenarios
         TypingCodeEdit(50_000, highlight: true),
         TypingCodeEdit(50_000, highlight: false),
         TypingNestedCodeEdit(),
+        ReplaceNearStartOfFoldedDocument(),
         FirstDocumentEdit(32),
         FirstDocumentEdit(2_000_000),
         FirstLocalEdits(),
@@ -69,6 +73,7 @@ public static class Scenarios
         RichTextPlainLineHeightFast(),
         RichTextPlainLineHeightRuns(),
         RenderGradients(),
+        .. PagedGridBenchmarks.All(),
     ];
 
     /// <summary>
@@ -317,6 +322,49 @@ public static class Scenarios
     };
 
     private sealed record WireframeState(SKSurface Surface, SkiaGraphics Graphics, Point[] Points);
+
+    private sealed record MeshState(SKSurface Surface, SkiaGraphics Graphics, Point[] Points,
+        Point[] Coordinates, int[] Indices, WritableBitmap Texture);
+
+    private static Benchmark TexturedGrid() => new()
+    {
+        Name = "render.textured-grid",
+        Description = "Draw 4224 textured triangles with shared vertices and a partial final batch",
+        Iterations = 60,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            SKSurface surface = Scenes.CreateSurface(528, 256);
+            var texture = new WritableBitmap(2, 2);
+            texture.UpdatePixels([255, 0, 0, 255, 0, 255, 0, 255,
+                0, 0, 255, 255, 255, 255, 255, 255]);
+            const int columns = 66, rows = 32, stride = columns + 1;
+            var points = new Point[stride * (rows + 1)];
+            var coordinates = new Point[points.Length];
+            var indices = new int[columns * rows * 6];
+            int next = 0;
+            for (int i = 0; i < points.Length; i++)
+            {
+                int x = i % stride, y = i / stride;
+                points[i] = new Point(x * 8, y * 8);
+                coordinates[i] = new Point(x / (float)columns, y / (float)rows);
+                if (x == columns || y == rows) continue;
+                indices[next++] = i;
+                indices[next++] = i + 1;
+                indices[next++] = i + stride + 1;
+                indices[next++] = i;
+                indices[next++] = i + stride + 1;
+                indices[next++] = i + stride;
+            }
+            return new MeshState(surface, new SkiaGraphics(surface.Canvas), points, coordinates, indices, texture);
+        },
+        Body = state =>
+        {
+            var scene = (MeshState)state;
+            scene.Graphics.DrawTexturedTriangles(scene.Points, scene.Coordinates, scene.Indices, scene.Texture.Image);
+            scene.Surface.Canvas.Flush();
+        },
+    };
 
     private static Benchmark Wireframe(bool batched) => new()
     {
@@ -732,7 +780,7 @@ public static class Scenarios
     {
         Name = keepFirstEdit ? "text.distant-edits-modified" : "text.distant-edits",
         Description = keepFirstEdit
-            ? "Alternate ends after two persistent edits have opened a full gap buffer"
+            ? "Alternate ends after keeping two distant edits"
             : "Insert and erase at each end of a two-million-character document",
         Iterations = 60,
         WarmupIterations = 5,
@@ -757,6 +805,32 @@ public static class Scenarios
             document.SetCaret(document.Buffer.Length - 1);
             document.Insert("y");
             document.Backspace();
+            document.ClearHistory();
+        },
+    };
+
+    private static Benchmark ReplaceNearStartOfFoldedDocument() => new()
+    {
+        Name = "text.fold-replace-50k",
+        Description = "Replace one character on the first line and undo with 50,000 lines of nested blocks",
+        Iterations = 100,
+        WarmupIterations = 5,
+        Setup = () =>
+        {
+            var editor = new CodeEdit
+            {
+                SyntaxRules = null,
+                Text = string.Concat(Enumerable.Repeat("class X {\nvoid M() {\nint value;\n}\n}\n", 10_000)),
+            };
+            editor.Document.SetCaret(6);
+            editor.Document.SetCaret(7, extendSelection: true);
+            return editor;
+        },
+        Body = state =>
+        {
+            var document = ((CodeEdit)state).Document;
+            document.Insert("Y");
+            document.Undo();
             document.ClearHistory();
         },
     };
@@ -838,7 +912,8 @@ public static class Scenarios
         string name,
         int lineCount,
         int iterations,
-        int warmupIterations) => new()
+        int warmupIterations,
+        string key = "x") => new()
     {
         Name = name,
         Description = $"Insert + Backspace in the middle of a {lineCount}-line TextDocument, the caret's line after each",
@@ -860,7 +935,7 @@ public static class Scenarios
         {
             var document = (TextDocument)state;
 
-            document.Insert("x");
+            document.Insert(key);
             _ = document.ToPosition(document.CaretIndex);
 
             document.Backspace();

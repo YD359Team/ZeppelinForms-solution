@@ -17,6 +17,8 @@ public sealed class BrowserClipboard : IClipboard
     /// null — the clipboard hasn't been read yet during the application's run.</summary>
     public string? GetText() => s_cached;
 
+    internal static void ReceivePaste(string text) => s_cached = text;
+
     public void SetText(string text)
     {
         s_cached = text;

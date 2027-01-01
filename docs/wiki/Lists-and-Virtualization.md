@@ -59,6 +59,52 @@ With virtualization the children are no longer one per item, and a child's index
 
 `TreeView` and `VirtualizingStackPanel` virtualize with the same engine.
 
+## Loading pages on demand
+
+For a fixed row count, give `VirtualizingStackPanel` a page loader. The panel
+requests only pages intersecting its layout window, including overscan.
+
+```csharp
+var list = new VirtualizingStackPanel { ItemHeight = 24 };
+list.SetPagedSource(1_000_000, (offset, count) =>
+    Enumerable.Range(offset + 1, count).Select(i => (object)$"Row {i}").ToArray(),
+    pageSize: 128, cachedPages: 8);
+```
+
+The loader runs synchronously on the UI thread. Use fast local data and keep
+network or database waits outside layout. Return exactly the requested count,
+which can be smaller on the last page. The least recently used page is evicted
+first. Visible containers also retain their records. Call `Refresh()` after
+changing data or set the source again when the count changes.
+
+`ItemsSource` is read-only in this mode. Explicit enumeration or searching
+through the entire list still loads its pages. The panel skips exit animations
+for paged rows so refreshing never needs a full membership scan.
+
+### Asynchronous pages
+
+For asynchronous I/O provide a loader and a factory for pending and failed rows.
+
+```csharp
+list.SetAsyncPagedSource(totalRows,
+    async (offset, count, token) => await repository.ReadRowsAsync(offset, count, token),
+    (index, error) => error is null ? $"Loading row {index + 1}…" : "Page unavailable",
+    pageSize: 128, cachedPages: 8);
+```
+
+The loader starts on the UI thread after layout. Keep the synchronous part short
+and pass the token to the underlying operation. Return exactly the requested
+number of rows. The panel posts completed pages to the UI thread. A custom
+`ItemTemplate` must handle both records and the placeholder objects you return.
+Reading the indexer outside the loaded set returns a placeholder without starting I/O.
+
+Scrolling away cancels pending requests outside the viewport and overscan.
+Visible pages stay pinned even if their number exceeds the cache setting.
+The panel evicts unused pages first. A failed page stays visible as error rows
+until it leaves the viewport or you call `Refresh()`. Refresh, replacing the
+source, detaching the panel and closing the window cancel outstanding requests.
+Late results are ignored even if a loader does not honor cancellation.
+
 ## Scrolling
 
 The keys move the selection and bring the row they reach into sight: Home, End, the

@@ -85,6 +85,35 @@ internal sealed class ItemCollection : ObservableCollection<object>, IItemsSink
         OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
     }
 
+    // The grid has already updated its visible nodes. Publish the entire
+    // matching range in one event so selection never sees a partial subtree.
+    internal void InsertRows(int index, object[] records)
+    {
+        CheckReentrancy();
+        if (Items is List<object> list) list.InsertRange(index, records);
+        else
+            for (int i = 0; i < records.Length; i++) Items.Insert(index + i, records[i]);
+        NotifyRows(NotifyCollectionChangedAction.Add, index, records);
+    }
+
+    internal void RemoveRows(int index, int count)
+    {
+        CheckReentrancy();
+        object[] records = new object[count];
+        for (int i = 0; i < count; i++) records[i] = Items[index + i];
+        if (Items is List<object> list) list.RemoveRange(index, count);
+        else
+            for (int i = 0; i < count; i++) Items.RemoveAt(index);
+        NotifyRows(NotifyCollectionChangedAction.Remove, index, records);
+    }
+
+    private void NotifyRows(NotifyCollectionChangedAction action, int index, object[] records)
+    {
+        OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
+        OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+        OnCollectionChanged(new NotifyCollectionChangedEventArgs(action, records, index));
+    }
+
     private void Write(Action action)
     {
         _writing = true;

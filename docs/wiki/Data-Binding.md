@@ -55,6 +55,61 @@ With a setter the binding goes both ways. Every `PropertyChanged` of the view mo
 the value again, and the element is written only when it changed. A data context that
 isn't the lambda's type gives no value: the property's default.
 
+### Local state in a component
+
+Use `{State Name}` for a property owned by this component and `{Bind Path}`
+for a property of the inherited data context. Both can appear in the same
+card. Each instance has its own state and keeps its controls between updates.
+
+```xml
+<StackPanel Class="Shop.Counter">
+    <Label Text="{State Summary}"/>
+    <Button Text="Add" Click="OnAdd"/>
+    <TextBox Text="{State Note, Mode=TwoWay}"/>
+</StackPanel>
+```
+
+```csharp
+using ZeppelinForms.Data;
+using ZeppelinForms.Input.Mouse;
+
+namespace Shop;
+
+public partial class Counter
+{
+    private State<int> Count { get; } = new(0);
+    private State<string> Note { get; } = new("");
+    private Computed<string> Summary { get; }
+
+    public Counter()
+    {
+        Summary = new(() => $"Items: {Count.Value}", Count);
+        InitializeComponent();
+    }
+
+    private void OnAdd(object? sender, MouseClickEventArgs e) => Count.Value++;
+}
+```
+
+Declare readable instance properties before `InitializeComponent()` runs.
+Keep the state objects for the lifetime of the component. The generator
+binds directly to their `Value` property. It reports missing sources and
+two-way bindings to computed values at build time. For C# controls use
+`label.Bind(Label.TextProperty, Summary, s => s.Value)`.
+
+Use `Count.Update(n => n + 1)` to transform a value. Assign a new record
+with `Update(s => s with { ... })` for structured state. Equal assignments
+do not notify. Mutating a referenced object in place does not replace it.
+
+Supply every dependency explicitly to `Computed<T>`. Its pure function
+runs on reads and when observed inputs change. Equal results do not notify.
+Use `State.Batch(() => { Count.Value = 0; Note.Value = ""; })` for a
+synchronous group of writes on the UI thread. Reads see writes immediately.
+Notifications wait until the outermost batch exits, even on failure. A
+batch does not roll back changes. Keep asynchronous work outside the batch.
+
+See the two independent StateCard instances on the Markup showcase page.
+
 ### Paths
 
 A path of several steps follows every object on the way: `Customer.Name` reads the

@@ -1506,28 +1506,89 @@ public sealed class SkiaGraphics : Graphics
     [ThreadStatic]
     private static SKPoint[]? _meshPoints;
 
+    [ThreadStatic]
+    private static SKPoint[]? _meshCoordinates;
+
+    // Keep the short final batch separate from the full-size buffers. Otherwise
+    // every frame allocates a new pair of arrays for the same mesh tail.
+    [ThreadStatic]
+    private static SKPoint[]? _tailPoints;
+    [ThreadStatic]
+    private static SKPoint[]? _tailCoordinates;
+
+    public override void DrawTexturedTriangles16(ReadOnlySpan<Point> vertices, ReadOnlySpan<Point> textureCoordinates,
+        ReadOnlySpan<ushort> indices, Image image)
+    {
+        ValidateTexturedTriangles(vertices, textureCoordinates, indices, image);
+        DrawTexture(vertices, textureCoordinates, indices, image);
+    }
+
+    public override void DrawTexturedTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<Point> textureCoordinates,
+        ReadOnlySpan<int> indices, Image image)
+    {
+        ValidateTexturedTriangles(vertices, textureCoordinates, indices, image);
+        DrawTexture(vertices, textureCoordinates, indices, image);
+    }
+
+    private void DrawTexture<T>(ReadOnlySpan<Point> vertices, ReadOnlySpan<Point> textureCoordinates,
+        ReadOnlySpan<T> indices, Image image) where T : unmanaged, System.Numerics.IBinaryInteger<T>
+    {
+        if (indices.IsEmpty) return;
+
+        using var shader = SKShader.CreateImage(GetOrCreate(image), SKShaderTileMode.Clamp, SKShaderTileMode.Clamp,
+            new SKSamplingOptions(SKFilterMode.Linear));
+        using var paint = new SKPaint { Shader = shader };
+        DrawTriangles(vertices, indices, paint, textureCoordinates, image.Width, image.Height);
+    }
+
     public override void FillTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<int> indices, Color color)
     {
         ValidateTriangles(vertices, indices);
         if (indices.IsEmpty || color.A == 0) return;
 
+        DrawTriangles(vertices, indices, FillPaint(color), default, 0, 0);
+    }
+
+    private void DrawTriangles<T>(ReadOnlySpan<Point> vertices, ReadOnlySpan<T> indices, SKPaint paint,
+        ReadOnlySpan<Point> textureCoordinates, int width, int height) where T : unmanaged, System.Numerics.IBinaryInteger<T>
+    {
         // Skia indices are 16-bit. Expand large meshes in bounded chunks
         // without narrowing a vertex index or splitting a triangle.
         const int limit = 12288;
         int size = Math.Min(limit, indices.Length);
         if (_meshPoints?.Length != size) _meshPoints = new SKPoint[size];
         SKPoint[] points = _meshPoints;
-        SKPaint paint = FillPaint(color);
+        SKPoint[]? coordinates = null;
+        if (!textureCoordinates.IsEmpty)
+        {
+            if (_meshCoordinates?.Length != size) _meshCoordinates = new SKPoint[size];
+            coordinates = _meshCoordinates;
+        }
         while (!indices.IsEmpty)
         {
             int count = Math.Min(limit, indices.Length);
-            if (points.Length != count) points = new SKPoint[count];
+            if (points.Length != count)
+            {
+                if (_tailPoints?.Length != count) _tailPoints = new SKPoint[count];
+                points = _tailPoints;
+                if (coordinates is not null)
+                {
+                    if (_tailCoordinates?.Length != count) _tailCoordinates = new SKPoint[count];
+                    coordinates = _tailCoordinates;
+                }
+            }
             for (int i = 0; i < count; i++)
             {
-                Point point = vertices[indices[i]];
+                int index = int.CreateTruncating(indices[i]);
+                Point point = vertices[index];
                 points[i] = new SKPoint(point.X, point.Y);
+                if (coordinates is not null)
+                {
+                    Point uv = textureCoordinates[index];
+                    coordinates[i] = new SKPoint(uv.X * width, uv.Y * height);
+                }
             }
-            using var mesh = SKVertices.CreateCopy(SKVertexMode.Triangles, points, null, null, null);
+            using var mesh = SKVertices.CreateCopy(SKVertexMode.Triangles, points, coordinates, null, null);
             _canvas.DrawVertices(mesh, SKBlendMode.Modulate, paint);
             indices = indices[count..];
         }

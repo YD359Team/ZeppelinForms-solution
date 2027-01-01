@@ -110,6 +110,53 @@ public class FormOwnerTests
         Assert.True(enabledAtClose);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnlyTheLastDialogReleasesItsOwner(bool closeFirst)
+    {
+        Form main = CreateMain();
+        var window = (HeadlessWindow)main.PlatformWindow!;
+        var first = new Form();
+        var second = new Form();
+        try
+        {
+            var a = first.ShowDialogAsync<int>(main);
+            var b = second.ShowDialogAsync<int>(main);
+            var closing = closeFirst ? first : second;
+            bool? enabledAtClose = null;
+            closing.Closed += (_, _) => enabledAtClose = window.IsEnabled;
+            closing.Cancel();
+            Assert.False((await (closeFirst ? a : b)).IsAccepted);
+            Assert.False(enabledAtClose);
+            Assert.False(window.IsEnabled);
+            var remaining = closeFirst ? second : first;
+            Assert.Same(remaining, Assert.Single(main.OwnedForms));
+            remaining.Accept(17);
+            Assert.Equal(17, (await (closeFirst ? b : a)).Value);
+            Assert.True(window.IsEnabled);
+        }
+        finally { main.Close(); }
+    }
+
+    [Fact]
+    public async Task InvalidDialogOwnersAndRepeatedShowsLeaveTheOriginalResultIntact()
+    {
+        Form main = CreateMain();
+        var dialog = new Form();
+        try
+        {
+            await Assert.ThrowsAsync<ArgumentException>(() => main.ShowDialogAsync<int>(main));
+            var result = dialog.ShowDialogAsync<int>(main);
+            await Assert.ThrowsAsync<ArgumentException>(() => main.ShowDialogAsync<int>(dialog));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => dialog.ShowDialogAsync<int>(main));
+            Assert.Same(dialog, Assert.Single(main.OwnedForms));
+            dialog.Accept(42);
+            Assert.Equal(42, (await result).Value);
+        }
+        finally { main.Close(); }
+    }
+
     [Fact]
     public async Task ADialogKeptOpenKeepsItsOwnerDisabled()
     {

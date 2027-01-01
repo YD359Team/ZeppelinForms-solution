@@ -8,6 +8,7 @@
 		<!-- Exe, а не WinExe: подсистемы Windows в браузере нет.
          RuntimeIdentifier не пишем — SDK сам ставит browser-wasm -->
 		<OutputType>Exe</OutputType>
+		<RunAOTCompilation Condition="'$(Configuration)' == 'Release'">true</RunAOTCompilation>
 		<WasmMainJSPath>wwwroot\main.js</WasmMainJSPath>
 		<!-- нативный Skia перелинковывается в модуль приложения;
          требует workload wasm-tools и Emscripten -->
@@ -21,6 +22,9 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<!-- mono-aot-cross 10.0.16 aborts at sgen-alloc.c:409 on these two bindings.
+		     Keep their managed wrappers as IL until the compiler accepts both. -->
+		<_AOT_InternalForceInterpretAssemblies Include="SkiaSharp.dll;HarfBuzzSharp.dll" Condition="'$(RunAOTCompilation)' == 'true'" />
 		<NativeFileReference Include="zf_webgl.cpp" />
         <ProjectReference Include="..\..\src\ZeppelinForms.Gles\ZeppelinForms.Gles.csproj" />
         <ProjectReference Include="..\..\src\ZeppelinForms.Browser\ZeppelinForms.Browser.csproj" />

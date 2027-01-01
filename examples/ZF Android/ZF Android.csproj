@@ -11,6 +11,7 @@
 		<UseDefaultPublishRuntimeIdentifier>false</UseDefaultPublishRuntimeIdentifier>
 		<RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
 		<OutputType>Exe</OutputType>
+		<RunAOTCompilation Condition="'$(Configuration)' == 'Release'">true</RunAOTCompilation>
 		<RootNamespace>ZF_Android</RootNamespace>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>

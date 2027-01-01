@@ -30,6 +30,7 @@ public class VirtualizingStackPanel : DecoratedPanel
         {
             if (ReferenceEquals(field, value)) return;
 
+            if (field is AsyncPagedItems previous) previous.Detach();
             field = value;
 
             // a new source is a new set of items: the range must be rebuilt,
@@ -38,6 +39,29 @@ public class VirtualizingStackPanel : DecoratedPanel
             Refresh();
         }
     } = [];
+
+    /// <summary>Show a read-only list with a known length. The loader receives
+    /// a zero-based offset and the exact number of rows to return, including
+    /// a shorter final page. It runs synchronously during layout on the UI
+    /// thread. Use a fast local source. Refresh discards the cached pages.</summary>
+    public void SetPagedSource(int count, Func<int, int, IReadOnlyList<object>> loadPage,
+        int pageSize = 128, int cachedPages = 8) =>
+        ItemsSource = new LocalPagedItems(count, loadPage, pageSize, cachedPages);
+
+    /// <summary>Load pages for the viewport asynchronously. The loader receives
+    /// the first index, exact count and a token cancelled when a page leaves
+    /// the viewport. The placeholder factory receives a row index and either
+    /// null while loading or the page error. Refresh retries failed pages.</summary>
+    public void SetAsyncPagedSource(int count,
+        Func<int, int, CancellationToken, Task<IReadOnlyList<object>>> loadPage,
+        Func<int, Exception?, object> placeholder, int pageSize = 128, int cachedPages = 8) =>
+        ItemsSource = new AsyncPagedItems(count, loadPage, placeholder, pageSize, cachedPages, PageReady);
+
+    private void PageReady()
+    {
+        _realizer.Invalidate();
+        Invalidate();
+    }
 
     public Func<object, UIElement>? ItemTemplate
     {
@@ -98,11 +122,18 @@ public class VirtualizingStackPanel : DecoratedPanel
         _realizer = new ItemRealizer(this, CreateContainer, _ => ItemTemplate is null);
 
         OverflowY = Overflow.Auto;
+        Detached += (_, _) =>
+        {
+            if (ItemsSource is not AsyncPagedItems pages) return;
+            pages.Detach();
+            _realizer.Invalidate();
+        };
     }
 
     /// <summary>The contents or order of ItemsSource changed.</summary>
     public void Refresh()
     {
+        if (ItemsSource is PagedItems pages) pages.Invalidate();
         // children are not touched here: clearing them now means showing an empty
         // list in the frame between Refresh and the next measure — that is
         // the flicker. It is enough to declare the range invalid,

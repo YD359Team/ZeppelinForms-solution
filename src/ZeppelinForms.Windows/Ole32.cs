@@ -1,8 +1,9 @@
 ﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
 
 namespace ZeppelinForms.Windows;
 
-internal static class Ole32
+internal static partial class Ole32
 {
     private const string Lib = "ole32.dll";
 
@@ -12,8 +13,8 @@ internal static class Ole32
     [DllImport(Lib)]
     public static extern void OleUninitialize();
 
-    [DllImport(Lib)]
-    public static extern int RegisterDragDrop(nint hwnd, IDropTarget target);
+    [LibraryImport(Lib)]
+    public static partial int RegisterDragDrop(nint hwnd, IDropTarget target);
 
     [DllImport(Lib)]
     public static extern int RevokeDragDrop(nint hwnd);
@@ -56,26 +57,24 @@ internal struct POINTL
     public int y;
 }
 
-[ComImport]
+[GeneratedComInterface]
 [Guid("0000010E-0000-0000-C000-000000000046")]
-[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-internal interface IDataObject
+internal partial interface IDataObject
 {
     [PreserveSig] int GetData(ref FORMATETC format, out STGMEDIUM medium);
     [PreserveSig] int GetDataHere(ref FORMATETC format, ref STGMEDIUM medium);
     [PreserveSig] int QueryGetData(ref FORMATETC format);
     [PreserveSig] int GetCanonicalFormatEtc(ref FORMATETC format, out FORMATETC result);
-    [PreserveSig] int SetData(ref FORMATETC format, ref STGMEDIUM medium, bool release);
+    [PreserveSig] int SetData(ref FORMATETC format, ref STGMEDIUM medium, [MarshalAs(UnmanagedType.Bool)] bool release);
     [PreserveSig] int EnumFormatEtc(uint direction, out nint enumerator);
     [PreserveSig] int DAdvise(ref FORMATETC format, uint flags, nint sink, out uint connection);
     [PreserveSig] int DUnadvise(uint connection);
     [PreserveSig] int EnumDAdvise(out nint enumerator);
 }
 
-[ComImport]
+[GeneratedComInterface]
 [Guid("00000122-0000-0000-C000-000000000046")]
-[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-internal interface IDropTarget
+internal partial interface IDropTarget
 {
     [PreserveSig] int DragEnter(IDataObject data, uint keyState, POINTL point, ref int effect);
     [PreserveSig] int DragOver(uint keyState, POINTL point, ref int effect);

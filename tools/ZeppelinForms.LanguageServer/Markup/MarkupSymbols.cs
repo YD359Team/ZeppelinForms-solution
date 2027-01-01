@@ -214,6 +214,15 @@ internal sealed class MarkupSymbols
             !p.IsStatic && !p.IsIndexer && p.GetMethod is { } getter &&
             Compilation.IsSymbolAccessibleWithin(getter, (ISymbol?)within ?? Compilation.Assembly));
 
+    public IEnumerable<IPropertySymbol> StateProperties(INamedTypeSymbol owner)
+    {
+        var state = Compilation.GetTypeByMetadataName("ZeppelinForms.Data.State`1");
+        var computed = Compilation.GetTypeByMetadataName("ZeppelinForms.Data.Computed`1");
+        return PathProperties(owner, owner).Where(p =>
+            SymbolEqualityComparer.Default.Equals(p.Type.OriginalDefinition, state) ||
+            SymbolEqualityComparer.Default.Equals(p.Type.OriginalDefinition, computed));
+    }
+
     public static bool IsCollection(ITypeSymbol type) =>
         type.AllInterfaces.Append(type as INamedTypeSymbol).Any(i =>
             i is { IsGenericType: true } generic && generic.OriginalDefinition.ToDisplayString() == "System.Collections.Generic.ICollection<T>");

@@ -60,6 +60,28 @@ test("blur cancels a preview and ignores late composition events", async () => {
     assert.deepEqual(calls, ["start", ["update", "に", 1], ["commit", ""], "blur", ["input", "a"]]);
 
     calls.length = 0;
+    Object.assign(globalThis.zfExports, {
+        OnPaste(text) { calls.push(["paste", text]); },
+        OnKeyDown(code, key, mods) { calls.push(["down", code, mods]); },
+        OnKeyUp(code, mods) { calls.push(["up", code, mods]); }
+    });
+    const paste = Object.assign(new Event("paste", { cancelable: true }), {
+        clipboardData: { getData: type => type === "text/plain" ? "a\nb" : "" }
+    });
+    textarea.dispatchEvent(paste);
+    assert.ok(paste.defaultPrevented);
+    send("beforeinput", { inputType: "insertFromPaste", data: "🚀" });
+    assert.deepEqual(calls, [["paste", "a\nb"], ["paste", "🚀"]]);
+    for (const [inputType, code] of [
+        ["historyUndo", "KeyZ"], ["historyRedo", "KeyY"],
+        ["deleteWordBackward", "Backspace"], ["deleteWordForward", "Delete"]
+    ]) {
+        calls.length = 0;
+        send("beforeinput", { inputType });
+        assert.deepEqual(calls, [["down", code, 2], ["up", code, 2]]);
+    }
+
+    calls.length = 0;
     send("compositionstart");
     send("compositionend", { data: "東京" });
     send("compositionend", { data: "東京" });

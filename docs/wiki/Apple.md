@@ -1,7 +1,43 @@
 # macOS and iOS
 
-The experimental `ZeppelinForms.Apple` project embeds one form in an AppKit
-or UIKit view. The application owns the native window and event loop.
+On macOS, create the desktop platform in the AppKit application delegate
+after launch. AppKit runs the event loop. ZF creates a native window for each
+form and follows key window changes, minimization, restoration and closing.
+
+```csharp
+var platform = ApplePlatform.CreateDesktop();
+new App(platform) { MainForm = new Form { Title = "Library" } }.Run();
+```
+
+Use `platform.GetNativeWindow(form)` for AppKit integration while a desktop
+form is open. It returns null after closing and for embedded views.
+
+Use `tool.Show(owner)` for a modeless child or `await dialog.ShowDialogAsync<T>(owner)`
+for a result. The desktop host attaches the child above its native parent.
+A modal owner ignores input and native close requests until its last dialog ends.
+If you open a dialog from another dialog, activating the blocked owner redirects
+keyboard focus to the innermost visible dialog. Use a separate form for each
+pending result.
+Use `Accept(value)` or `Cancel()`. The native close button invokes `Form.Closing`
+and a handler can cancel it. A direct AppKit `NSWindow.Close()` bypasses that
+request. Use `Form.Close()` for a cancellable programmatic close.
+
+`Hide()` and `Show()` keep the same desktop window. The host updates the title,
+opacity and content size of an open window. Use `WindowStartupLocation.Manual` and `Position` to place the
+top left of the window in screen pixels from the primary display's upper left.
+The desktop uses the primary display scale for all positions. Sizes stay in
+logical points. Use `CenterOwner` for dialogs or call `CenterToScreen()` on an
+open window. There is no synchronous nested dialog loop.
+
+On macOS both the embedded view and the desktop host use system cursors and
+accept incoming file URLs and plain text. Set `AllowDrop` on the form and
+the receiving control, choose an effect in `DragOver`, and read `e.Data.Files`
+or `e.Data.Text` in `Drop`. The source must allow the requested operation.
+Try dropping a Finder file or selected text on the sample's main field.
+Dragging out of the application and promised files are not supported.
+
+The default constructor continues to embed one form in an AppKit or UIKit view.
+In embedded mode the application owns both the native window and event loop.
 
 The macOS deployment target is 15.0. The [native CI run](https://github.com/YD359Team/ZeppelinForms-solution/actions/runs/51554679850)
 used Xcode 26.0.1 on an Intel Mac for the desktop and iPhone simulator checks.
@@ -16,6 +52,11 @@ The sample lives in `examples/Apple`. Run it interactively with
 `dotnet build examples/Apple/AppleDemo.csproj -t:Run -f net10.0-macos`,
 or choose `net10.0-ios` for the iPhone simulator.
 
+In the macOS sample, type in the main field and click **Open dialog**.
+Change the text and choose **Apply** to update the owner. Open it again and
+close the dialog from the title bar to discard changes. In both cases the
+main text field should accept the next keystroke.
+
 When packaging a macOS app with HarfBuzzSharp 15, the SDK's default install
 name may exceed the space in the arm64 Mach-O header, even on Intel hosts.
 If `install_name_tool` reports that the updated load commands do not fit,
@@ -27,7 +68,9 @@ On Intel and Apple Silicon the following checks launch the sample, wait for a na
 paint with a nonempty form and simulate a press interrupted by focus loss.
 They check that the next tap works, wait for a repaint after restoring the
 view and check Cyrillic input, emoji deletion and input while inactive.
-The macOS check constructs key events. The iOS check calls the view's
+The macOS check constructs key events, hides and restores an owned window,
+cancels a native close, then checks acceptance, cancellation, overlapping dialogs and
+focus restoration through nested windows. The iOS check calls the view's
 `UIKeyInput` methods directly. Both verify that closing twice raises one
 `Closed` event and removes the form from `Form.OpenForms`.
 
@@ -126,5 +169,5 @@ There is no marked-text composition or native selection interface yet.
 - Close the form during animation and verify that ticks stop.
 
 The host covers drawing, pointer input, timers and plain text
-clipboard integration. Multiple windows, full IME support, native menus,
+clipboard integration. Multiple iOS windows, full IME support, native menus,
 drag and drop, accessibility and store packaging are still pending.

@@ -97,6 +97,30 @@ is compared in blocks of 8 × 8 pixels: the two rasterize glyphs each their own 
 blocks show a word moved, resized, recolored or missing, not the pixels of a stem. A failure
 leaves `parity-<name>.skia.png`, `.gles.png` and `.diff.png` in `Snapshots/Failed`.
 
+## NativeAOT
+
+Run these commands from the repository root on the matching OS with the
+.NET 10 SDK and native compiler toolchain. Each run starts a fresh process.
+The first draws the inspector to `inspector.png` with Skia and headless input.
+The second opens an OS window and schedules closing from its first paint.
+On Windows it also registers and revokes an OLE drop target.
+
+Windows x64
+
+```powershell
+dotnet publish tests/ZeppelinForms.NativeAot.Smoke/Smoke.csproj -c Release -r win-x64 -o native
+./native/Smoke.exe
+./native/Smoke.exe --desktop
+```
+
+Linux x64 with Xvfb
+
+```sh
+dotnet publish tests/ZeppelinForms.NativeAot.Smoke/Smoke.csproj -c Release -r linux-x64 -o native
+./native/Smoke
+xvfb-run -a ./native/Smoke --desktop
+```
+
 ## Benchmarks
 
 `bench/ZeppelinForms.Benchmarks` measures layout, rendering, text and the scrolling of a
@@ -106,6 +130,13 @@ virtualized list against a stored baseline:
 dotnet run --project bench/ZeppelinForms.Benchmarks -c Release
 dotnet run --project bench/ZeppelinForms.Benchmarks -c Release -- --update-baseline
 ```
+
+Run just the paged grid scenarios with
+`dotnet run --project bench/ZeppelinForms.Benchmarks -c Release -- --filter grid.paged`.
+Compare Select All at 1,000 and 1,000,000 rows, ten deselections and a
+100,000-row Shift range. The two scrolling scenarios include Skia rendering
+at 800 × 480 with 128 rows per page. Page and key counters include warmup.
+Allocation and GC measurements exclude warmup. These scenarios use local data.
 
 Run-to-run spread on a desktop reaches tens of percent: take the median of three, and record
 a baseline only on a quiet machine.

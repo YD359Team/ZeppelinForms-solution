@@ -44,11 +44,11 @@ internal static class BuiltInProperties
 
         new("IsVisible", typeof(bool),
             o => ((T)o).IsVisible,
-            (o, v) => ((T)o).IsVisible = (bool)(v ?? true)),
+            (o, v) => ((T)o).IsVisible = (bool)(v ?? true)) { StyledProperty = UIElement.IsVisibleProperty },
 
         new("IsEnabled", typeof(bool),
             o => ((T)o).IsEnabled,
-            (o, v) => ((T)o).IsEnabled = (bool)(v ?? true)),
+            (o, v) => ((T)o).IsEnabled = (bool)(v ?? true)) { StyledProperty = UIElement.IsEnabledProperty },
 
         new("Width", typeof(float),
             o => float.IsFinite(((T)o).Size.Width) ? ((T)o).Size.Width : 0f,
@@ -64,23 +64,23 @@ internal static class BuiltInProperties
 
         new("Opacity", typeof(float),
             o => ((T)o).Opacity,
-            (o, v) => ((T)o).Opacity = (float)(v ?? 1f)),
+            (o, v) => ((T)o).Opacity = (float)(v ?? 1f)) { StyledProperty = UIElement.OpacityProperty },
 
         new("Background", typeof(Color),
             o => ((T)o).Background,
-            (o, v) => ((T)o).Background = (Color)(v ?? Colors.Transparent)),
+            (o, v) => ((T)o).Background = (Color)(v ?? Colors.Transparent)) { StyledProperty = UIElement.BackgroundProperty },
 
         new("Docking", typeof(Dock),
             o => ((T)o).Docking,
-            (o, v) => ((T)o).Docking = (Dock)(v ?? Dock.None)),
+            (o, v) => ((T)o).Docking = (Dock)(v ?? Dock.None)) { StyledProperty = UIElement.DockingProperty },
 
         new("HorizontalAlignment", typeof(HorizontalAlignment),
             o => ((T)o).HorizontalAlignment,
-            (o, v) => ((T)o).HorizontalAlignment = (HorizontalAlignment)(v ?? HorizontalAlignment.Stretch)),
+            (o, v) => ((T)o).HorizontalAlignment = (HorizontalAlignment)(v ?? HorizontalAlignment.Stretch)) { StyledProperty = UIElement.HorizontalAlignmentProperty },
 
         new("VerticalAlignment", typeof(VerticalAlignment),
             o => ((T)o).VerticalAlignment,
-            (o, v) => ((T)o).VerticalAlignment = (VerticalAlignment)(v ?? VerticalAlignment.Stretch)),
+            (o, v) => ((T)o).VerticalAlignment = (VerticalAlignment)(v ?? VerticalAlignment.Stretch)) { StyledProperty = UIElement.VerticalAlignmentProperty },
 
         // read-only — Position is set by layout, changing it by hand makes no sense
         new("Position", typeof(Point), o => ((T)o).Position),

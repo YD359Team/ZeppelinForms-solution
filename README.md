@@ -27,19 +27,33 @@ lists the packages and extensions available to install.
 | Linux | Wayland | Native compositor connection. The compositor chooses window positions |
 | Browser | WebAssembly | Canvas 2D or optional [WebGL2](docs/wiki/Browser.md) in the showcase, async dialogs and browser file pickers. Clipboard access depends on browser permissions |
 | Android | Activity | Touch input, on-screen keyboard and async dialogs on a shared surface |
-| macOS | AppKit | Experimental single-form view for macOS 15 or later, built from source |
+| macOS | AppKit | Experimental native windows or embedded view on macOS 15+, built from source |
 | iOS | UIKit | Experimental single-form view, tested in the iPhone simulator |
 | Headless | In-process | Layout, input and drawing tests without a native window |
 
-The [Apple host](docs/wiki/Apple.md) embeds a form in an existing application.
-AppKit forwards hover, three mouse buttons and two-axis scrolling.
+[NativeAOT smoke tests](docs/wiki/Testing.md#nativeaot) open and paint Win32 and X11 windows on x64 and render the F12 inspector through Skia.
+
+On macOS, [ApplePlatform.CreateDesktop()](docs/wiki/Apple.md) creates an AppKit window per form with owned windows, hide/show and asynchronous dialogs. The default constructor retains the embedded view on both Apple platforms.
+AppKit forwards hover, three mouse buttons and two-axis scrolling. It supports system cursors, incoming file and text drops, and desktop window placement.
 UIKit tracks simultaneous touches. Both hosts support drawing, timers and plain text clipboard access.
 Forward activation and visibility changes with `SetActive` and `SetVisible`
 to cancel interrupted presses and pause animations while hidden.
 AppKit forwards basic keys and text. UIKit provides on-screen input through
 `UIKeyInput`. Marked text for IME composition, accessibility and multiple
-windows are still pending.
+iOS windows are still pending.
 The project is outside the main solution and has no NuGet package.
+
+### Projects using ZeppelinForms
+
+<a href="https://github.com/YD359Team/MdlVisZF"><img src="https://raw.githubusercontent.com/YD359Team/MdlVisZF/2a2cfa73009a229b22563591477f23688dfb5e70/assets/MdlVisZF.webp" alt="MdlVisZF logo" width="64" height="64" align="left"></a>
+
+**[MdlVisZF](https://github.com/YD359Team/MdlVisZF)** is a Warcraft III model editor written in C#.
+It uses ZeppelinForms for the dockable model browser, 3D viewport and animation timeline
+on Windows, Linux, macOS and WebAssembly. [Try it in your browser](https://yd359team.github.io/MdlVisZF/).
+
+<br clear="left">
+
+[![MdlVisZF showing the Reforged HD model of Drek’Thar, the model browser and the animation timeline](assets/projects/MdlVisZF.webp)](https://github.com/YD359Team/MdlVisZF)
 
 ### 🐥 TL;DR
 
@@ -201,7 +215,7 @@ Platform-specific views and abstract base classes are described separately.
 | Run actions | `Button`, `PrimaryButton`, `SecondaryButton`, `DangerButton`, `SplitButton`, `ToggleButton`, `AttachButton`, `AppBarButton` |
 | Choose values | `CheckBox`, `RadioButton`, `ToggleSwitch`, `ComboBox`, `CheckedComboBox` |
 | Pick dates and colors | `Calendar`, `DateTimePicker`, `TimePicker`, `ColorPicker` |
-| Adjust ranges and show progress | `TrackBar`, `RangeSlider`, `ScrollBar`, `ProgressBar`, `CircularProgressBar`, `Loader` |
+| Adjust ranges and show progress | `TrackBar`, `RangeSlider`, `Timeline`, `ScrollBar`, `ProgressBar`, `CircularProgressBar`, `Loader` |
 | Work with lists and trees | `ItemsControl`, `ListBox`, `CheckedListBox`, `DragList`, `TreeView`, `TreeViewItem` |
 | Display and edit data | `Table`, `DataGridView`, `TreeDataGrid`, `PropertyGrid` |
 | Lay out children | `Panel`, `StackPanel`, `VirtualizingStackPanel`, `WrapPanel`, `Grid`, `UniformGrid`, `DockPanel`, `GridSplitter`, `SplitContainer` |

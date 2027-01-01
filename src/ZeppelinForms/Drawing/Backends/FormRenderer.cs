@@ -1,6 +1,7 @@
 ﻿using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms;
 using ZeppelinForms.Forms.Controls.Base;
+using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Forms.Enums;
 using ZeppelinForms.Headless;
 using ZeppelinForms.Theming;
@@ -86,11 +87,12 @@ public static class FormRenderer
             if (form.Content is not null)
                 ElementTreeRenderer.Draw(form.Content, g, clip);
 
-            foreach (var overlay in form.Overlays)
-                ElementTreeRenderer.Draw(overlay, g, clip);
-
+            // Keep the inspected element's tint and label below the inspector cards.
             if (form.IsInspectorEnabled)
                 DrawInspector(form, g);
+
+            foreach (var overlay in form.Overlays)
+                ElementTreeRenderer.Draw(overlay, g, clip);
         }
         finally
         {
@@ -127,8 +129,8 @@ public static class FormRenderer
             new Point(bounds.X - margin.Left, bounds.Y - margin.Top),
             new Size(bounds.Width + margin.Horizontal, bounds.Height + margin.Vertical));
 
-        Color marginTint = new(70, 0xF5, 0x9E, 0x0B);
-        Color paddingTint = new(70, 0x22, 0xC5, 0x5E);
+        Color marginTint = colors.Warning.WithA(70);
+        Color paddingTint = colors.Success.WithA(70);
         Color contentTint = colors.Accent.WithA(40);
 
         Band(g, outer, bounds, marginTint);
@@ -143,17 +145,37 @@ public static class FormRenderer
 
         // a chip with the type, the name and the size, in the theme's accent
         string name = string.IsNullOrEmpty(target.Name) ? string.Empty : $" #{target.Name}";
-        string info = $"{target.GetType().Name}{name}  {bounds.Width:0} × {bounds.Height:0}";
-
         Font font = Font.Default.WithSize(Math.Max(10f, Font.Default.Size - 2f));
+        string dimensions = $"  {bounds.Width:0} × {bounds.Height:0}";
+        Size area = form.InspectorLabelArea;
+        float room = area.Width - 14f;
+        if (room <= 0) return;
+        float remaining = room - TextMeasurer.Current.MeasureText(dimensions, font).Width;
+        string caption = target.GetType().Name + name;
+        string info = remaining >= 44f
+            ? TextWrapper.Ellipsize(caption, remaining, font, atWord: false) + dimensions
+            : TextWrapper.Ellipsize(caption, room, font, atWord: false);
         Size text = TextMeasurer.Current.MeasureText(info, font);
 
+        float width = Math.Min(text.Width + 14f, area.Width);
+        float height = text.Height + 6f;
+        if (width <= 0 || height > area.Height) return;
+        float y = bounds.Y >= height + 4f ? bounds.Y - height - 4f : bounds.Bottom + 4f;
+        // A full-height element has no room above or below. Put its label
+        // inside the upper edge, clear of the audit card at the bottom.
+        if (y + height > area.Height) y = Math.Max(4f, bounds.Y + 4f);
         var chip = new Rectangle(
-            new Point(bounds.X, bounds.Y - text.Height - 10f >= 0 ? bounds.Y - text.Height - 10f : bounds.Bottom + 4f),
-            new Size(text.Width + 14f, text.Height + 6f));
+            new Point(Math.Clamp(bounds.X, 0, area.Width - width),
+                Math.Clamp(y, 0, area.Height - height)),
+            new Size(width, height));
 
         g.FillRoundRectangle(chip, new CornerRadius(4f), colors.Accent);
+        g.Save();
+        // Keep glyph overhangs inside the inset even when a backend rounds
+        // text metrics differently from its rasterizer.
+        g.ClipRect(new Rectangle(chip.X + 6, chip.Y, Math.Max(0, chip.Width - 12), chip.Height));
         g.DrawText(info, chip, colors.TextOnAccent, font, HorizontalContentAlignment.Center, VerticalContentAlignment.Center);
+        g.Restore();
     }
 
     /// <summary>Fill the band between two rectangles, the inner inside the outer.</summary>

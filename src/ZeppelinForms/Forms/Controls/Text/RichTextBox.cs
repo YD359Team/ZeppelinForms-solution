@@ -186,6 +186,20 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
     }
 
 
+    /// <inheritdoc cref="TextDocument.UndoLimit"/>
+    public int UndoLimit
+    {
+        get => _document.Text.UndoLimit;
+        set => _document.Text.UndoLimit = value;
+    }
+
+    /// <inheritdoc cref="TextDocument.UndoTextByteLimit"/>
+    public long UndoTextByteLimit
+    {
+        get => _document.Text.UndoTextByteLimit;
+        set => _document.Text.UndoTextByteLimit = value;
+    }
+
     /// <summary>Whether <see cref="Undo"/> has an edit to take back.</summary>
     public bool CanUndo => _document.Text.CanUndo && !IsReadOnly;
 
@@ -218,11 +232,13 @@ public partial class RichTextBox : TextInputControl, ITextCompositionTarget
         switch (e.Key)
         {
             case Key.Backspace when !IsReadOnly:
-                TrackDelete(() => _document.Text.Backspace());
+                if (ctrl) TrackDelete(() => _document.Text.DeleteWord(backward: true));
+                else TrackDelete(() => _document.Text.Backspace());
                 e.Handled = true;
                 break;
             case Key.Delete when !IsReadOnly:
-                TrackDelete(() => _document.Text.Delete());
+                if (ctrl) TrackDelete(() => _document.Text.DeleteWord(backward: false));
+                else TrackDelete(() => _document.Text.Delete());
                 e.Handled = true;
                 break;
             case Key.Left when ctrl:

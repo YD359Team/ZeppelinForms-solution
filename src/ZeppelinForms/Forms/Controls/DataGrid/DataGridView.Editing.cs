@@ -32,6 +32,7 @@ public partial class DataGridView
 {
     private UIElement? _editor;
     private object? _editRecord;
+    private object? _editIdentity;
     private DataGridViewColumn? _editColumn;
 
     /// <summary>No cell is edited, whatever its column allows.</summary>
@@ -61,7 +62,7 @@ public partial class DataGridView
         {
             if (_editRecord is null || _editColumn is null) return null;
 
-            int row = DisplayIndexOf(_editRecord);
+            int row = DisplayIndexOf(_editIdentity);
             int column = Columns.IndexOf(_editColumn);
 
             return row >= 0 && column >= 0 ? new DataGridViewCellIndex(row, column) : null;
@@ -79,7 +80,7 @@ public partial class DataGridView
 
     /// <summary>Whether a cell can be edited: the grid and the column allow it.</summary>
     public bool IsCellEditable(int row, int column) =>
-        !ReadOnly && row >= 0 && row < Items.Count && column >= 0 && column < Columns.Count &&
+        !ReadOnly && IsRowLoaded(row) && column >= 0 && column < Columns.Count &&
         Columns[column].IsEditable;
 
     /// <summary>Begin editing the current cell — the lead row, the current column.</summary>
@@ -101,6 +102,7 @@ public partial class DataGridView
         if (!IsCellEditable(row, column) || !IsEffectivelyEnabled || FindForm() is not { } form) return false;
 
         object record = RowItem(row);
+        object identity = SelectionRecord(row);
         DataGridViewColumn editColumn = Columns[column];
 
         var args = new DataGridViewCellEditingEventArgs(record, editColumn);
@@ -118,6 +120,7 @@ public partial class DataGridView
 
         _editor = editor;
         _editRecord = record;
+        _editIdentity = identity;
         _editColumn = editColumn;
 
         editor.Font = EffectiveFont;
@@ -142,10 +145,12 @@ public partial class DataGridView
 
         if (!column.TryGetEditedValue(editor, record, out object? value)) return false;
 
+        object? identity = _editIdentity;
         CloseEditor();
 
         // the record may have left the rows while it was edited
-        if (DisplayIndexOf(record) >= 0) WriteCell(record, column, value);
+        int row = DisplayIndexOf(identity);
+        if (row >= 0) WriteCell(IsPaged && IsRowLoaded(row) ? RowItem(row) : record, column, value);
 
         return true;
     }
@@ -182,7 +187,7 @@ public partial class DataGridView
 
         // a grid sorted by the column moves the row to its new place; the selection
         // and the lead follow the record there
-        if (SortColumnIndex >= 0)
+        if (SortColumnIndex >= 0 || IsPaged)
         {
             BuildOrder();
             RestoreSelection(null);
@@ -226,6 +231,7 @@ public partial class DataGridView
         // would end the edit a second time
         _editor = null;
         _editRecord = null;
+        _editIdentity = null;
         _editColumn = null;
 
         editor.PreviewKeyDown -= OnEditorPreviewKeyDown;
@@ -309,7 +315,7 @@ public partial class DataGridView
                 // keeps it where it is
                 if (EndEdit())
                 {
-                    int down = Math.Min(SelectedIndex + 1, Items.Count - 1);
+                    int down = Math.Min(SelectedIndex + 1, RowCount - 1);
                     SelectAt(down, CurrentColumnIndex, SelectGesture.Only);
                     ScrollIntoView(down, CurrentColumnIndex);
                 }
@@ -338,7 +344,7 @@ public partial class DataGridView
 
         int step = backwards ? -1 : 1;
 
-        for (int i = 0; i < Items.Count * columns; i++)
+        for (int i = 0; i < RowCount * columns; i++)
         {
             column += step;
 
@@ -353,7 +359,7 @@ public partial class DataGridView
                 row--;
             }
 
-            if (row < 0 || row >= Items.Count) return;
+            if (row < 0 || row >= RowCount) return;
 
             if (IsCellEditable(row, column) && BeginEdit(row, column)) return;
         }
@@ -400,6 +406,8 @@ public partial class DataGridView
 
         // a source that outlives the window must not hold it through its events
         _dataSource?.OnDetached();
+        _form = null;
+        if (_pagedRows is AsyncPagedItems pages) pages.Detach();
 
         base.OnDetached();
     }

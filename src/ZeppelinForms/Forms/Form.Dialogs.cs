@@ -21,7 +21,7 @@ public partial class Form
                 $"Platform {platform.GetType().Name} does not support a nested loop. " +
                 "Use ShowDialogAsync.");
 
-        BeginDialog(owner, platform);
+        var ownerWindow = BeginDialog(owner, platform);
 
         try
         {
@@ -29,7 +29,7 @@ public partial class Form
         }
         finally
         {
-            EndDialog(owner);
+            EndDialog(owner, ownerWindow);
         }
 
         return Result<T>();
@@ -42,7 +42,7 @@ public partial class Form
         IPlatform platform = owner.Platform
             ?? throw new InvalidOperationException("The dialog owner is not bound to a platform yet.");
 
-        BeginDialog(owner, platform);
+        var ownerWindow = BeginDialog(owner, platform);
 
         try
         {
@@ -50,7 +50,7 @@ public partial class Form
         }
         finally
         {
-            EndDialog(owner);
+            EndDialog(owner, ownerWindow);
         }
 
         return Result<T>();
@@ -58,8 +58,13 @@ public partial class Form
 
     private TaskCompletionSource? _dialogClosed;
 
-    private void BeginDialog(Form owner, IPlatform platform)
+    private IPlatformWindow? BeginDialog(Form owner, IPlatform platform)
     {
+        ValidateOwner(owner);
+        if (_dialogClosed is not null || (!_isClosed && PlatformWindow is not null))
+            throw new InvalidOperationException("The form already has a window or a pending dialog result.");
+
+        var ownerWindow = owner.PlatformWindow;
         IsDialog = true;
         Platform = platform;
 
@@ -75,27 +80,47 @@ public partial class Form
         // dialog was a window of its own and could fall behind the one it blocked
         SetOwner(owner);
 
-        // and sized to its content, if it asks to be: the window is created at Size
-        ApplySizeToContent();
-
-        platform.CreateWindow(this);
+        try
+        {
+            // and sized to its content, if it asks to be: the window is created at Size
+            ApplySizeToContent();
+            platform.CreateWindow(this);
+        }
+        catch
+        {
+            // A host can reject a second window, for example an embedded Apple view.
+            SetOwner(null);
+            IsDialog = false;
+            _dialogClosed = null;
+            throw;
+        }
 
         // modality is a disabled owner, not a nested loop:
         // the first is needed everywhere, the second only on desktop platforms
-        owner.PlatformWindow?.SetEnabled(false);
+        ownerWindow?.SetEnabled(false);
 
         Show();
+        return ownerWindow;
     }
 
-    private void EndDialog(Form owner)
+    // RequestClose runs while this dialog still belongs to the owner. By the
+    // time the await resumes it has left the list and another dialog may have opened.
+    private bool BlocksOwnerBesides(Form closing)
     {
-        if (owner.PlatformWindow is { } ownerWindow)
-        {
-            ownerWindow.SetEnabled(true);
-            ownerWindow.Activate();
-        }
+        foreach (Form child in _ownedForms)
+            if (!ReferenceEquals(child, closing) && child._dialogClosed is not null)
+                return true;
+        return false;
+    }
 
+    private void EndDialog(Form owner, IPlatformWindow? ownerWindow)
+    {
         _dialogClosed = null;
+        if (ownerWindow is null || owner._isClosed ||
+            !ReferenceEquals(owner.PlatformWindow, ownerWindow) || owner.BlocksOwnerBesides(this)) return;
+
+        ownerWindow.SetEnabled(true);
+        ownerWindow.Activate();
     }
 
     internal DialogResult<T> Result<T>() =>

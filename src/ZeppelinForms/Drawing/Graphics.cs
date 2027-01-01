@@ -147,12 +147,7 @@ public abstract class Graphics
     public void DrawWireframe(ReadOnlySpan<Point> vertices, ReadOnlySpan<ushort> indices, Color color, float width)
     {
         if (indices.IsEmpty) return;
-        if (indices.Length % 3 != 0)
-            throw new ArgumentException("Each triangle needs three indices.", nameof(indices));
-
-        foreach (ushort index in indices)
-            if (index >= vertices.Length)
-                throw new ArgumentException("An index is outside the vertex span.", nameof(indices));
+        ValidateTriangles(vertices, indices);
 
         // 64 faces fill three Skia batches. DrawLines also keeps the backend's
         // transform, line cap and clipping rules for a single segment.
@@ -172,6 +167,65 @@ public abstract class Graphics
             count = 0;
         }
         if (count > 0) DrawLines(edges[..count], color, width);
+    }
+
+    /// <summary>Maps an image onto indexed triangles. Each vertex has one normalized
+    /// texture coordinate, with (0, 0) at the top left and (1, 1) at the bottom right.
+    /// Coordinates interpolate linearly in screen space and clamp at the image edges.</summary>
+    /// <exception cref="ArgumentException">Invalid indices or mismatched coordinate count.</exception>
+    /// <exception cref="NotSupportedException">The renderer does not support textured meshes.</exception>
+    public virtual void DrawTexturedTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<Point> textureCoordinates,
+        ReadOnlySpan<int> indices, Image image)
+    {
+        ValidateTexturedTriangles(vertices, textureCoordinates, indices, image);
+        if (!indices.IsEmpty) throw new NotSupportedException("This renderer does not support textured triangles.");
+    }
+
+    /// <summary>Draw textured triangles from the same 16-bit faces as DrawWireframe.
+    /// Custom renderers can use their 32-bit implementation as a fallback.</summary>
+    public virtual void DrawTexturedTriangles16(ReadOnlySpan<Point> vertices, ReadOnlySpan<Point> textureCoordinates,
+        ReadOnlySpan<ushort> indices, Image image)
+    {
+        ValidateTexturedTriangles(vertices, textureCoordinates, indices, image);
+        if (indices.IsEmpty) return;
+        int[] expanded = ArrayPool<int>.Shared.Rent(indices.Length);
+        try
+        {
+            for (int i = 0; i < indices.Length; i++) expanded[i] = indices[i];
+            DrawTexturedTriangles(vertices, textureCoordinates, expanded.AsSpan(0, indices.Length), image);
+        }
+        finally
+        {
+            ArrayPool<int>.Shared.Return(expanded);
+        }
+    }
+
+    private static void ValidateTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<ushort> indices)
+    {
+        if (indices.Length % 3 != 0)
+            throw new ArgumentException("Each triangle needs three indices.", nameof(indices));
+
+        foreach (ushort index in indices)
+            if (index >= vertices.Length)
+                throw new ArgumentException("An index is outside the vertex span.", nameof(indices));
+    }
+
+    internal static void ValidateTexturedTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<Point> textureCoordinates,
+        ReadOnlySpan<ushort> indices, Image image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        if (textureCoordinates.Length != vertices.Length)
+            throw new ArgumentException("Each vertex needs one texture coordinate.", nameof(textureCoordinates));
+        ValidateTriangles(vertices, indices);
+    }
+
+    internal static void ValidateTexturedTriangles(ReadOnlySpan<Point> vertices, ReadOnlySpan<Point> textureCoordinates,
+        ReadOnlySpan<int> indices, Image image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        if (textureCoordinates.Length != vertices.Length)
+            throw new ArgumentException("Each vertex needs one texture coordinate.", nameof(textureCoordinates));
+        ValidateTriangles(vertices, indices);
     }
 
     /// <summary>Draws independent triangles in index order. Each group of three
@@ -405,6 +459,25 @@ public abstract class Graphics
 
     public abstract void ClipRoundRect(Rectangle rect, CornerRadius radius);
     public abstract void Rotate(float degrees);
+    /// <summary>Clip in control coordinates before applying the camera.
+    /// Dispose the scope to restore the previous clip and transform.</summary>
+    public TransformScope PushViewport(Rectangle viewport, Camera2D camera)
+    {
+        Matrix3x2 matrix = camera.Transform(viewport);
+        Save();
+        try
+        {
+            ClipRect(viewport);
+            if (!matrix.IsIdentity) ApplyTransform(matrix);
+            return new TransformScope(this);
+        }
+        catch
+        {
+            Restore();
+            throw;
+        }
+    }
+
     /// <summary>Save drawing state and apply a local transform. Dispose the
     /// returned scope with using before drawing in the previous coordinates.</summary>
     public TransformScope PushTransform(Matrix3x2 matrix)

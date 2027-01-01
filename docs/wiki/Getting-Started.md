@@ -115,8 +115,17 @@ kill a background process without calling `OnDestroy`.
 
 ## macOS and iOS
 
-The [Apple host](Apple) embeds a single form in an AppKit or UIKit view.
+On macOS, [ApplePlatform.CreateDesktop()](Apple) creates an AppKit window per form.
+The default Apple host embeds a single form in an AppKit or UIKit view.
 Use the project reference in `examples/Apple` while the host is experimental.
+
+## NativeAOT
+
+Use a platform-specific executable project and set `<PublishAot>true</PublishAot>`
+in its property group. Keep `[STAThread]` on the Windows entry point for OLE
+drag and drop. The [desktop smoke test](Testing#nativeaot) publishes and runs
+Win32 and X11 applications on x64. These checks cover one window and the Skia
+renderer. Other platform, renderer and architecture combinations need their own checks.
 
 ## Headless
 

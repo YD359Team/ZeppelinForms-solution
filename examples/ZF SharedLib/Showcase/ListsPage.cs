@@ -2,6 +2,7 @@ using ZeppelinForms.Core.Collections;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms.Controls;
 using ZeppelinForms.Forms.Controls.Base;
+using ZeppelinForms.Forms.Controls.DataGrid;
 using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Forms.Enums;
 using ZF_SharedLib.Models;
@@ -9,9 +10,20 @@ using ZF_SharedLib.Models;
 namespace ZF_SharedLib.Showcase;
 
 /// <summary>Lists: one choice or many, check boxes in the rows, rows of any look,
-/// ten thousand rows at no cost, and a menu laid out as a list.</summary>
+/// a million paged rows, and a menu laid out as a list.</summary>
 internal static class ListsPage
 {
+    private sealed class Numbers : IPagedGridSource
+    {
+        private bool _reverse;
+        public int Count => 1_000_000;
+        public long GetRowKey(int row) => _reverse ? Count - 1 - row : row;
+        public int IndexOfKey(long key) => key < 0 || key >= Count ? -1 : (int)GetRowKey((int)key);
+        public void ApplySort(int columnIndex, bool descending) => _reverse = columnIndex == 0 && descending;
+        public IReadOnlyList<object> LoadPage(int start, int count) =>
+            Enumerable.Range(start, count).Select(row => (object)(GetRowKey(row) + 1)).ToArray();
+    }
+
     public static UIElement Create()
     {
         // ===== selection =====
@@ -49,21 +61,38 @@ internal static class ListsPage
 
         // ===== virtualization =====
 
-        object[] numbers = [.. Enumerable.Range(1, 10_000).Select(i => (object)i)];
+        var table = new DataGridView
+        {
+            SelectionMode = SelectionMode.Extended,
+            Size = new(260, 240),
+            Columns = { new DataGridViewColumn { Header = "Number", Value = item => item } },
+        };
+        var numbers = new Numbers();
+        table.SetAsyncPagedSource(numbers, async (start, count, token) =>
+        {
+            var rows = numbers.LoadPage(start, count);
+            await Task.Delay(180, token);
+            return rows;
+        }, static (_, error) => error is null ? "Loading…" : "Page unavailable");
 
         var huge = new VirtualizingStackPanel
         {
             Size = new(260, 240),
             ItemHeight = 28,
-            ItemsSource = numbers,
             ItemTemplate = item => new Label
             {
-                Text = $"Row {item:N0}",
+                Text = item is string message ? message : $"Row {item:N0}",
                 Padding = new(10, 0),
                 VerticalContentAlign = VerticalContentAlignment.Center,
             },
             OverflowY = Overflow.Auto,
         };
+
+        huge.SetAsyncPagedSource(1_000_000, static async (start, count, token) =>
+        {
+            await Task.Delay(120, token);
+            return Enumerable.Range(start + 1, count).Select(i => (object)i).ToArray();
+        }, static (_, error) => error is null ? "Loading…" : "Page unavailable");
 
         // ===== menu =====
 
@@ -87,7 +116,8 @@ internal static class ListsPage
             Demo.Section("Selection", selection, "SelectionMode: Single, Multiple (every click toggles) or Extended (Ctrl and Shift)"),
             Demo.Section("Check boxes", Demo.Column(todo, checkedCount), "ToggleOnRowClick: a click anywhere on the row checks it"),
             Demo.Section("Item template", rich, "ItemTemplate turns each item into the element that shows it"),
-            Demo.Section("Ten thousand rows", huge, "VirtualizingStackPanel makes rows only for the visible part: scroll as fast as you like"),
+            Demo.Section("Paged grid", table, "Press Ctrl+A, Ctrl-click to exclude a number, then sort. Pages load asynchronously."),
+            Demo.Section("One million rows", huge, "Scroll anywhere to load rows on demand. The cache holds eight pages of 128 rows"),
             Demo.Section("Menu list", Demo.Column(menu, invoked), "The arrows move along it and skip the separator and the disabled item"));
     }
 

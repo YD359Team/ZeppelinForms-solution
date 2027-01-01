@@ -140,6 +140,21 @@ A sheet rises from the bottom over a scrim (`IsModal`); dragging it down, tappin
 scrim, back and Escape close it (`IsDismissible`). `Closing` may keep it open. At most
 `MaxHeightRatio` of the form's height, at most `MaxSheetWidth` wide on a wide form.
 
+## Hold for a context menu
+
+```csharp
+var copy = new MenuItem { Text = "Copy" };
+copy.Click += (_, _) => CopySelection();
+row.ContextMenu = [copy];
+```
+
+Hold one finger or a pen for 500 ms. The nearest menu on the hit element
+or its ancestors opens. A short tap, movement beyond tap tolerance,
+cancellation or a second finger stops the pending menu. Lifting the finger
+after the menu opens does not click the underlying control. A custom
+`LongPressGestureRecognizer` on the path up to the menu takes precedence.
+Right-click uses the same menu. Try the Context menu example on Overlays.
+
 ## Swipe view
 
 ```csharp

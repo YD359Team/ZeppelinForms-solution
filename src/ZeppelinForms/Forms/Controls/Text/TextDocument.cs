@@ -9,15 +9,44 @@ namespace ZeppelinForms.Core.Text;
 /// <summary>Text with a caret and selection. Knows nothing about drawing or input.</summary>
 public sealed class TextDocument
 {
-    private readonly Stack<TextEdit> _undo = new();
-    private readonly Stack<TextEdit> _redo = new();
+    // A single ring keeps undo and redo in chronological order. Moving the
+    // cursor does not copy an edit or charge its text to the budget twice.
+    private TextEdit?[] _history = [];
+    private int _head, _count, _cursor;
+    private long _historyBytes;
+
+    /// <summary>Maximum combined undo and redo entries. Zero disables history.</summary>
+    public int UndoLimit
+    {
+        get;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            field = value;
+            TrimHistory();
+        }
+    } = 1000;
+
+    /// <summary>Combined UTF-16 bytes of inserted and removed text. Excludes
+    /// object overhead, spare capacity, and rich formatting metadata.</summary>
+    public long UndoTextByteLimit
+    {
+        get;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            field = value;
+            TrimHistory();
+        }
+    } = 64L * 1024 * 1024;
+
     private bool _applyingHistory;
 
     /// <summary>The window for merging sequential typing into one operation.</summary>
     public TimeSpan MergeWindow { get; set; } = TimeSpan.FromSeconds(1);
 
-    public bool CanUndo => _undo.Count > 0;
-    public bool CanRedo => _redo.Count > 0;
+    public bool CanUndo => _cursor > 0;
+    public bool CanRedo => _cursor < _count;
 
     private GapTextBuffer _text = new(string.Empty);
     internal GapTextBuffer Buffer => _text;
@@ -30,6 +59,11 @@ public sealed class TextDocument
 
     /// <summary>Fenwick tree of lazy suffix shifts applied to the cached line starts.</summary>
     private int[]? _lineStartDeltas;
+
+    // Unused entries between the two runs of starts. A nearby Enter or
+    // Backspace changes the gap instead of copying the rest of the index.
+    private int _gapLine;
+    private int _freeLines;
 
     public string Text
     {
@@ -75,7 +109,7 @@ public sealed class TextDocument
     public string[] Lines => Text.Split('\n');
 
     /// <summary>Number of logical lines, including an empty final line after a trailing newline.</summary>
-    internal int LineCount => LineStarts.Length;
+    internal int LineCount => LineStarts.Length - _freeLines;
 
     /// <summary>Length of a line without its terminating newline.</summary>
     internal int GetLineLength(int line)
@@ -118,28 +152,84 @@ public sealed class TextDocument
     /// </remarks>
     private void Splice(int position, int length, string insertion)
     {
-        bool sameLines = _lineStarts is not null &&
-                         insertion.IndexOf('\n') < 0 &&
-                         _text.Slice(position, length).IndexOf('\n') < 0;
+        int first = 0, deleted = 0, added = 0;
+        if (_lineStarts is not null)
+        {
+            first = UpperBoundLineStart(position);
+            if (length != 0) deleted = UpperBoundLineStart(position + length) - first;
+            added = insertion.AsSpan().Count('\n');
+        }
 
         RemovedCharacter = length == 1 ? _text[position] : null;
         _text.Replace(position, length, insertion);
         Revision++;
+        if (_lineStarts is null) return;
 
-        if (!sameLines)
+        if (deleted != 0 || added != 0)
         {
-            _lineStarts = null;
-            _lineStartDeltas = null;
-            return;
+            int newCount = LineCount - deleted + added;
+            // Grow lazily for a large paste. Also release a disproportionately
+            // large index after deleting most of the document.
+            if (newCount > _lineStarts.Length ||
+                (_lineStarts.Length > 1024 && newCount < _lineStarts.Length / 4))
+            {
+                _lineStarts = null;
+                _lineStartDeltas = null;
+                return;
+            }
+
+            MoveLineGap(first);
+            _freeLines += deleted;
+            for (int i = 0; i < insertion.Length; i++)
+            {
+                if (insertion[i] != '\n') continue;
+                _lineStarts[_gapLine] = position + i + 1 - DeltaAt(_gapLine);
+                _gapLine++;
+                _freeLines--;
+            }
         }
 
+        // Every surviving start after the edit receives the same offset.
+        // Record that suffix shift in O(log N) instead of rewriting every entry.
         int shift = insertion.Length - length;
-        if (shift == 0) return;
+        if (shift != 0) ShiftLineStartsFrom(first + added, shift);
+    }
 
-        // The edit cannot change line structure. Every line start after the
-        // edited line receives the same offset; record that suffix shift in
-        // O(log N) instead of rewriting every later entry.
-        ShiftLineStartsFrom(UpperBoundLineStart(position), shift);
+    private int Slot(int line) => line < _gapLine ? line : line + _freeLines;
+
+    private void MoveLineGap(int line)
+    {
+        if (_gapLine == line) return;
+        int[] starts = LineStarts;
+        int distance = Math.Abs(line - _gapLine);
+        if (_freeLines != 0)
+        {
+            // Deltas belong to physical slots. For a distant move flatten
+            // them in linear time instead of doing two tree walks per line.
+            if (_lineStartDeltas is { } tree && distance > starts.Length / 8)
+            {
+                for (int i = starts.Length; i > 0; i--)
+                {
+                    int parent = i + (i & -i);
+                    if (parent <= starts.Length) tree[parent] -= tree[i];
+                }
+                int delta = 0;
+                for (int i = 0; i < starts.Length; i++)
+                {
+                    delta += tree[i + 1];
+                    starts[i] += delta;
+                }
+                Array.Clear(tree);
+            }
+
+            int source = line < _gapLine ? line : _gapLine + _freeLines;
+            int destination = line < _gapLine ? line + _freeLines : _gapLine;
+            Array.Copy(starts, source, starts, destination, distance);
+            if (_lineStartDeltas is not null && distance <= starts.Length / 8)
+                for (int i = 0; i < distance; i++)
+                    starts[destination + i] += DeltaAt(source + i) - DeltaAt(destination + i);
+        }
+        _gapLine = line;
     }
 
     private int[] LineStarts
@@ -148,8 +238,10 @@ public sealed class TextDocument
         {
             if (_lineStarts is not null) return _lineStarts;
 
-            // counted first: one array of the right size, not a list grown and copied
-            var starts = new int[_text.BreakCount + 1];
+            // Count first, then allocate one array with room for nearby edits.
+            _gapLine = _text.BreakCount + 1;
+            _freeLines = Math.Clamp(_gapLine / 16, 8, 4096);
+            var starts = new int[_gapLine + _freeLines];
             int line = 1;
 
             for (int i = _text.IndexOf('\n'); i >= 0; i = _text.IndexOf('\n', i + 1))
@@ -164,6 +256,12 @@ public sealed class TextDocument
     private int LineStartAt(int line)
     {
         int[] starts = LineStarts;
+        int slot = Slot(line);
+        return starts[slot] + DeltaAt(slot);
+    }
+
+    private int DeltaAt(int line)
+    {
         int delta = 0;
 
         if (_lineStartDeltas is { } tree)
@@ -172,7 +270,7 @@ public sealed class TextDocument
                 delta += tree[i];
         }
 
-        return starts[line] + delta;
+        return delta;
     }
 
     /// <summary>First line whose current start is strictly after the given position.</summary>
@@ -184,11 +282,11 @@ public sealed class TextDocument
         if (_lineStartDeltas is not { } tree)
         {
             int low = 0;
-            int high = count;
+            int high = count - _freeLines;
             while (low < high)
             {
                 int middle = low + ((high - low) >> 1);
-                if (starts[middle] <= position)
+                if (starts[Slot(middle)] <= position)
                     low = middle + 1;
                 else
                     high = middle;
@@ -211,20 +309,25 @@ public sealed class TextDocument
                 continue;
 
             int candidateDelta = delta + tree[next];
-            if (starts[next - 1] + candidateDelta <= position)
+            // The gap has the key of the preceding line, so the search
+            // crosses either all of it or none of it. Line zero never moves.
+            int slot = next - 1;
+            bool within = slot >= _gapLine && slot < _gapLine + _freeLines;
+            if (within ? LineStartAt(_gapLine - 1) <= position : starts[slot] + candidateDelta <= position)
             {
                 index = next;
                 delta = candidateDelta;
             }
         }
 
-        return index;
+        return index > _gapLine ? index - _freeLines : index;
     }
 
     /// <summary>Add a shift to all line starts from <paramref name="firstLine"/> onward.</summary>
     private void ShiftLineStartsFrom(int firstLine, int shift)
     {
         int count = LineStarts.Length;
+        firstLine = Slot(firstLine);
         if (firstLine >= count) return;
 
         int[] tree = _lineStartDeltas ??= new int[count + 1];
@@ -236,7 +339,7 @@ public sealed class TextDocument
     private int LineLength(int line)
     {
         int start = LineStartAt(line);
-        int end = line + 1 < LineStarts.Length ? LineStartAt(line + 1) - 1 : _text.Length;
+        int end = line + 1 < LineCount ? LineStartAt(line + 1) - 1 : _text.Length;
         return end - start;
     }
 
@@ -344,7 +447,6 @@ public sealed class TextDocument
 
     public (int Line, int Column) ToPosition(int index)
     {
-        int[] starts = LineStarts;
         index = Math.Clamp(index, 0, _text.Length);
 
         // The last line whose (possibly lazily shifted) start is at or before the index.
@@ -354,8 +456,7 @@ public sealed class TextDocument
 
     public int FromPosition(int line, int column)
     {
-        int[] starts = LineStarts;
-        line = Math.Clamp(line, 0, starts.Length - 1);
+        line = Math.Clamp(line, 0, LineCount - 1);
 
         return LineStartAt(line) + Math.Clamp(column, 0, LineLength(line));
     }
@@ -392,10 +493,7 @@ public sealed class TextDocument
         {
             var edit = new TextEdit(position, removed, insertion, caretBefore, anchorBefore, CaretIndex);
 
-            if (!(_undo.Count > 0 && _undo.Peek().TryMerge(edit, MergeWindow)))
-                _undo.Push(edit);
-
-            _redo.Clear();   // a new edit cuts off the redo branch
+            Remember(edit);
             StyleEdit?.Invoke(edit, length, insertion.Length, false);
         }
 
@@ -406,9 +504,9 @@ public sealed class TextDocument
 
     public bool Undo()
     {
-        if (_undo.Count == 0) return false;
+        if (!CanUndo || _applyingHistory) return false;
 
-        TextEdit edit = _undo.Pop();
+        TextEdit edit = _history[SlotOfEdit(--_cursor)]!;
 
         _applyingHistory = true;
         try
@@ -425,8 +523,6 @@ public sealed class TextDocument
             _applyingHistory = false;
         }
 
-        _redo.Push(edit);
-
         Changed?.Invoke(this, EventArgs.Empty);
         CaretMoved?.Invoke(this, EventArgs.Empty);
         return true;
@@ -434,9 +530,9 @@ public sealed class TextDocument
 
     public bool Redo()
     {
-        if (_redo.Count == 0) return false;
+        if (!CanRedo || _applyingHistory) return false;
 
-        TextEdit edit = _redo.Pop();
+        TextEdit edit = _history[SlotOfEdit(_cursor++)]!;
 
         _applyingHistory = true;
         try
@@ -453,17 +549,81 @@ public sealed class TextDocument
             _applyingHistory = false;
         }
 
-        _undo.Push(edit);
-
         Changed?.Invoke(this, EventArgs.Empty);
         CaretMoved?.Invoke(this, EventArgs.Empty);
         return true;
     }
 
+    private int SlotOfEdit(int index) => (_head + index) % _history.Length;
+
+    private static long TextBytes(TextEdit edit) =>
+        sizeof(char) * ((long)edit.RemovedText.Length + edit.InsertedLength);
+
+    private void RemoveHistoryEntry(int slot)
+    {
+        _historyBytes -= TextBytes(_history[slot]!);
+        _history[slot] = null;
+        _count--;
+    }
+
+    private void TrimHistory()
+    {
+        // Keep a contiguous path from the current document. Once no undo
+        // entries remain, discard the furthest redo first.
+        while (_count > UndoLimit || _historyBytes > UndoTextByteLimit)
+        {
+            if (_cursor == 0) RemoveHistoryEntry(SlotOfEdit(_count - 1));
+            else
+            {
+                RemoveHistoryEntry(_head);
+                _head = SlotOfEdit(1);
+                _cursor--;
+            }
+        }
+    }
+
+    private void Remember(TextEdit edit)
+    {
+        long bytes = TextBytes(edit);
+        if (UndoLimit == 0 || bytes > UndoTextByteLimit)
+        {
+            // An unrecorded edit breaks the path back to every older state.
+            ClearHistory();
+            return;
+        }
+
+        // A new edit cuts off the redo branch.
+        while (_count > _cursor) RemoveHistoryEntry(SlotOfEdit(_count - 1));
+        if (_cursor > 0)
+        {
+            TextEdit last = _history[SlotOfEdit(_cursor - 1)]!;
+            if (TextBytes(last) <= UndoTextByteLimit - bytes && last.TryMerge(edit, MergeWindow))
+            {
+                _historyBytes += bytes;
+                TrimHistory();
+                return;
+            }
+        }
+
+        if (_count == _history.Length)
+        {
+            var larger = new TextEdit?[Math.Max(4, _count * 2)];
+            for (int i = 0; i < _count; i++) larger[i] = _history[SlotOfEdit(i)];
+            _history = larger;
+            _head = 0;
+        }
+
+        _history[SlotOfEdit(_count)] = edit;
+        _count++;
+        _cursor++;
+        _historyBytes += bytes;
+        TrimHistory();
+    }
+
     public void ClearHistory()
     {
-        _undo.Clear();
-        _redo.Clear();
+        while (_count > 0) RemoveHistoryEntry(SlotOfEdit(_count - 1));
+        _head = _cursor = 0;
     }
 
     public void SelectWord()
@@ -485,23 +645,35 @@ public sealed class TextDocument
         SetCaret(FromPosition(line, LineLength(line)), extendSelection: true);
     }
 
-    public void MoveWordLeft(bool extend)
+    public void MoveWordLeft(bool extend) => SetCaret(PreviousWord(), extend);
+
+    private int PreviousWord()
     {
         int index = CaretIndex;
 
         while (index > 0 && char.IsWhiteSpace(_text[index - 1])) index--;
         while (index > 0 && !char.IsWhiteSpace(_text[index - 1])) index--;
 
-        SetCaret(index, extend);
+        return index;
     }
 
-    public void MoveWordRight(bool extend)
+    public void MoveWordRight(bool extend) => SetCaret(NextWord(), extend);
+
+    private int NextWord()
     {
         int index = CaretIndex;
 
         while (index < _text.Length && !char.IsWhiteSpace(_text[index])) index++;
         while (index < _text.Length && char.IsWhiteSpace(_text[index])) index++;
 
-        SetCaret(index, extend);
+        return index;
+    }
+
+    internal void DeleteWord(bool backward)
+    {
+        if (DeleteSelection()) return;
+        int start = backward ? PreviousWord() : CaretIndex;
+        int end = backward ? CaretIndex : NextWord();
+        if (end > start) Replace(start, end - start, string.Empty);
     }
 }

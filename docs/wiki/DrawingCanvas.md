@@ -75,6 +75,32 @@ green tracks allocated bytes and orange marks collections since the previous
 sample (taller for older generations). Collections are process-wide. The
 overlay itself contributes to the current frame. Call `Reset()` between runs.
 
+## Camera and viewport
+
+Import `ZeppelinForms.Drawing`. A `Camera2D` is an immutable value. Its default
+center is the world origin and its default zoom is 1. A viewport is a rectangle
+in the drawing canvas, including its local offset. Use the same rectangle for
+painting and hit testing. For example, given a nonempty `view` and world bounds:
+
+```csharp
+var camera = Camera2D.Fit(worldBounds, view);
+camera = camera.Pan(dx, dy);
+camera = camera.ZoomAt(localCursor, camera.Zoom * 1.25f, view);
+Point hit = camera.ToWorld(localCursor, view);
+Point label = camera.ToScreen(hit, view);
+using (g.PushViewport(view, camera))
+{
+    DrawScene(g);
+}
+```
+
+The cursor and drag deltas are in control-local units. Positive deltas move
+the scene right and down. Zoom is an absolute positive scale. Each viewport
+clips before applying its camera and restores both on disposal. Draw overlays
+after the scope. Call `RequestRedraw()` after changing the camera, or
+`InvalidateStaticLayer()` if the cached background also moves. The showcase
+keeps the profiler and grid fixed while the waveform and mesh move.
+
 ## Viewport input
 
 For orbit or pan gestures, subclass `DrawingCanvas` and call `CaptureMouse()`

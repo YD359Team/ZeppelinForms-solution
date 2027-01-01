@@ -81,6 +81,7 @@ public sealed class LanguageServerTests : IDisposable
 
         public partial class OrderForm
         {
+            private ZeppelinForms.Data.State<string> Draft { get; } = new("");
             private void OnCancel(object? sender, MouseClickEventArgs e) { }
         }
         """;
@@ -223,6 +224,20 @@ public sealed class LanguageServerTests : IDisposable
 
         Assert.Equal(["Name"], Labels(items));
         Assert.Equal(position - 1, from);
+    }
+
+    [Fact]
+    public void ComponentStateOffersLocalPropertiesAndTheirDeclarations()
+    {
+        var (_, text, position, symbols) = Open(
+            "<StackPanel Class=\"Shop.OrderForm\">\n  <Label Text=\"{State Dr|aft}\"/>\n</StackPanel>");
+        var (items, from) = MarkupCompletion.Complete(text, position, symbols);
+        Assert.Contains("Draft", Labels(items));
+        Assert.DoesNotContain("Children", Labels(items));
+        Assert.Equal("Dr", text[from..position]);
+        var hover = MarkupHover.At(text, position, symbols);
+        Assert.NotNull(hover);
+        Assert.Equal("Draft", text[hover.Value.Start..hover.Value.End]);
     }
 
     [Fact]

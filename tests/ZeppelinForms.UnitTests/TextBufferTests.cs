@@ -10,6 +10,62 @@ namespace ZeppelinForms.UnitTests;
 [Collection("Platform")]
 public sealed class TextBufferTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TwoDistantEditsShareTheSourceUntilBothAreUndone(bool rightFirst)
+    {
+        string source = new('a', 2_000_000);
+        var document = new TextDocument { Text = source };
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        document.SetCaret(rightFirst ? source.Length - 1 : 1);
+        document.Insert("x");
+        document.SetCaret(rightFirst ? 1 : document.Buffer.Length - 1);
+        document.Insert("y");
+        string left = document.Buffer.Slice(0, 3).ToString();
+        string right = document.Buffer.Slice(document.Buffer.Length - 3, 3).ToString();
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.True(allocated < 85_000, $"Two edits allocated {allocated} bytes.");
+        Assert.Equal(rightFirst ? "aya" : "axa", left);
+        Assert.Equal(rightFirst ? "axa" : "aya", right);
+        string snapshot = document.Text;
+        Assert.True(document.Undo());
+        Assert.True(document.Undo());
+        Assert.Same(source, document.Text);
+        Assert.True(document.Redo());
+        Assert.True(document.Redo());
+        Assert.Equal(snapshot, document.Text);
+    }
+
+    [Fact]
+    public void AlternatingEditsKeepBothRangesAndTheSourceBetweenThemReadable()
+    {
+        string expected = new string('a', 50_000) + "\nabc\ndef\nghi\n" + new string('z', 50_000);
+        var buffer = new GapTextBuffer(expected);
+        void Change(int start, int removed, string insertion)
+        {
+            buffer.Replace(start, removed, insertion);
+            expected = expected.Remove(start, removed).Insert(start, insertion);
+            Assert.Equal(expected.Length, buffer.Length);
+            Assert.Equal(expected.Count(c => c == '\n'), buffer.BreakCount);
+            Assert.Equal(expected.Substring(49_998, 27), buffer.Slice(49_998, 27).ToString());
+            for (int i = 49_999; i < 50_020; i++)
+            {
+                Assert.Equal(expected[i], buffer[i]);
+                Assert.Equal(expected.IndexOf('\n', i), buffer.IndexOf('\n', i));
+                Assert.Equal(expected.LastIndexOf('\n', i), buffer.LastBreakBefore(i + 1));
+            }
+            Assert.Equal(expected, buffer.Snapshot);
+        }
+
+        Change(50_009, 3, "👍🏽\n");
+        Change(50_001, 3, "");
+        Change(50_001, 0, "X\nY\n");
+        Change(50_010, 4, "!");
+        Change(50_002, 10, "\n");
+    }
+
     [Fact]
     public void UndoRestoresTheSourceAndLetsTheNextEditMoveToTheOtherEnd()
     {
@@ -102,6 +158,68 @@ public sealed class TextBufferTests
             Assert.Equal(expected[position], buffer[position]);
         }
         Assert.Equal(expected, buffer.Snapshot);
+    }
+
+    [Fact]
+    public void SplittingAndJoiningALargeDocumentReusesTheLineIndex()
+    {
+        var document = new TextDocument { IsMultiline = true, Text = string.Concat(Enumerable.Repeat("abc\n", 50_000)) };
+        document.SetCaret(document.FromPosition(25_000, 2));
+        document.Insert("\n");
+        document.Backspace();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 64; i++)
+        {
+            document.Insert("\n");
+            _ = document.FromPosition(49_999, 1);
+            document.Backspace();
+            _ = document.ToPosition(document.CaretIndex);
+            document.ClearHistory();
+        }
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(bytes < 100_000, $"64 line splits and joins allocated {bytes} bytes.");
+        Assert.Equal(50_001, document.LineCount);
+        Assert.Equal((25_000, 2), document.ToPosition(document.CaretIndex));
+    }
+
+    [Fact]
+    public void MovingTheLineGapPreservesLazyShiftsAcrossUndoAndRedo()
+    {
+        var random = new Random(230);
+        string text = string.Concat(Enumerable.Repeat("abc\n", 1200));
+        var document = new TextDocument { IsMultiline = true, Text = text, MergeWindow = TimeSpan.MinValue };
+        Assert.Equal(1201, document.LineCount);
+        string[] pieces = ["\n", "\n\n", "a", "abc\ndef", "", "\r\n", "🚀"];
+        for (int i = 0; i < 400; i++)
+        {
+            int start = random.Next(text.Length);
+            int length = Math.Min(text.Length - start, random.Next(1, 7));
+            string piece = pieces[random.Next(pieces.Length)];
+            document.SetCaret(start);
+            document.SetCaret(start + length, extendSelection: true);
+            document.Insert(piece);
+            string next = text.Remove(start, length).Insert(start, piece);
+            Check(next);
+            Assert.True(document.Undo());
+            Check(text);
+            Assert.True(document.Redo());
+            Check(next);
+            text = next;
+        }
+
+        void Check(string expected)
+        {
+            int[] starts = [0, .. Enumerable.Range(0, expected.Length).Where(i => expected[i] == '\n').Select(i => i + 1)];
+            Assert.Equal(starts.Length, document.LineCount);
+            foreach (int line in new[] { 0, random.Next(starts.Length), starts.Length - 1 })
+            {
+                int offset = starts[line];
+                Assert.Equal(offset, document.FromPosition(line, 0));
+                Assert.Equal((line, 0), document.ToPosition(offset));
+                int end = line + 1 == starts.Length ? expected.Length : starts[line + 1] - 1;
+                Assert.Equal((line, end - offset), document.ToPosition(end));
+            }
+        }
     }
 
     [Fact]
@@ -256,6 +374,42 @@ public sealed class TextBufferTests
         Assert.Contains(2, editor.FoldedLineStarts);
         editor.ExpandAllFolds();
         Assert.Equal(11, editor.VisibleLinesBefore(11));
+    }
+
+    [Fact]
+    public void ReplacingOneCharacterDoesNotCopyTheFoldingSuffix()
+    {
+        var editor = new CodeEdit
+        {
+            SyntaxRules = null,
+            Text = string.Concat(Enumerable.Repeat("class X {\nint value;\n}\n", 12_000)),
+        };
+        var document = editor.Document;
+        document.SetCaret(6);
+        document.SetCaret(7, extendSelection: true);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        document.Insert("Y");
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(allocated < 200_000, $"A single replacement allocated {allocated} bytes.");
+        Assert.InRange(editor.FoldLastScannedCharacters, 1, 25);
+        Assert.Equal(12_000, editor.FoldRegions.Count);
+    }
+
+    [Fact]
+    public void ANewFirstLineAndAnUnterminatedCommentMatchFreshFolding()
+    {
+        var editor = new CodeEdit { Text = "{\n{\n}\n}\n{\n}\n" };
+        var fresh = new CodeEdit();
+        foreach (string change in new[] { "\n", "/*", "*/", "{\n}\n", "x" })
+        {
+            editor.Document.Insert(change);
+            fresh.Text = editor.Text;
+            Assert.Equal(fresh.FoldRegions.ToArray(), editor.FoldRegions.ToArray());
+            editor.Document.Undo();
+            fresh.Text = editor.Text;
+            Assert.Equal(fresh.FoldRegions.ToArray(), editor.FoldRegions.ToArray());
+            editor.Document.Redo();
+        }
     }
 
     [Fact]
