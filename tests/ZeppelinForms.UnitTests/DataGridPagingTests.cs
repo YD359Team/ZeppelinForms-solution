@@ -329,4 +329,44 @@ public class DataGridPagingTests
         }
         finally { form.PlatformWindow!.Close(); }
     }
+
+    [Fact]
+    public void RepeatingAPartialShiftRangeReusesItsStorageAndFollowsKeys()
+    {
+        var source = new Source { Count = 30_000 };
+        var grid = Create(source);
+        grid.SelectionMode = SelectionMode.Extended;
+        var form = new Form { Size = new Size(480, 300), Content = grid };
+        new HeadlessPlatform().CreateWindow(form);
+        try
+        {
+            form.UpdateLayout();
+            form.FocusElement(grid);
+            void SelectRange()
+            {
+                grid.SelectedIndex = 10_000;
+                HeadlessInput.PressKey(form, Key.End, KeyModifiers.Shift);
+            }
+
+            SelectRange();
+            SelectRange();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            SelectRange();
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            // Leave room for keyboard input and focus events. One object per
+            // key alone would cost at least 320 KB on the desktop runners.
+            Assert.InRange(bytes, 0L, 64L * 1024);
+            Assert.Equal(20_000, grid.SelectedIndices.Count);
+            Assert.False(grid.IsRowSelected(9_999));
+            grid.SortBy(0, descending: true);
+            Assert.True(grid.IsRowSelected(0));
+            Assert.True(grid.IsRowSelected(19_999));
+            Assert.False(grid.IsRowSelected(20_000));
+            Assert.Equal(19_999, grid.SelectedIndices[^1]);
+            grid.SetRowSelected(0, false);
+            Assert.Equal(1, grid.SelectedIndices[0]);
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
 }

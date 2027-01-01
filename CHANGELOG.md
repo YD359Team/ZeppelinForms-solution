@@ -11,6 +11,9 @@
 
 ### DataGridView
 
+- Reuse numeric key storage when extending a partial row selection with
+  Shift in paged grids. Rebinding releases the previous range capacity.
+
 - Added paged grid benchmarks for selection, exceptions, keyboard ranges
   and Skia frames with cached and newly loaded rows.
 

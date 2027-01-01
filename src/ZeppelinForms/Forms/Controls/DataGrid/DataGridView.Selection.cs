@@ -63,7 +63,10 @@ public partial class DataGridView
     private DataGridViewSelectionUnit? _allPaged;
     private int _allRowCount;
 
-    private readonly HashSet<object> _selectedRows = new(RecordComparer.Instance);
+    private readonly HashSet<object> _selectedRows = new(ReferenceEqualityComparer.Instance);
+    // Keep value keys inline. A Shift range used to allocate a PageKey per row
+    // on every keystroke, even when the set already had enough capacity.
+    private readonly HashSet<long> _pagedRowKeys = [];
     private readonly HashSet<CellKey> _selectedCells = [];
     private readonly HashSet<DataGridViewColumn> _selectedColumns = new(ReferenceEqualityComparer.Instance);
 
@@ -190,9 +193,10 @@ public partial class DataGridView
     public bool IsRowSelected(int row) =>
         SelectionUnit == DataGridViewSelectionUnit.FullRow &&
         row >= 0 && row < RowCount &&
-        (_allPaged == DataGridViewSelectionUnit.FullRow
-            ? _selectedRows.Count == 0 || !_selectedRows.Contains(SelectionRecord(row))
-            : _selectedRows.Count != 0 && _selectedRows.Contains(SelectionRecord(row)));
+        (_pagedSource is { } source
+            ? (_allPaged == DataGridViewSelectionUnit.FullRow) !=
+              (_pagedRowKeys.Count != 0 && _pagedRowKeys.Contains(source.GetRowKey(row)))
+            : _selectedRows.Count != 0 && _selectedRows.Contains(RowItem(row)));
 
     /// <summary>Whether a column is selected as a whole — selecting columns.</summary>
     public bool IsColumnSelected(int column) =>
@@ -222,19 +226,26 @@ public partial class DataGridView
     {
         get
         {
-            List<int> rows = [];
+            if (SelectionUnit == DataGridViewSelectionUnit.FullColumn) return Array.Empty<int>();
 
-            if (SelectionUnit == DataGridViewSelectionUnit.FullColumn) return rows;
+            if (IsPaged && SelectionUnit == DataGridViewSelectionUnit.FullRow)
+            {
+                if (_pagedRowKeys.Count == 0)
+                    return _allPaged is null ? Array.Empty<int>() : new SelectedRowSnapshot(RowCount, []);
 
-            if (_allPaged is not null) return AllSelectedIndices();
+                int[] positions = [.. _pagedRowKeys.Select(PagedIndexOf).Where(index => index >= 0).Order()];
+                return _allPaged is null ? positions : new SelectedRowSnapshot(RowCount, positions);
+            }
+            if (_allPaged is not null) return SelectedCellRows();
 
             HashSet<object> records = SelectionUnit == DataGridViewSelectionUnit.FullRow
                 ? _selectedRows
                 : new HashSet<object>(_selectedCells.Select(cell => cell.Record), RecordComparer.Instance);
 
-            if (records.Count == 0) return rows;
+            if (records.Count == 0) return Array.Empty<int>();
             if (IsPaged) return [.. records.Select(DisplayIndexOf).Where(index => index >= 0).Order()];
 
+            List<int> rows = [];
             for (int row = 0; row < RowCount; row++)
                 if (records.Contains(RowItem(row)))
                     rows.Add(row);
@@ -576,6 +587,7 @@ public partial class DataGridView
         switch (SelectionUnit)
         {
             case DataGridViewSelectionUnit.FullRow:
+                if (IsPaged) _pagedRowKeys.EnsureCapacity(Math.Abs(toRow - fromRow) + 1);
                 for (int row = Math.Min(fromRow, toRow); row <= Math.Max(fromRow, toRow); row++)
                     changed |= AddUnit(row, -1);
                 break;
@@ -597,9 +609,9 @@ public partial class DataGridView
 
     private long SelectionCount => _allPaged switch
     {
-        DataGridViewSelectionUnit.FullRow => RowCount - _selectedRows.Count,
+        DataGridViewSelectionUnit.FullRow => RowCount - _pagedRowKeys.Count,
         DataGridViewSelectionUnit.Cell => (long)RowCount * Columns.Count - _selectedCells.Count,
-        _ => (long)_selectedRows.Count + _selectedCells.Count + _selectedColumns.Count,
+        _ => (long)_selectedRows.Count + _pagedRowKeys.Count + _selectedCells.Count + _selectedColumns.Count,
     };
 
     private bool HasSelectedCell(DataGridViewColumn column) =>
@@ -609,8 +621,11 @@ public partial class DataGridView
 
     private bool SetRowMembership(int row, bool selected)
     {
-        object record = SelectionRecord(row);
-        bool changed = selected == (_allPaged is null) ? _selectedRows.Add(record) : _selectedRows.Remove(record);
+        if (_pagedSource is not { } source)
+            return selected ? _selectedRows.Add(RowItem(row)) : _selectedRows.Remove(RowItem(row));
+
+        long key = source.GetRowKey(row);
+        bool changed = selected == (_allPaged is null) ? _pagedRowKeys.Add(key) : _pagedRowKeys.Remove(key);
         if (_allPaged is not null && !HasSelection) ClearSets();
         return changed;
     }
@@ -631,12 +646,16 @@ public partial class DataGridView
         return true;
     }
 
-    private SelectedRowSnapshot AllSelectedIndices()
+    private int PagedIndexOf(long key)
+    {
+        int index = _pagedSource!.IndexOfKey(key);
+        return index >= 0 && index < RowCount ? index : -1;
+    }
+
+    private SelectedRowSnapshot SelectedCellRows()
     {
         // A cell selection skips a row only when every column was unchecked.
-        IEnumerable<object> omitted = _allPaged == DataGridViewSelectionUnit.FullRow
-            ? _selectedRows
-            : _selectedCells.GroupBy(cell => cell.Record, RecordComparer.Instance)
+        IEnumerable<object> omitted = _selectedCells.GroupBy(cell => cell.Record, RecordComparer.Instance)
                 .Where(group => group.Count() == Columns.Count).Select(group => group.Key);
 
         return new SelectedRowSnapshot(RowCount, [.. omitted.Select(DisplayIndexOf).Where(i => i >= 0).Order()]);
@@ -687,6 +706,7 @@ public partial class DataGridView
         _allPaged = null;
 
         _selectedRows.Clear();
+        _pagedRowKeys.Clear();
         _selectedCells.Clear();
         _selectedColumns.Clear();
 
@@ -729,11 +749,7 @@ public partial class DataGridView
     private int DisplayIndexOf(object? record)
     {
         if (record is null) return -1;
-        if (_pagedSource is { } source)
-        {
-            int index = record is PageKey key ? source.IndexOfKey(key.Id) : -1;
-            return index >= 0 && index < RowCount ? index : -1;
-        }
+        if (IsPaged) return record is PageKey key ? PagedIndexOf(key.Id) : -1;
 
         for (int row = 0; row < RowCount; row++)
             if (ReferenceEquals(RowItem(row), record))
@@ -786,7 +802,7 @@ public partial class DataGridView
         bool changed = change is not null && ForgetRemovedRecords(change);
         if (IsPaged)
         {
-            changed |= _selectedRows.RemoveWhere(record => DisplayIndexOf(record) < 0) > 0;
+            changed |= _pagedRowKeys.RemoveWhere(key => PagedIndexOf(key) < 0) > 0;
             changed |= _selectedCells.RemoveWhere(cell => DisplayIndexOf(cell.Record) < 0) > 0;
             if (_allPaged is not null)
             {

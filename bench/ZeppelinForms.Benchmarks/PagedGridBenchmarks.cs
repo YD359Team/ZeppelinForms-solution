@@ -120,7 +120,7 @@ internal static class PagedGridBenchmarks
         {
             Form.PlatformWindow!.Close();
             _surface.Dispose();
-            return $"Including warmup: {_source.Loads} pages, {_source.Keys} row key reads";
+            return $"Including warmup: page loads = {_source.Loads}, row key reads = {_source.Keys}";
         }
     }
 }

@@ -109,6 +109,7 @@ public partial class DataGridView
 
         CancelEdit();
         ClearSelection();
+        _pagedRowKeys.TrimExcess();
         SetLeadRow(-1);
         if (DataSource is not null) DataSource = null;
         if (Items.Count > 0) Items.Clear();
