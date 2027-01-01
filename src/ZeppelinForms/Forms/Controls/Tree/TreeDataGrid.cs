@@ -241,15 +241,20 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
             return;
         }
 
-        if (change.Action == NotifyCollectionChangedAction.Add && change.NewItems is { Count: 1 } &&
-            change.NewStartingIndex >= 0)
+        if (change.Action == NotifyCollectionChangedAction.Add && change.NewItems is { Count: > 0 } batch &&
+            change.NewStartingIndex >= 0 && (batch.Count == 1 || SortColumnIndex < 0))
         {
-            var node = parent.Children[change.NewStartingIndex];
-            int start = InsertionRow(parent, change.NewStartingIndex);
+            // A sorted batch can land in several disjoint runs. Let Flatten
+            // publish that case atomically, preserving equal-key order.
+            int start = InsertionRow(parent, change.NewStartingIndex, batch.Count);
             if (start >= 0)
             {
-                List<TreeNode> added = [node];
-                if (node.IsExpanded) AppendDescendants(node, added);
+                List<TreeNode> added = new(batch.Count);
+                foreach (TreeNode node in batch)
+                {
+                    added.Add(node);
+                    if (node.IsExpanded) AppendDescendants(node, added);
+                }
                 InsertVisible(start, added);
                 return;
             }
@@ -268,7 +273,7 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
         Flatten();
     }
 
-    private int InsertionRow(TreeNode parent, int index)
+    private int InsertionRow(TreeNode parent, int index, int count)
     {
         var siblings = parent.Children;
         int previous = index - 1;
@@ -284,10 +289,10 @@ public partial class TreeDataGrid : DataGridView, ITreeHost
                 if (previous < 0 || order.Compare(siblings[i], siblings[previous]) >= 0) previous = i;
             }
         }
-        else if (parent == _root && index == siblings.Count - 1)
+        else if (parent == _root && index + count == siblings.Count)
             return _rows.Count;
-        else if (index + 1 < siblings.Count)
-            return RowOf(siblings[index + 1]);
+        else if (index + count < siblings.Count)
+            return RowOf(siblings[index + count]);
 
         if (previous < 0)
         {

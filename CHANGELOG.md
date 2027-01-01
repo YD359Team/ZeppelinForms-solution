@@ -69,6 +69,8 @@
 
 ### TreeDataGrid
 
+- Append an unsorted page with `AddRange` without rereading earlier records.
+  Refresh expanders for child lists that changed while the tree was detached.
 - Insert or remove a record without rebuilding unrelated rows. Removing a duplicate
   keeps the expansion state of the remaining occurrence.
 - Keep the lead on the selected occurrence when another branch opens or closes.

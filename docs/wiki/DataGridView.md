@@ -250,3 +250,8 @@ rows, including visible descendants. A collapsed branch keeps its changes until
 you expand it. Removing one occurrence of a repeated record preserves the other
 nodes and their expansion state. Use `BeginUpdate()` and `EndUpdate()` around
 bulk edits to rebuild the visible rows once.
+
+For an unsorted grid, append a page with `ZfCollection<T>.AddRange(page)`.
+The grid reads the new models and publishes their rows together. Children stay
+lazy until expansion. A sorted page can span several positions, so the grid
+rebuilds the visible order. Loading pages remains the application's job.

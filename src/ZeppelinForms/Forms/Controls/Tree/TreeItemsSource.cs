@@ -280,6 +280,16 @@ public sealed class TreeItemsSource<T> : TreeItemsSource where T : class
 
         IList<TreeNode> level = parent?.Children ?? tree.Nodes;
 
+        // Attaching after Fill normally sees exactly the same level. Avoid a
+        // queue per model and the extra membership set, but still pick up
+        // child collections replaced while the view was detached.
+        if (models is IList<T> list && Matches(level, list))
+        {
+            foreach (TreeNode node in level)
+                RefreshBranch(node, deep);
+            return;
+        }
+
         // the nodes there are, by item: each node is taken once
         Dictionary<T, Queue<TreeNode>> present = new(ReferenceEqualityComparer.Instance);
 
@@ -305,10 +315,7 @@ public sealed class TreeItemsSource<T> : TreeItemsSource where T : class
 
                 // a kept node follows its item's children — the item may have new ones
                 // — and, expanded once, follows them further down
-                NodeInfo info = _nodes[kept];
-                bool replaced = RefreshChildren(kept, info);
-
-                if (info.Realized && (replaced || deep)) Sync(kept, info.Children, deep);
+                RefreshBranch(kept, deep);
             }
             else
             {
@@ -353,6 +360,26 @@ public sealed class TreeItemsSource<T> : TreeItemsSource where T : class
         // once in the tree: an expansion makes the children as a click would
         foreach (TreeNode node in made)
             ReadExpanded(node, _nodes[node].Model);
+    }
+
+    private bool Matches(IList<TreeNode> level, IList<T> list)
+    {
+        if (level.Count != list.Count) return false;
+        for (int i = 0; i < level.Count; i++)
+            if (!_nodes.TryGetValue(level[i], out var info) || !ReferenceEquals(info.Model, list[i]))
+                return false;
+        return true;
+    }
+
+    private void RefreshBranch(TreeNode node, bool deep)
+    {
+        NodeInfo info = _nodes[node];
+        bool replaced = RefreshChildren(node, info);
+        if (info.Realized && (replaced || deep)) Sync(node, info.Children, deep);
+        // An existing list can change while detached without changing identity.
+        // Refresh the expander without materializing any child nodes.
+        else if (deep && !replaced && !info.Realized && info.Children is ICollection or IReadOnlyCollection<T>)
+            node.HasUnrealizedChildren = HasAny(info.Children);
     }
 
     /// <summary>The item's children read again: an item may give another collection
@@ -445,6 +472,22 @@ public sealed class TreeItemsSource<T> : TreeItemsSource where T : class
         if (_tree is TreeDataGrid grid && models is IList<T> list)
         {
             IList<TreeNode> level = parent?.Children ?? grid.Nodes;
+            if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems is { Count: > 1 } batch &&
+                e.NewStartingIndex == level.Count && level is ZfCollection<TreeNode> nodes &&
+                list.Count == level.Count + batch.Count && MatchesAppend(list, level.Count, batch))
+            {
+                // AddRange publishes one level change. Make only the appended
+                // nodes and let expansion realize their children on demand.
+                var made = new TreeNode[batch.Count];
+                for (int i = 0; i < made.Length; i++)
+                    made[i] = Make(list[e.NewStartingIndex + i]);
+                nodes.AddRange(made);
+                if (_getExpanded is not null)
+                    foreach (var node in made)
+                        if (_nodes.TryGetValue(node, out var created)) ReadExpanded(node, created.Model);
+                return;
+            }
+
             if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems is { Count: 1 } added &&
                 e.NewStartingIndex >= 0 && e.NewStartingIndex <= level.Count &&
                 list.Count == level.Count + 1 && added[0] is T model &&
@@ -469,6 +512,13 @@ public sealed class TreeItemsSource<T> : TreeItemsSource where T : class
         }
 
         Sync(parent, models);
+    }
+
+    private static bool MatchesAppend(IList<T> list, int start, IList batch)
+    {
+        for (int i = 0; i < batch.Count; i++)
+            if (batch[i] is not T model || !ReferenceEquals(list[start + i], model)) return false;
+        return true;
     }
 
     private void OnChildrenChanged(TreeNode node, NodeInfo info, NotifyCollectionChangedEventArgs e)

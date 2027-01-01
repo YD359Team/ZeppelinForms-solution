@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using Xunit;
+using ZeppelinForms.Core.Collections;
 using ZeppelinForms.Drawing;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms;
@@ -298,6 +299,114 @@ public class TreeDataGridTests
         parent.Expand();
         Assert.Equal(["parent", "tail"], grid.Items.Cast<string>());
         Assert.False(parent.IsExpanded);
+    }
+
+    [Fact]
+    public void AppendingAPageReadsOnlyNewModelsAndPublishesOneRange()
+    {
+        ZfCollection<Entry> roots = new(Enumerable.Range(0, 10_000).Select(i => new Entry("old", i)));
+        int reads = 0;
+        var grid = new TreeDataGrid
+        {
+            ItemsSource = TreeItemsSource.Create(roots, item =>
+            {
+                reads++;
+                return item.Children;
+            }),
+        };
+        var form = new Form { Size = new Size(400, 300), Content = grid };
+        var window = new HeadlessPlatform().CreateWindow(form);
+        try
+        {
+            form.UpdateLayout();
+            grid.SelectedIndex = 9999;
+            var selected = grid.SelectedNode;
+            var page = Enumerable.Range(0, 256).Select(i => new Entry("new", i)).ToArray();
+            page[0].Children.Add(new Entry("lazy", 0));
+            List<NotifyCollectionChangedEventArgs> changes = [];
+            grid.Items.CollectionChanged += (_, e) => changes.Add(e);
+            reads = 0;
+            roots.AddRange(page);
+
+            Assert.Equal(page.Length, reads);
+            var change = Assert.Single(changes);
+            Assert.Equal(NotifyCollectionChangedAction.Add, change.Action);
+            Assert.Equal(10_000, change.NewStartingIndex);
+            Assert.Equal(page.Length, change.NewItems!.Count);
+            Assert.Same(page[^1], grid.RowItem(10_255));
+            Assert.Same(selected, grid.SelectedNode);
+            var parent = grid.NodeAt(10_000)!;
+            Assert.True(parent.HasUnrealizedChildren);
+            Assert.Empty(parent.Children);
+            parent.Expand();
+            Assert.Same(page[0].Children[0], grid.RowItem(10_001));
+        }
+        finally { window.Close(); }
+    }
+
+    [Fact]
+    public void AppendedSubtreesStayBeforeTheNextRoot()
+    {
+        var grid = new TreeDataGrid();
+        var parent = new TreeNode("parent") { IsExpanded = true };
+        var first = new TreeNode("first") { IsExpanded = true, Children = { new TreeNode("leaf") } };
+        parent.Children.Add(first);
+        grid.Nodes.Add(parent);
+        grid.Nodes.Add(new TreeNode("tail"));
+        grid.SelectedIndex = 3;
+        List<NotifyCollectionChangedEventArgs> changes = [];
+        grid.Items.CollectionChanged += (_, e) => changes.Add(e);
+        parent.Children.AddRange([
+            new TreeNode("second") { IsExpanded = true, Children = { new TreeNode("nested") } },
+            new TreeNode("third"),
+        ]);
+        var range = Assert.Single(changes);
+        Assert.Equal(3, range.NewStartingIndex);
+        Assert.Equal(3, range.NewItems!.Count);
+        Assert.Equal(["parent", "first", "leaf", "second", "nested", "third", "tail"], grid.Items.Cast<string>());
+        Assert.Equal(6, grid.SelectedIndex);
+    }
+
+    [Fact]
+    public void SortedPagesCanLandOnBothSidesOfAnExistingRecord()
+    {
+        var original = new Entry("middle", 2);
+        ZfCollection<Entry> roots = [original];
+        var (form, grid) = Show(roots);
+        try
+        {
+            grid.SortBy(1, descending: false);
+            grid.SelectedIndex = 0;
+            roots.AddRange([new Entry("last", 3), new Entry("first", 1), new Entry("equal", 2)]);
+            Assert.Equal(["first", "middle", "equal", "last"], Rows(grid));
+            Assert.Same(original, grid.SelectedItem);
+        }
+        finally { form.PlatformWindow!.Close(); }
+    }
+
+    [Fact]
+    public void AttachingTheSameRootsRefreshesUnrealizedChildCounts()
+    {
+        var gained = new Entry("gained", 1);
+        var lost = new Entry("lost", 2);
+        lost.Children.Add(new Entry("old", 3));
+        ObservableCollection<Entry> roots = [gained, lost];
+        var grid = new TreeDataGrid { ItemsSource = TreeItemsSource.Create(roots, item => item.Children) };
+        var kept = grid.NodeAt(0)!;
+        gained.Children.Add(new Entry("new", 4));
+        lost.Children.Clear();
+        var form = new Form { Size = new Size(400, 300), Content = grid };
+        var window = new HeadlessPlatform().CreateWindow(form);
+        try
+        {
+            Assert.Same(kept, grid.NodeAt(0));
+            Assert.True(kept.HasChildren);
+            Assert.Empty(kept.Children);
+            Assert.False(grid.NodeAt(1)!.HasChildren);
+            kept.Expand();
+            Assert.Equal(["gained", "new", "lost"], Rows(grid));
+        }
+        finally { window.Close(); }
     }
 
     [Fact]
