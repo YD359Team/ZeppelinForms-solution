@@ -27,10 +27,43 @@
             width: 100%;
             height: 100%;
         }
+        #startup {
+            position: fixed;
+            inset: 0;
+            display: grid;
+            place-content: center;
+            gap: 12px;
+            padding: 24px;
+            background: #f7f9fc;
+            color: #172338;
+            text-align: center;
+            font: 15px/1.5 system-ui, sans-serif;
+        }
+        #startup strong { font-size: 24px; letter-spacing: -.5px; }
+        #startup progress { width: min(280px, 75vw); margin: auto; accent-color: #1666c5; }
+        #startup button { justify-self: center; padding: 8px 20px; font: inherit; }
+        @media (prefers-color-scheme: dark) {
+            #startup { background: #121b2b; color: #eef4ff; }
+        }
     </style>
 </head>
 <body>
     <canvas id="zf-canvas"></canvas>
-    <script type="module" src="main#[.{fingerprint}].js"></script>
+    <div id="startup" role="status" lang="en">
+        <strong>ZeppelinForms</strong>
+        <progress aria-labelledby="phase"></progress>
+        <span id="phase">Loading .NET…</span>
+        <button hidden type="button" onclick="location.reload()">Retry</button>
+    </div>
+    <script>
+        function startupFailed() {
+            const panel = document.querySelector("#startup");
+            if (!panel) return;
+            panel.querySelector("progress").hidden = true;
+            panel.querySelector("#phase").textContent = "The showcase could not start.";
+            panel.querySelector("button").hidden = false;
+        }
+    </script>
+    <script type="module" onerror="startupFailed()" src="main#[.{fingerprint}].js"></script>
 </body>
 </html>

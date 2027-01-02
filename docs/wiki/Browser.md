@@ -147,3 +147,10 @@ application needs is lighter.
 (`yd359team.github.io/.github/workflows/showcase.yml`) builds `examples/ZF Wasm` from the
 framework's `master` by default; run it by hand with another `ref` to see a branch before
 it is merged.
+
+## Showcase startup
+
+The sample shows an indeterminate progress bar while the runtime and assets load.
+An initialization error leaves a retry button and the original error in the browser console.
+Add `?page=Drawing%20canvas` to open a demo by its menu name. With WebGL use
+`?webgl2&page=Drawing%20canvas`. An unknown name leaves the Home page selected.

@@ -2,6 +2,10 @@
 
 ## [0.23.1] — Graphics & Stability Update
 
+### Showcase
+
+- The browser shows startup progress before .NET loads, with a retry action on failure. Open a page directly with `?page=Drawing%20canvas`.
+
 ### Text editing
 
 - Single-line TextBox centers its text, caret, watermark and inline icons vertically by default. Multiline fields remain top aligned; set `VerticalContentAlign = Top` for the previous single-line behavior.

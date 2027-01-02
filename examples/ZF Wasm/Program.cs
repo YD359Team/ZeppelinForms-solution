@@ -8,7 +8,7 @@ namespace ZF_Wasm;
 
 public class Program
 {
-    static Task Main()
+    static Task Main(string[] args)
     {
         // Inter has Latin, Cyrillic and Greek, but no Hebrew and no Arabic, and the
         // browser has no fonts to fall back to: the text input showcase drew them as
@@ -30,7 +30,12 @@ public class Program
 
         return BrowserApp.RunWithPlatformAsync(
             WebGl.CreatePlatform,
-            () => new ExampleMainForm(),
+            () =>
+            {
+                var form = new ExampleMainForm();
+                if (args.Length != 0) form.ShowPage(args[0]);
+                return form;
+            },
             font: "/fonts/Inter-Regular.ttf",
             preload: ["/Assets/Laughing.png", "/Assets/styles.zss"],
             theme: Themes.FluentLight);
