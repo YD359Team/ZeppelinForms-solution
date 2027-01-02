@@ -43,7 +43,7 @@ AppKit forwards basic keys and text. UIKit provides on-screen input through
 iOS windows are still pending.
 The project is outside the main solution and has no NuGet package.
 
-### Projects using ZeppelinForms
+### 🛫 Projects using ZeppelinForms
 
 <a href="https://github.com/YD359Team/MdlVisZF"><img src="https://raw.githubusercontent.com/YD359Team/MdlVisZF/2a2cfa73009a229b22563591477f23688dfb5e70/assets/MdlVisZF.webp" alt="MdlVisZF logo" width="64" height="64" align="left"></a>
 
