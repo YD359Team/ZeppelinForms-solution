@@ -6,6 +6,10 @@
 
 - CodeEdit clips line numbers and fold markers to the gutter viewport while scrolling.
 
+### Data binding
+
+- BindingList item changes and replacements refresh mirrored records and visible list containers without losing selection on the same record.
+
 ### Commands and property editing
 
 - Concurrent `AsyncCommand` runs release their cancellation sources when their own generation finishes, even after a restart.

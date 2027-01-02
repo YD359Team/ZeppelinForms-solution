@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
@@ -172,6 +173,7 @@ internal sealed class DataSourceMirror(UIElement owner, IItemsSink sink, Action?
 
     private bool _listening;
     private int _resyncQueued;
+    private readonly ConcurrentQueue<object> _changedItems = new();
 
     public IEnumerable? Source { get; private set; }
 
@@ -272,13 +274,15 @@ internal sealed class DataSourceMirror(UIElement owner, IItemsSink sink, Action?
 
     private void OnSourceListChanged(object? sender, ListChangedEventArgs e)
     {
+        IList list = (IList)sender!;
         if (!Dispatcher.CheckAccess())
         {
+            if (e.ListChangedType == ListChangedType.ItemChanged &&
+                InRange(e.NewIndex, list.Count) && list[e.NewIndex] is { } item)
+                _changedItems.Enqueue(item);
             QueueResync();
             return;
         }
-
-        IList list = (IList)sender!;
 
         bool applied = e.ListChangedType switch
         {
@@ -289,8 +293,18 @@ internal sealed class DataSourceMirror(UIElement owner, IItemsSink sink, Action?
             ListChangedType.ItemMoved when InRange(e.OldIndex, sink.Current.Count) && InRange(e.NewIndex, sink.Current.Count)
                 => Do(() => sink.Move(e.OldIndex, e.NewIndex)),
 
-            // the record is the same object: the control redraws it by itself
-            ListChangedType.ItemChanged => true,
+            // ResetItem and replacement both arrive as ItemChanged. A non-notifying
+            // object can retain its identity but still need a new rendered value.
+            ListChangedType.ItemChanged when InRange(e.NewIndex, list.Count) &&
+                InRange(e.NewIndex, sink.Current.Count) && list.Count == sink.Current.Count &&
+                list[e.NewIndex] is { } item
+                => Do(() => sink.Replace(e.NewIndex, item)),
+            ListChangedType.ItemChanged => Do(() =>
+            {
+                Resync();
+                if (InRange(e.NewIndex, list.Count) && list[e.NewIndex] is { } changedItem)
+                    RefreshItems(new HashSet<object>(ReferenceEqualityComparer.Instance) { changedItem });
+            }),
             _ => false,
         };
 
@@ -345,8 +359,25 @@ internal sealed class DataSourceMirror(UIElement owner, IItemsSink sink, Action?
         Dispatcher.BeginInvoke(() =>
         {
             Volatile.Write(ref _resyncQueued, 0);
+            // A sequence comparison alone misses changes within the same object.
+            // Collect identities before resync so a later event schedules its own pass.
+            var changedRecords = new HashSet<object>(ReferenceEqualityComparer.Instance);
+            while (_changedItems.TryDequeue(out object? item))
+                changedRecords.Add(item);
             Resync();
+            RefreshItems(changedRecords);
+            if (changedRecords.Count > 0) changed?.Invoke();
         });
+    }
+
+    private void RefreshItems(HashSet<object> records)
+    {
+        if (records.Count == 0) return;
+        for (int i = 0; i < sink.Current.Count; i++)
+        {
+            object item = sink.Current[i];
+            if (records.Contains(item)) sink.Replace(i, item);
+        }
     }
 
     /// <summary>The items made the target's by removals and insertions, when the items

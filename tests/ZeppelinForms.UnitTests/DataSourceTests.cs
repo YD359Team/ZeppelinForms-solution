@@ -85,6 +85,44 @@ public class DataSourceTests
     }
 
     [Fact]
+    public void ReplacingABindingListItemReplacesTheGridRecord()
+    {
+        var people = new BindingList<Person>([.. People(3)]);
+        DataGridView grid = Grid();
+        grid.DataSource = people;
+        Show(grid);
+
+        var replacement = new Person("changed", 25);
+        people[1] = replacement;
+
+        Assert.Same(replacement, grid.Items[1]);
+    }
+
+    private sealed class MutableName
+    {
+        public string Name { get; set; } = "before";
+        public override string ToString() => Name;
+    }
+
+    [Fact]
+    public void ResetItemRefreshesTheRealizedListWithoutLosingSelection()
+    {
+        var record = new MutableName();
+        var source = new BindingList<MutableName>([record]);
+        var list = new ListBox { DataSource = source };
+        Form form = Show(list);
+        list.SelectedIndex = 0;
+        Assert.Contains(list.Children.OfType<Label>(), label => label.Text == "before");
+
+        record.Name = "after";
+        source.ResetItem(0);
+        form.UpdateLayout();
+
+        Assert.Contains(list.Children.OfType<Label>(), label => label.Text == "after");
+        Assert.Same(record, list.SelectedItem);
+    }
+
+    [Fact]
     public void BoundItemsCannotBeChangedByHand()
     {
         DataGridView grid = Grid();

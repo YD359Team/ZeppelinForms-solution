@@ -157,6 +157,11 @@ public partial class ListBox : ItemsControl, IInputElement
             NotifyCollectionChangedAction.Remove =>
                 i => MapRemoved(i, e.OldStartingIndex, e.OldItems?.Count ?? 0),
 
+            // ResetItem keeps the record: selection must stay on that identity.
+            NotifyCollectionChangedAction.Replace when e.NewItems is { Count: 1 } &&
+                e.OldItems is { Count: 1 } && ReferenceEquals(e.NewItems[0], e.OldItems[0]) =>
+                static i => i,
+
             // a replaced item is a different item: its selection does not carry over
             NotifyCollectionChangedAction.Replace =>
                 i => i >= e.OldStartingIndex && i < e.OldStartingIndex + (e.OldItems?.Count ?? 0) ? -1 : i,

@@ -58,6 +58,10 @@ public partial class ItemsControl : DecoratedPanel
         // next layout, the containers of the items still in sight kept
         if (IsVirtualizing)
         {
+            if (e.Action == NotifyCollectionChangedAction.Replace &&
+                e.NewItems is { Count: 1 } && e.OldItems is { Count: 1 } &&
+                e.NewItems[0] is { } item && ReferenceEquals(item, e.OldItems[0]))
+                Realizer.InvalidateItem(item);
             Realizer.Invalidate();
             Invalidate();
             return;

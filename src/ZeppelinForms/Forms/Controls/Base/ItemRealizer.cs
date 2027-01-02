@@ -41,6 +41,7 @@ internal sealed class ItemRealizer
     private readonly Dictionary<object, UIElement> _byItem = new(ReferenceEqualityComparer.Instance);
     private readonly List<UIElement> _unmatched = [];
     private readonly List<(int Index, object Item)> _missing = [];
+    private readonly HashSet<object> _refreshItems = new(ReferenceEqualityComparer.Instance);
 
     private int _firstVisible;
     private int _visibleCount;
@@ -83,6 +84,15 @@ internal sealed class ItemRealizer
     /// </remarks>
     public void Invalidate() => _rangeValid = false;
 
+    /// <summary>An item changed without changing identity: do not keep its old
+    /// template or text when the visible range is rebuilt.</summary>
+    internal void InvalidateItem(object item)
+    {
+        if (_itemOf.Values.Any(current => ReferenceEquals(current, item)))
+            _refreshItems.Add(item);
+        Invalidate();
+    }
+
     /// <summary>Forget the pool: containers of a template that changed fit no longer.</summary>
     public void ClearPool() => _recycled.Clear();
 
@@ -104,6 +114,7 @@ internal sealed class ItemRealizer
             }
 
             _realized.Clear();
+            _refreshItems.Clear();
         }
         finally
         {
@@ -179,7 +190,7 @@ internal sealed class ItemRealizer
             {
                 object? item = _itemOf.GetValueOrDefault(container);
 
-                if (item is null || !_byItem.TryAdd(item, container))
+                if (item is null || _refreshItems.Contains(item) || !_byItem.TryAdd(item, container))
                     _unmatched.Add(container);
             }
 
@@ -244,6 +255,7 @@ internal sealed class ItemRealizer
             (_realized, _next) = (_next, _realized);
             _next.Clear();
 
+            _refreshItems.Clear();
             _rangeValid = true;
             _firstVisible = first;
             _visibleCount = count;
