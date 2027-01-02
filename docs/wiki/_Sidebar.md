@@ -21,6 +21,7 @@
 - [Styles and themes](Styles-and-Themes)
 - [Drawing canvas and frame profiling](DrawingCanvas)
 - [Vector canvas and flowcharts](VectorCanvas)
+- [Heat maps and polar plots](ScientificCharts)
 - [Graphics and effects](Graphics-and-Effects)
 
 **Behaviour**

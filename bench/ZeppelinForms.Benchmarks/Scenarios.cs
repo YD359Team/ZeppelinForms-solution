@@ -8,6 +8,7 @@ using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms;
 using ZeppelinForms.Forms.Controls;
 using ZeppelinForms.Forms.Controls.Base;
+using ZeppelinForms.Forms.Controls.Charts;
 using ZeppelinForms.Forms.Controls.Navigation;
 using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Gles.Text;
@@ -28,6 +29,9 @@ public static class Scenarios
         RenderTextHeavy(),
         LightEffects(),
         Diagram(),
+        HeatMap(100),
+        HeatMap(100, 1000),
+        HeatMap(1000),
         SplitCanvas(false),
         SplitCanvas(true),
         Wireframe(false),
@@ -275,6 +279,35 @@ public static class Scenarios
             images.Surface.Canvas.Flush();
         },
         Report = _ => $"uploads {SkiaDiagnostics.ImagesUploaded}",
+    };
+
+    private static Benchmark HeatMap(int side, int rows = 0) => new()
+    {
+        Name = $"render.heatmap.{side * (rows > 0 ? rows : side)}",
+        Description = "Steady-state cached heat map in a 640 by 360 plot",
+        Iterations = 50,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            var chart = new HeatMapChart();
+            var values = new float[side * (rows > 0 ? rows : side)];
+            for (int i = 0; i < values.Length; i++) values[i] = (float)i / values.Length;
+            chart.SetData(side, rows > 0 ? rows : side, values);
+            var form = new Form { Size = new Size(640, 360), Content = chart };
+            new HeadlessPlatform(registerServices: false).CreateWindow(form);
+            form.UpdateLayout();
+            return new Scene
+            {
+                Form = form, Surface = Scenes.CreateSurface(640, 360),
+                Width = 640, Height = 360, ElementCount = 1,
+            };
+        },
+        Body = state =>
+        {
+            var scene = (Scene)state;
+            FormRenderer.Render(scene.Form, new SkiaGraphics(scene.Canvas));
+            scene.Canvas.Flush();
+        },
     };
 
     private static Benchmark Diagram() => new()

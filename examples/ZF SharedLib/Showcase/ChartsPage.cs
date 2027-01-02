@@ -8,7 +8,7 @@ using ZeppelinForms.Forms.Enums;
 
 namespace ZF_SharedLib.Showcase;
 
-/// <summary>Charts: lines, bars, a pie, a radar and candles.</summary>
+/// <summary>Charts: lines, bars, a pie, radar, candles, heat maps and polar curves.</summary>
 internal static class ChartsPage
 {
     public static UIElement Create()
@@ -87,9 +87,24 @@ internal static class ChartsPage
             },
         };
 
+        var heat = new HeatMapChart
+        {
+            Title = "Field strength",
+            ColorAxis = new ColorAxis(-1, 1, ChartPalette.At(0), ChartPalette.At(3)),
+            ContourLevel = 0.25f,
+        };
+        var field = new float[96 * 64];
+        for (int i = 0; i < field.Length; i++)
+            field[i] = MathF.Sin(i % 96 / 12f) * MathF.Cos(i / 96 / 10f);
+        heat.SetData(96, 64, field);
+
+        var polar = new PolarChart { Title = "Directional response", AngleAxis = new AngleAxis(90, true) };
+        polar.Samples.AddRange(Enumerable.Range(0, 361).Select(degrees =>
+            new Point(degrees, 0.56f + 0.4f * MathF.Cos(degrees * MathF.PI / 45))));
+
         var cells = new UniformGrid { SpacingX = 16, SpacingY = 16 };
 
-        foreach (ChartBase chart in (ChartBase[])[line, function, bars, pie, radar, candles])
+        foreach (ChartBase chart in (ChartBase[])[line, function, bars, pie, radar, candles, heat, polar])
         {
             chart.Size = new(float.NaN, 260);
             cells.Children.Add(chart);
@@ -106,7 +121,7 @@ internal static class ChartsPage
             },
         };
 
-        return Demo.Page("Charts", "Data drawn as lines, bars, slices, a radar and candles. Hover them: values show up.",
+        return Demo.Page("Charts", "Data drawn as lines, bars, slices, radar, candles, heat maps and polar curves. Hover to inspect values.",
             Demo.Section("Gallery of charts", grid, "Series without a color take the theme's palette; a function is sampled across its range"));
     }
 }

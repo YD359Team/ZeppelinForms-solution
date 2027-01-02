@@ -48,6 +48,42 @@ ZeppelinForms.Drawing.TransformScope.TransformScope() -> void
 ZeppelinForms.Forms.Controls.CanvasPaintEventArgs
 ZeppelinForms.Forms.Controls.CanvasPaintEventArgs.Bounds.get -> ZeppelinForms.Drawing.Primitives.Rectangle
 ZeppelinForms.Forms.Controls.CanvasPaintEventArgs.Graphics.get -> ZeppelinForms.Drawing.Graphics!
+ZeppelinForms.Forms.Controls.Charts.AngleAxis
+ZeppelinForms.Forms.Controls.Charts.AngleAxis.AngleAxis(float zeroDegrees, bool clockwise) -> void
+ZeppelinForms.Forms.Controls.Charts.AngleAxis.Clockwise.get -> bool
+ZeppelinForms.Forms.Controls.Charts.AngleAxis.ZeroDegrees.get -> float
+ZeppelinForms.Forms.Controls.Charts.ColorAxis
+ZeppelinForms.Forms.Controls.Charts.ColorAxis.ColorAxis(float minimum, float maximum, ZeppelinForms.Drawing.Primitives.Color low, ZeppelinForms.Drawing.Primitives.Color high) -> void
+ZeppelinForms.Forms.Controls.Charts.ColorAxis.High.get -> ZeppelinForms.Drawing.Primitives.Color
+ZeppelinForms.Forms.Controls.Charts.ColorAxis.Low.get -> ZeppelinForms.Drawing.Primitives.Color
+ZeppelinForms.Forms.Controls.Charts.ColorAxis.Map(float value) -> ZeppelinForms.Drawing.Primitives.Color
+ZeppelinForms.Forms.Controls.Charts.ColorAxis.Maximum.get -> float
+ZeppelinForms.Forms.Controls.Charts.ColorAxis.Minimum.get -> float
+ZeppelinForms.Forms.Controls.Charts.HeatMapChart
+ZeppelinForms.Forms.Controls.Charts.HeatMapChart.ColorAxis.get -> ZeppelinForms.Forms.Controls.Charts.ColorAxis!
+ZeppelinForms.Forms.Controls.Charts.HeatMapChart.ColorAxis.set -> void
+ZeppelinForms.Forms.Controls.Charts.HeatMapChart.Columns.get -> int
+ZeppelinForms.Forms.Controls.Charts.HeatMapChart.ContourLevel.get -> float?
+ZeppelinForms.Forms.Controls.Charts.HeatMapChart.ContourLevel.set -> void
+ZeppelinForms.Forms.Controls.Charts.HeatMapChart.HeatMapChart() -> void
+ZeppelinForms.Forms.Controls.Charts.HeatMapChart.Rows.get -> int
+ZeppelinForms.Forms.Controls.Charts.HeatMapChart.SetData(int columns, int rows, System.ReadOnlySpan<float> values) -> void
+ZeppelinForms.Forms.Controls.Charts.HeatMapChart.TryGetCell(ZeppelinForms.Drawing.Primitives.Point local, out int column, out int row) -> bool
+ZeppelinForms.Forms.Controls.Charts.PolarChart
+ZeppelinForms.Forms.Controls.Charts.PolarChart.AngleAxis.get -> ZeppelinForms.Forms.Controls.Charts.AngleAxis!
+ZeppelinForms.Forms.Controls.Charts.PolarChart.AngleAxis.set -> void
+ZeppelinForms.Forms.Controls.Charts.PolarChart.PolarChart() -> void
+ZeppelinForms.Forms.Controls.Charts.PolarChart.RadiusAxis.get -> ZeppelinForms.Forms.Controls.Charts.RadiusAxis!
+ZeppelinForms.Forms.Controls.Charts.PolarChart.RadiusAxis.set -> void
+ZeppelinForms.Forms.Controls.Charts.PolarChart.Samples.get -> ZeppelinForms.Core.Collections.ZfCollection<ZeppelinForms.Drawing.Primitives.Point>!
+ZeppelinForms.Forms.Controls.Charts.PolarChart.TryProject(ZeppelinForms.Drawing.Primitives.Point sample, out ZeppelinForms.Drawing.Primitives.Point local) -> bool
+ZeppelinForms.Forms.Controls.Charts.PolarChart.TryUnproject(ZeppelinForms.Drawing.Primitives.Point local, out ZeppelinForms.Drawing.Primitives.Point sample) -> bool
+ZeppelinForms.Forms.Controls.Charts.RadiusAxis
+ZeppelinForms.Forms.Controls.Charts.RadiusAxis.Inverted.get -> bool
+ZeppelinForms.Forms.Controls.Charts.RadiusAxis.Logarithmic.get -> bool
+ZeppelinForms.Forms.Controls.Charts.RadiusAxis.Maximum.get -> float
+ZeppelinForms.Forms.Controls.Charts.RadiusAxis.Minimum.get -> float
+ZeppelinForms.Forms.Controls.Charts.RadiusAxis.RadiusAxis(float minimum, float maximum, bool logarithmic = false, bool inverted = false) -> void
 ZeppelinForms.Forms.Controls.DataGrid.DataGridView.IsRowLoaded(int row) -> bool
 ZeppelinForms.Forms.Controls.DataGrid.DataGridView.RetryFailedPages() -> void
 ZeppelinForms.Forms.Controls.DataGrid.DataGridView.RowCount.get -> int
@@ -164,6 +200,12 @@ ZeppelinForms.Input.Commands.UndoHistory.Undo() -> bool
 ZeppelinForms.Input.Commands.UndoHistory.UndoCommand.get -> ZeppelinForms.Input.Commands.Command!
 ZeppelinForms.Input.Commands.UndoHistory.UndoHistory(int capacity = 100) -> void
 ZeppelinForms.Input.Commands.UndoHistory.UndoName.get -> string?
+override ZeppelinForms.Forms.Controls.Charts.HeatMapChart.DrawContent(ZeppelinForms.Drawing.Graphics! g) -> void
+override ZeppelinForms.Forms.Controls.Charts.HeatMapChart.OnMouseExit(ZeppelinForms.Input.Mouse.MouseMoveEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Charts.HeatMapChart.OnMouseMove(ZeppelinForms.Input.Mouse.MouseMoveEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Charts.PolarChart.DrawContent(ZeppelinForms.Drawing.Graphics! g) -> void
+override ZeppelinForms.Forms.Controls.Charts.PolarChart.OnMouseExit(ZeppelinForms.Input.Mouse.MouseMoveEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Charts.PolarChart.OnMouseMove(ZeppelinForms.Input.Mouse.MouseMoveEventArgs! e) -> void
 override ZeppelinForms.Forms.Controls.DrawingCanvas.DrawContent(ZeppelinForms.Drawing.Graphics! g) -> void
 override ZeppelinForms.Forms.Controls.DrawingCanvas.MeasureOverride(ZeppelinForms.Drawing.Primitives.Size availableSize) -> ZeppelinForms.Drawing.Primitives.Size
 override ZeppelinForms.Forms.Controls.DrawingCanvas.OnAttached() -> void

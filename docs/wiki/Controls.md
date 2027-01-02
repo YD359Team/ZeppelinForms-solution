@@ -64,7 +64,7 @@ would no longer be valid. Use `int.MaxValue` and `long.MaxValue` to opt out.
 **Custom drawing** — [DrawingCanvas](DrawingCanvas) with on-demand or scheduled painting.
 
 **Pictures and charts** — `PictureBox`, `ImageViewer`, `ImageGallery`, `SvgIcon`,
-`BarChart`, `LineChart`, `PieChart`, `RadarChart`, `CandlestickChart`, `MapControl`,
+`BarChart`, `LineChart`, `PieChart`, `RadarChart`, `CandlestickChart`, [HeatMapChart](ScientificCharts), [PolarChart](ScientificCharts), `MapControl`,
 the shapes (`LineShape`, `RectangleShape`, `EllipseShape`, `PolygonShape`)
 
 **Native content** — `NativeControlHost` is the abstract base for `HwndHost` on Windows,
