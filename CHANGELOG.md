@@ -1,5 +1,12 @@
 # Changes
 
+## [0.23.1] — Graphics & Stability Update
+
+### Commands and property editing
+
+- Concurrent `AsyncCommand` runs release their cancellation sources when their own generation finishes, even after a restart.
+- `PropertyGrid` keeps external updates pending during an edit and refreshes the rows when the edit is committed.
+
 ## [0.23.0] — The Library of Alexandria
 
 ### Breaking changes

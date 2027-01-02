@@ -476,6 +476,26 @@ public class PropertyGridTests
         Assert.Same(name, Editor<TextBox>(grid, "Name"));
     }
 
+    [Fact]
+    public void ExternalChangesDuringAnEditAreShownAfterCommit()
+    {
+        var bone = new Bone();
+        PropertyGrid grid = Grid(bone);
+        TextBox name = Editor<TextBox>(grid, "Name");
+        name.Text = "Spine";
+
+        bone.Weight = 0.9f;
+        bone.Raise(nameof(Bone.Weight));
+
+        Assert.Same(name, Editor<TextBox>(grid, "Name"));
+        Assert.Equal(0.5m, Editor<NumericUpDown>(grid, "Weight").Value);
+
+        grid.CommitEdit();
+
+        Assert.Equal("Spine", Editor<TextBox>(grid, "Name").Text);
+        Assert.Equal(0.9m, Editor<NumericUpDown>(grid, "Weight").Value);
+    }
+
     // ===== the inspector's own rows =====
 
     [Fact]

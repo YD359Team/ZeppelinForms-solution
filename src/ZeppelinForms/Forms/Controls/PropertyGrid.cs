@@ -556,6 +556,8 @@ public partial class PropertyGrid : DecoratedPanel
             if (history is not null) RecordEdit(history, step);
             PropertyValueChanged?.Invoke(this, step);
         }
+
+        if (_refreshPending) QueuePendingRefresh();
     }
 
     private void RecordEdit(UndoHistory history, PropertyValueChangedEventArgs step)
@@ -596,7 +598,11 @@ public partial class PropertyGrid : DecoratedPanel
         if (_applying || _refreshPending) return;
 
         _refreshPending = true;
+        QueuePendingRefresh();
+    }
 
+    private void QueuePendingRefresh()
+    {
         if (FindForm() is { } form)
             form.BeginInvoke(RefreshIfPending);
         else
@@ -607,13 +613,9 @@ public partial class PropertyGrid : DecoratedPanel
     {
         if (!_refreshPending) return;
 
-        // a field being typed in is not swept from under the user's fingers: the
-        // values are read again when the edit ends and the next change comes
-        if (_edit is not null)
-        {
-            _refreshPending = false;
-            return;
-        }
+        // Keep the pending refresh until the edit ends. Its commit schedules
+        // another pass without sweeping away the field the user is typing in.
+        if (_edit is not null) return;
 
         Refresh();
     }

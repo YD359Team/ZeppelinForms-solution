@@ -122,6 +122,55 @@ public sealed class AsyncCommandTests
         await again;
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RestartDisposesEachGenerationAfterItsOwnLastRun(bool newerFinishesFirst)
+    {
+        var oldWork = new TaskCompletionSource();
+        var newWork = new TaskCompletionSource();
+        CancellationToken oldToken = default, newToken = default;
+        var command = new AsyncCommand((parameter, token) =>
+        {
+            if (parameter is true) { oldToken = token; return oldWork.Task; }
+            newToken = token;
+            return newWork.Task;
+        }) { AllowConcurrentExecutions = true };
+
+        Task oldRun = command.ExecuteAsync(true);
+        command.Cancel();
+        Task newRun = command.ExecuteAsync(false);
+        Assert.True(oldToken.IsCancellationRequested);
+        Assert.False(newToken.IsCancellationRequested);
+        Assert.False(command.IsCancellationRequested);
+
+        _ = oldToken.WaitHandle;
+        _ = newToken.WaitHandle;
+
+        if (newerFinishesFirst)
+        {
+            newWork.SetResult();
+            await newRun;
+            Assert.Throws<ObjectDisposedException>(() => newToken.WaitHandle);
+            _ = oldToken.WaitHandle;
+            oldWork.SetResult();
+            await oldRun;
+        }
+        else
+        {
+            oldWork.SetResult();
+            await oldRun;
+            Assert.Throws<ObjectDisposedException>(() => oldToken.WaitHandle);
+            _ = newToken.WaitHandle;
+            newWork.SetResult();
+            await newRun;
+        }
+
+        Assert.Throws<ObjectDisposedException>(() => oldToken.WaitHandle);
+        Assert.Throws<ObjectDisposedException>(() => newToken.WaitHandle);
+        Assert.False(command.IsRunning);
+    }
+
     [Fact]
     public async Task AnExceptionComesOutOfExecuteAsync()
     {

@@ -44,7 +44,15 @@ public class AsyncCommand : ICommand, INotifyPropertyChanged, IGestureCommand
     private readonly Func<object?, bool>? _canExecute;
 
     /// <summary>Cancels the runs going on; null — none runs.</summary>
-    private CancellationTokenSource? _cancellation;
+    private RunGroup? _cancellation;
+
+    private sealed class RunGroup : IDisposable
+    {
+        public CancellationTokenSource Source { get; } = new();
+        public int Runs { get; set; }
+        public bool Canceling { get; set; }
+        public void Dispose() => Source.Dispose();
+    }
 
     private int _running;
     private Command? _cancelCommand;
@@ -118,7 +126,7 @@ public class AsyncCommand : ICommand, INotifyPropertyChanged, IGestureCommand
     public Task? ExecutionTask { get; private set; }
 
     /// <summary>Whether the runs going on were asked to stop.</summary>
-    public bool IsCancellationRequested => _cancellation?.IsCancellationRequested ?? false;
+    public bool IsCancellationRequested => _cancellation?.Source.IsCancellationRequested ?? false;
 
     /// <summary>A command that cancels this one's runs, available while one goes on: for
     /// the Cancel button beside a progress bar.</summary>
@@ -141,21 +149,31 @@ public class AsyncCommand : ICommand, INotifyPropertyChanged, IGestureCommand
     {
         if (!CanExecute(parameter)) return Task.CompletedTask;
 
-        // a run after a cancel gets a token of its own: the old one stays cancelled for the
-        // runs that still have it, and isn't disposed under them — a source without a
-        // timer holds nothing to free
-        if (_cancellation is null || _cancellation.IsCancellationRequested)
-            _cancellation = new CancellationTokenSource();
+        // A cancelled generation stays alive until its own last run ends, even
+        // when a newer generation finishes first.
+        bool wasCancelled = IsCancellationRequested;
+        if (_cancellation is null || wasCancelled)
+            _cancellation = new RunGroup();
 
-        return Run(parameter, _cancellation);
+        return Run(parameter, _cancellation, wasCancelled);
     }
 
     /// <summary>Ask the runs going on to stop: their token is cancelled.</summary>
     public void Cancel()
     {
-        if (_cancellation is not { IsCancellationRequested: false } cancellation) return;
+        if (_cancellation is not { Source.IsCancellationRequested: false } group) return;
 
-        cancellation.Cancel();
+        // A cancellation callback may synchronously finish the final run.
+        group.Canceling = true;
+        try
+        {
+            group.Source.Cancel();
+        }
+        finally
+        {
+            group.Canceling = false;
+            if (group.Runs == 0) group.Dispose();
+        }
 
         OnPropertyChanged(nameof(IsCancellationRequested));
         _cancelCommand?.NotifyCanExecuteChanged();
@@ -167,22 +185,18 @@ public class AsyncCommand : ICommand, INotifyPropertyChanged, IGestureCommand
     protected virtual void OnPropertyChanged(string propertyName) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 
-    private async Task Run(object? parameter, CancellationTokenSource cancellation)
+    private async Task Run(object? parameter, RunGroup group, bool wasCancelled)
     {
-        CancellationToken token = cancellation.Token;
-
+        CancellationToken token = group.Source.Token;
+        group.Runs++;
         _running++;
-
-        if (_running == 1)
-        {
-            OnPropertyChanged(nameof(IsRunning));
-            _cancelCommand?.NotifyCanExecuteChanged();
-        }
-
-        NotifyCanExecuteChanged();
 
         try
         {
+            if (_running == 1) OnPropertyChanged(nameof(IsRunning));
+            if (wasCancelled) OnPropertyChanged(nameof(IsCancellationRequested));
+            _cancelCommand?.NotifyCanExecuteChanged();
+            NotifyCanExecuteChanged();
             Task task = _execute(parameter, token);
 
             ExecutionTask = task;
@@ -198,23 +212,17 @@ public class AsyncCommand : ICommand, INotifyPropertyChanged, IGestureCommand
         {
             _running--;
 
-            if (_running == 0)
+            if (--group.Runs == 0)
             {
-                // the last run is over: the next one starts with a token of its own
-                if (ReferenceEquals(_cancellation, cancellation))
-                {
-                    bool wasCancelled = cancellation.IsCancellationRequested;
-
-                    _cancellation = null;
-                    cancellation.Dispose();
-
-                    if (wasCancelled) OnPropertyChanged(nameof(IsCancellationRequested));
-                }
-
-                OnPropertyChanged(nameof(IsRunning));
-                _cancelCommand?.NotifyCanExecuteChanged();
+                bool resetCancellation = ReferenceEquals(_cancellation, group);
+                bool notifyCancellation = resetCancellation && token.IsCancellationRequested;
+                if (resetCancellation) _cancellation = null;
+                if (!group.Canceling) group.Dispose();
+                if (notifyCancellation) OnPropertyChanged(nameof(IsCancellationRequested));
             }
 
+            if (_running == 0) OnPropertyChanged(nameof(IsRunning));
+            _cancelCommand?.NotifyCanExecuteChanged();
             NotifyCanExecuteChanged();
         }
     }
