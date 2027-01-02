@@ -8,8 +8,7 @@
          so the focused field is lifted above it -->
     <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>ZeppelinForms</title>
-    <!-- no icon of its own yet: an empty one, so the browser doesn't ask the server for /favicon.ico -->
-    <link rel="icon" href="data:," />
+    <link rel="icon" href="./Assets/ZF_13.ico" />
     <!-- filled at publish (OverrideHtmlAssetPlaceholders): maps ./_framework/dotnet.js,
      ./zf.js and the rest to their fingerprinted names, so a new deployment is never
      served from a browser's cache of the old one -->
@@ -39,6 +38,7 @@
             text-align: center;
             font: 15px/1.5 system-ui, sans-serif;
         }
+        #startup img { justify-self: center; }
         #startup strong { font-size: 24px; letter-spacing: -.5px; }
         #startup progress { width: min(280px, 75vw); margin: auto; accent-color: #1666c5; }
         #startup button { justify-self: center; padding: 8px 20px; font: inherit; }
@@ -50,6 +50,7 @@
 <body>
     <canvas id="zf-canvas"></canvas>
     <div id="startup" role="status" lang="en">
+        <img src="./Assets/ZF_13.ico" width="88" height="88" alt="" />
         <strong>ZeppelinForms</strong>
         <progress aria-labelledby="phase"></progress>
         <span id="phase">Loading .NET…</span>

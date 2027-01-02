@@ -4,6 +4,7 @@
 
 ### Showcase
 
+- Windows, Linux and Android show the logo while the gallery opens. Long tasks in Dialogs and overlays now show progress and can be cancelled.
 - The browser shows startup progress before .NET loads, with a retry action on failure. Open a page directly with `?page=Drawing%20canvas`.
 
 - Drawing canvas reuses its mesh and texture coordinates. Browser Skia submits markers and line pairs individually to avoid a failing batch in AOT builds.

@@ -24,7 +24,7 @@ public class Program
         WindowsPlatform windowsPlatform = new();
         App myApp = new(windowsPlatform)
         {
-            MainForm = new ExampleMainForm(),
+            MainForm = new ExampleMainForm(showStartup: true),
             StartupTheme = Themes.FluentLight,
         };
 

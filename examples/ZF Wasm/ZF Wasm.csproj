@@ -34,6 +34,7 @@
 	<ItemGroup>
 		<!-- общие с остальными примерами картинки -->
 		<SharedAsset Include="..\ZF SharedLib\Assets\**\*" />
+		<SharedAsset Include="..\..\src\ZeppelinForms\Resources\ZF_13.ico" />
 	</ItemGroup>
 
 	<!-- копируем их в настоящий wwwroot, а не объявляем через Content с Link:

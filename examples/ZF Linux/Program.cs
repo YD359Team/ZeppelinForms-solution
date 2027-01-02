@@ -16,7 +16,7 @@ public class Program
         X11Platform linuxPlatform = new();
         App myApp = new(linuxPlatform)
         {
-            MainForm = new ExampleMainForm(),
+            MainForm = new ExampleMainForm(showStartup: true),
             StartupTheme = Themes.FluentLight,
         };
         myApp.Run();

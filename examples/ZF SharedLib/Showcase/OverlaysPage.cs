@@ -328,23 +328,52 @@ internal static class OverlaysPage
     {
         Label note = Demo.Note($"{App.DisplayName} {App.Version}, id {App.Id}");
 
+        var progress = new ProgressBar { Maximum = 50, ShowPercentage = true, Height = 24 };
+        var cancel = new Button { Text = "Cancel" };
+        bool cancelled = false;
+        cancel.Click += (_, _) => cancelled = true;
+        var overlay = new Border
+        {
+            IsVisible = false,
+            Background = App.Theme.Colors.Background,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            Child = new DockPanel
+            {
+                Children = { cancel, progress },
+            },
+        };
+        cancel.Docking = Dock.Right;
+        cancel.Margin = new Thickness(12, 0, 0, 0);
         var run = new PrimaryButton { Text = "Run a task" };
         run.Click += async (_, _) =>
         {
+            cancelled = false;
             run.IsEnabled = false;
-
-            for (int step = 0; step <= 50; step++)
+            overlay.IsVisible = true;
+            try
             {
-                form.Taskbar.ProgressValue = step / 50.0;
-                note.Text = $"Working: {step * 2} %";
-                await Task.Delay(100);
+                for (int step = 0; step <= 50; step++)
+                {
+                    if (cancelled || run.FindForm() != form)
+                    {
+                        note.Text = "Cancelled";
+                        return;
+                    }
+                    progress.Value = step;
+                    form.Taskbar.ProgressValue = step / 50.0;
+                    note.Text = $"Working: {step * 2} %";
+                    await Task.Delay(100);
+                }
+                note.Text = "Done — and the button asks for attention, if the window is in the background";
+                form.RequestAttention();
             }
-
-            form.Taskbar.ProgressState = TaskbarProgressState.None;
-            note.Text = "Done — and the button asks for attention, if the window is in the background";
-            form.RequestAttention();
-
-            run.IsEnabled = true;
+            finally
+            {
+                form.Taskbar.ProgressState = TaskbarProgressState.None;
+                overlay.IsVisible = false;
+                run.IsEnabled = true;
+            }
         };
 
         var paused = new Button { Text = "Paused" };
@@ -375,7 +404,10 @@ internal static class OverlaysPage
             form.RequestAttention();
         };
 
-        return Demo.Column(Demo.Row(run, paused, failed, badge, clear, attention), note);
+        var area = new Grid();
+        area.Children.Add(Demo.Column(Demo.Row(run, paused, failed, badge, clear, attention), note));
+        area.Children.Add(overlay);
+        return area;
     }
 
     /// <summary>The system's notifications: one of each kind, and one from the tray icon;

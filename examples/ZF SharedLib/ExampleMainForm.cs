@@ -27,9 +27,11 @@ public partial class ExampleMainForm : Form
     /// <summary>Narrower than this, the menu lies over the pages rather than beside them.</summary>
     private const float NarrowWidth = 720f;
 
-    private SplitView _showcase;
+    private SplitView? _showcase;
 
-    public ExampleMainForm()
+    public ExampleMainForm() : this(false) { }
+
+    public ExampleMainForm(bool showStartup)
     {
         Title = "ZeppelinForms";
         Size = new Size(1200, 800);
@@ -39,11 +41,48 @@ public partial class ExampleMainForm : Form
         // the cards and captions every page is made of
         Styles.Add(StyleSheet.Parse(Demo.Sheet, "showcase.zss"));
 
-        _showcase = CreateShowcase();
-        Content = _showcase;
-
         ClientSizeChanged += (_, _) => FitToWidth();
+        if (showStartup) ShowStartup();
+        else OpenGallery();
+    }
+
+    private SplitView OpenGallery()
+    {
+        if (_showcase is not null) return _showcase;
+        var view = CreateShowcase();
+        _showcase = view;
+        Content = view;
         FitToWidth();
+        return view;
+    }
+
+    // Present the first frame before instantiating the navigation tree and home page.
+    // A jump-list request can still go directly to a named page before that frame.
+    private void ShowStartup()
+    {
+        var splash = new DrawingCanvas();
+        var logo = ZeppelinForms.Assets.LogoImage(96);
+        bool queued = false, closed = false;
+        void Stop(object? sender, EventArgs e) => closed = true;
+        splash.Paint += (_, e) =>
+        {
+            var colors = ZeppelinForms.App.Theme.Colors;
+            var center = e.Bounds.Center;
+            e.Graphics.DrawImage(new Rectangle(center.X - 48, center.Y - 86, 96, 96), logo);
+            e.Graphics.DrawText("ZeppelinForms", new Rectangle(0, center.Y + 14, e.Bounds.Width, 36),
+                colors.Text, splash.EffectiveFont.WithSize(24));
+            e.Graphics.DrawText("Opening the showcase…", new Rectangle(0, center.Y + 56, e.Bounds.Width, 28),
+                colors.Text, splash.EffectiveFont);
+            if (queued) return;
+            queued = true;
+            Closed += Stop;
+            BeginInvoke(() =>
+            {
+                Closed -= Stop;
+                if (!closed && ReferenceEquals(Content, splash)) OpenGallery();
+            });
+        };
+        Content = splash;
     }
 
     private SplitView CreateShowcase()
@@ -116,7 +155,7 @@ public partial class ExampleMainForm : Form
     {
         if (!e.Changed(typeof(ExampleMainForm))) return;
 
-        string? chosen = _showcase.SelectedItem?.Text;
+        string? chosen = _showcase?.SelectedItem?.Text;
 
         _showcase = CreateShowcase();
 
@@ -131,11 +170,12 @@ public partial class ExampleMainForm : Form
     /// task of the Windows jump list asks. False — there is none.</summary>
     public bool ShowPage(string name)
     {
-        if (_showcase.Items.Concat(_showcase.FooterItems)
+        var gallery = OpenGallery();
+        if (gallery.Items.Concat(gallery.FooterItems)
                 .FirstOrDefault(i => string.Equals(i.Text, name, StringComparison.OrdinalIgnoreCase)) is not { } item)
             return false;
 
-        _showcase.SelectedItem = item;
+        gallery.SelectedItem = item;
         return true;
     }
 
@@ -143,6 +183,7 @@ public partial class ExampleMainForm : Form
     /// window keeps it open beside them.</summary>
     private void FitToWidth()
     {
+        if (_showcase is null) return;
         bool narrow = ClientSize.Width > 0 && ClientSize.Width < NarrowWidth;
 
         SplitViewDisplayMode mode = narrow ? SplitViewDisplayMode.CompactOverlay : SplitViewDisplayMode.CompactInline;

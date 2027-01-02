@@ -13,6 +13,37 @@ namespace ZeppelinForms.UnitTests;
 public class ShowcaseNavigationTests
 {
     [Fact]
+    public void TheFirstFrameQueuesTheGalleryWithoutReplacingAnExplicitPage()
+    {
+        var platform = new HeadlessPlatform();
+        var form = new ExampleMainForm(showStartup: true);
+        var window = platform.CreateWindow(form);
+        try
+        {
+            form.UpdateLayout();
+            FormRenderer.Render(form, new HeadlessGraphics());
+            Assert.IsType<DrawingCanvas>(form.Content);
+            platform.PumpAll();
+            Assert.IsType<SplitView>(form.Content);
+        }
+        finally { window.Close(); }
+
+        var direct = new ExampleMainForm(showStartup: true);
+        var directWindow = platform.CreateWindow(direct);
+        try
+        {
+            direct.UpdateLayout();
+            FormRenderer.Render(direct, new HeadlessGraphics());
+            Assert.True(direct.ShowPage("Drawing canvas"));
+            var menu = Assert.IsType<SplitView>(direct.Content);
+            platform.PumpAll();
+            Assert.Same(menu, direct.Content);
+            Assert.Single(Canvases(menu.Content));
+        }
+        finally { directWindow.Close(); }
+    }
+
+    [Fact]
     public void DrawingCanvasPresentsFramesAfterLeavingAndReenteringThePage()
     {
         var form = new ExampleMainForm();

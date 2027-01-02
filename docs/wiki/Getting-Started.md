@@ -1,5 +1,17 @@
 # Getting started
 
+## Showcase startup
+
+Windows, Linux and Android draw a first frame with the ZeppelinForms logo,
+then post creation of the gallery to the UI dispatcher. There is no timer.
+A direct Windows jump-list request can open a page immediately. In the
+[browser](Browser) the HTML loading screen covers runtime and font startup.
+Use `?page=Drawing%20canvas` to open a particular example.
+
+In **Dialogs and overlays → Taskbar button**, choose **Run a task** to
+see progress above the controls. Cancel stops the sample loop. Leaving
+the page also ends the operation and restores the taskbar state.
+
 ## Packages
 
 The UI references the `ZeppelinForms` package. The application references the package
