@@ -2,7 +2,7 @@ name: Android smoke
 on:
   workflow_dispatch:
   push:
-    branches: [DEV_0.23.0, DEV_0.22.0, master]
+    branches: [DEV_0.23.1, DEV_0.23.0, DEV_0.22.0, master]
     paths:
       - '.github/workflows/android-smoke.yml'
       - 'src/ZeppelinForms.Android/**'

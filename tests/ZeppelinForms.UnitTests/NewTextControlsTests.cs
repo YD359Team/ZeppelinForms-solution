@@ -405,6 +405,40 @@ public sealed class NewTextEditorTests
             Assert.Contains(" 4", after.Texts);
         }
 
+        private sealed class GutterClipRecorder : HeadlessGraphics
+        {
+            private readonly Stack<Rectangle?> _saved = new();
+            private Rectangle? _clip;
+            public List<Rectangle?> NumberClips { get; } = [];
+
+            public override void Save() => _saved.Push(_clip);
+            public override void Restore() => _clip = _saved.Pop();
+            public override void ClipRect(Rectangle bounds) => _clip = bounds;
+            public override void DrawText(string text, Point position, Color color, Font font)
+            {
+                if (int.TryParse(text, out _)) NumberClips.Add(_clip);
+            }
+        }
+
+        [Fact]
+        public void CodeEditClipsLineNumbersToItsGutter()
+        {
+            var edit = new CodeEdit
+            {
+                Text = string.Join("\n", Enumerable.Range(0, 20).Select(i => $"line{i}")),
+                Size = new Size(400, 100),
+            };
+            Form form = Show(edit);
+            Point origin = edit.GetAbsolutePosition();
+            form.OnMouseWheel(new Point(origin.X + 100, origin.Y + 50), -120);
+
+            var graphics = new GutterClipRecorder();
+            ElementTreeRenderer.Draw(edit, graphics);
+            Assert.NotEmpty(graphics.NumberClips);
+            Assert.All(graphics.NumberClips, clip =>
+                Assert.Equal(new Rectangle(0, 0, edit.GutterWidth, edit.ActualSize.Height), clip));
+        }
+
         [Fact]
         public void CodeEditDuplicatesTheLine()
         {

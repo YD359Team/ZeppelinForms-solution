@@ -1580,9 +1580,12 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
 
         g.Restore();
 
-        // line numbers + fold markers over the gutter
+        // Line numbers and fold markers have their own viewport. Partially
+        // visible rows must not paint outside the editor when it scrolls.
         if (gutter > 0)
         {
+            g.Save();
+            g.ClipRect(new Rectangle(0, 0, Math.Min(gutter, bounds.Width), bounds.Height));
             for (int visual = first; visual <= last; visual++)
             {
                 int line = VisualToDocumentLine(visual);
@@ -1605,6 +1608,7 @@ public partial class CodeEdit : TextInputControl, ITextCompositionTarget
                     g.FillPolygon(marker, LineNumberColor);
                 }
             }
+            g.Restore();
         }
 
         if (IsFocused && (IsComposing || (CaretVisible && SelectionLength == 0)))

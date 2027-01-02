@@ -2,6 +2,10 @@
 
 ## [0.23.1] — Graphics & Stability Update
 
+### Text editing
+
+- CodeEdit clips line numbers and fold markers to the gutter viewport while scrolling.
+
 ### Commands and property editing
 
 - Concurrent `AsyncCommand` runs release their cancellation sources when their own generation finishes, even after a restart.
