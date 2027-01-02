@@ -130,6 +130,7 @@ internal static class DrawingCanvasPage
                     e.Graphics.DrawPolyline(points, colors.Accent, 2);
                     stage = "markers";
                     e.Graphics.DrawPoints(points, colors.Accent, 4);
+                    stage = "restore viewport";
                 }
                 stage = "profiler";
                 if (panel.IsChecked)

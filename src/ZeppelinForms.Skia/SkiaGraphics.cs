@@ -454,8 +454,8 @@ public sealed class SkiaGraphics : Graphics
         if (points.IsEmpty) return;
 
         SKPaint paint = StrokePaint(color, width, SKStrokeCap.Round);
-        DrawBlocks(ref points, SKPointMode.Lines, paint);
-        for (int i = 0; i < points.Length; i += 2)
+        int tail = DrawBlocks(points, SKPointMode.Lines, paint);
+        for (int i = tail; i < points.Length; i += 2)
             _canvas.DrawLine(points[i].X, points[i].Y, points[i + 1].X, points[i + 1].Y, paint);
     }
 
@@ -464,23 +464,30 @@ public sealed class SkiaGraphics : Graphics
         if (points.IsEmpty || !(diameter > 0)) return;
 
         SKPaint paint = StrokePaint(color, diameter, SKStrokeCap.Round);
-        DrawBlocks(ref points, SKPointMode.Points, paint);
-        foreach (Point point in points)
-            _canvas.DrawPoint(point.X, point.Y, paint);
+        int tail = DrawBlocks(points, SKPointMode.Points, paint);
+        for (int i = tail; i < points.Length; i++)
+            _canvas.DrawPoint(points[i].X, points[i].Y, paint);
     }
 
-    private void DrawBlocks(ref ReadOnlySpan<Point> points, SKPointMode mode, SKPaint paint)
+    private int DrawBlocks(ReadOnlySpan<Point> points, SKPointMode mode, SKPaint paint)
     {
+        // The browser runs the Skia binding through the interpreter. The 161
+        // markers in Showcase failed on the first batch in a published AOT build.
+        // Use the same scalar calls as for the final partial batch there.
+        if (OperatingSystem.IsBrowser()) return 0;
+
         const int block = 128;
-        while (points.Length >= block)
+        int offset = 0;
+        while (points.Length - offset >= block)
         {
             SKPoint[] batch = _linePoints ??= new SKPoint[block];
             for (int i = 0; i < block; i++)
-                batch[i] = new SKPoint(points[i].X, points[i].Y);
+                batch[i] = new SKPoint(points[offset + i].X, points[offset + i].Y);
 
             _canvas.DrawPoints(mode, batch, paint);
-            points = points[block..];
+            offset += block;
         }
+        return offset;
     }
 
     public override void DrawPolyline(ReadOnlySpan<Point> points, Color color, float width)

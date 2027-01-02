@@ -124,14 +124,19 @@ public class GraphicsBatchTests
         Assert.Equal(boxes, g.Boxes);
     }
 
-    [Fact]
-    public void SkiaRendersBothABlockAndItsLastMarkerWithoutConnectingThem()
+    [Theory]
+    [InlineData(127)]
+    [InlineData(128)]
+    [InlineData(129)]
+    [InlineData(161)]
+    [InlineData(257)]
+    public void SkiaRendersBothABlockAndItsLastMarkerWithoutConnectingThem(int count)
     {
-        using var bitmap = new SKBitmap(780, 20);
+        using var bitmap = new SKBitmap(count * 6 + 6, 20);
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(SKColors.White);
         var g = new SkiaGraphics(canvas);
-        Point[] vertices = new Point[129];
+        Point[] vertices = new Point[count];
         for (int i = 0; i < vertices.Length; i++)
             vertices[i] = new Point(3 + 6 * i, 4);
         g.DrawPoints(vertices, Colors.Black, 4);
