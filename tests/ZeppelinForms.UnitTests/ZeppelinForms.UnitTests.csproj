@@ -33,6 +33,7 @@
 	</ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../examples/ZF SharedLib/ZF SharedLib.csproj" />
     <ProjectReference Include="..\..\src\ZeppelinForms.Gles\ZeppelinForms.Gles.csproj" />
     <ProjectReference Include="..\..\src\ZeppelinForms.Linux\ZeppelinForms.Linux.csproj" />
     <ProjectReference Include="..\..\src\ZeppelinForms.Windows\ZeppelinForms.Windows.csproj" />

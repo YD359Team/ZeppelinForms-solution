@@ -6,6 +6,9 @@
 
 - The browser shows startup progress before .NET loads, with a retry action on failure. Open a page directly with `?page=Drawing%20canvas`.
 
+- Opening a message in the mobile sample reserves enough lines for the text at the phone's width. Fixed-width wrappers now measure their children within that width.
+- Message boxes leave space around the button row so its outer borders survive pixel rounding.
+
 ### Text editing
 
 - Single-line TextBox centers its text, caret, watermark and inline icons vertically by default. Multiline fields remain top aligned; set `VerticalContentAlign = Top` for the previous single-line behavior.

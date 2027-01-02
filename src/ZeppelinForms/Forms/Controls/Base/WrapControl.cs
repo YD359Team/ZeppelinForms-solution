@@ -58,8 +58,14 @@ public abstract class WrapControl : UIElement
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        // A narrow wrapper in a wide column must measure wrapped text at the
+        // width it will actually arrange. A docked strip can span the whole row.
+        float width = Size.IsWidthAuto || Docking is Dock.Top or Dock.Bottom || IsExplicitSizeSuspended(horizontal: true)
+            ? availableSize.Width
+            : Math.Min(Size.Width, availableSize.Width);
+
         var content = new Size(
-            Math.Max(0, availableSize.Width - Padding.Horizontal),
+            Math.Max(0, width - Padding.Horizontal),
             Math.Max(0, availableSize.Height - Padding.Vertical));
 
         Size childDesired = Size.Empty;

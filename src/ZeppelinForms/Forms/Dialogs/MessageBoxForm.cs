@@ -60,6 +60,9 @@ internal sealed class MessageBoxForm : Form
         {
             Orientation = Orientation.Horizontal,
             Spacing = 8,
+            // Leave room for the outer strokes when the panel clip and the
+            // pixel-snapped buttons round to different device pixels.
+            Padding = new Thickness(1, 0),
             Docking = Dock.Bottom,
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 16, 0, 0),

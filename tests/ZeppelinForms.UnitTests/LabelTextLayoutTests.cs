@@ -72,6 +72,29 @@ public class LabelTextLayoutTests
     }
 
     [Fact]
+    public void APhoneInAWideColumnReservesTheWrappedMessageHeight()
+    {
+        var message = new Label { Text = "one two three four", TextWrapping = TextWrapping.Wrap };
+        var body = new StackPanel
+        {
+            Orientation = Orientation.Vertical,
+            CrossAxisAlignment = CrossAxisAlignment.Stretch,
+            Children = { new Label { Text = "Sender" }, message },
+        };
+        var phone = new Border { Width = 120, Padding = new Thickness(10), Child = body };
+        var form = new Form { Size = new Size(800, 400), Content = phone };
+        var window = new HeadlessPlatform().CreateWindow(form);
+        try
+        {
+            form.UpdateLayout();
+            Assert.Equal(100f, message.ActualSize.Width, 0.5f);
+            Assert.Equal(2 * RowHeight, message.ActualSize.Height, 0.5f);
+            Assert.Equal(["Sender", "one two", "three four"], Drawn(form));
+        }
+        finally { window.Close(); }
+    }
+
+    [Fact]
     public void WrapBreaksAfterSpaces()
     {
         // eleven characters fit a row of 100 px

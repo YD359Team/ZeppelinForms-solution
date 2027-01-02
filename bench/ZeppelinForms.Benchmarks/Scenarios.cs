@@ -26,6 +26,7 @@ public static class Scenarios
         ScrollVirtualized(),
         RenderBusinessForm(),
         RenderTextHeavy(),
+        LightEffects(),
         SplitCanvas(false),
         SplitCanvas(true),
         Wireframe(false),
@@ -273,6 +274,44 @@ public static class Scenarios
             images.Surface.Canvas.Flush();
         },
         Report = _ => $"uploads {SkiaDiagnostics.ImagesUploaded}",
+    };
+
+    private static Benchmark LightEffects() => new()
+    {
+        Name = "render.effects.light",
+        Description = "Two 150x80 comets and a content halo during a full 1280x800 repaint",
+        Iterations = 50,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            var row = new StackPanel
+            {
+                Orientation = ZeppelinForms.Forms.Enums.Orientation.Horizontal,
+                Spacing = 50,
+                Padding = new Thickness(48),
+                Children =
+                {
+                    new Border { Size = new Size(150, 80), Glow = new Glow(Colors.Blue, 10, 2.5f, GlowMotion.Comet) },
+                    new Border { Size = new Size(150, 80), Glow = new Glow(Colors.Red, 8, 2, GlowMotion.Comet) },
+                    new Border { Size = new Size(150, 80), Halo = new Halo(Colors.Blue, 14), Background = Colors.Black },
+                },
+            };
+            var form = new Form { Size = new Size(1280, 800), Content = row };
+            new HeadlessPlatform(registerServices: false).CreateWindow(form);
+            form.UpdateLayout();
+            return new Scene
+            {
+                Form = form, Surface = Scenes.CreateSurface(1280, 800),
+                Width = 1280, Height = 800, ElementCount = 4,
+            };
+        },
+        Body = state =>
+        {
+            var scene = (Scene)state;
+            scene.Form.Clock.Advance(TimeSpan.FromMilliseconds(16));
+            FormRenderer.Render(scene.Form, new SkiaGraphics(scene.Canvas));
+            scene.Canvas.Flush();
+        },
     };
 
     private static Benchmark SplitCanvas(bool clipped) => new()
