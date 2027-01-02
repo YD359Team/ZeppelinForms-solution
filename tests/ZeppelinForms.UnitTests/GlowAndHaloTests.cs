@@ -38,8 +38,14 @@ public class GlowAndHaloTests
         public override void DrawRoundRectangle(Rectangle rect, CornerRadius radius, Color color, float width) =>
             RoundStrokes.Add((rect, color, width));
 
+        public List<Rectangle> BlurClips { get; } = [];
+        private Rectangle _clip;
+
+        public override void ClipRect(Rectangle bounds) => _clip = bounds;
+
         public override void SaveBlurLayer(float radius)
         {
+            BlurClips.Add(_clip);
             Blurs.Add(radius);
             base.SaveBlurLayer(radius);
         }
@@ -189,6 +195,33 @@ public class GlowAndHaloTests
 
         // the light is in the element's dirty region
         Assert.True(box.LocalDirtyBounds.X <= -new Glow(Red, 12f, 2f).Reach);
+    }
+
+    [Theory]
+    [InlineData(GlowMotion.Static)]
+    [InlineData(GlowMotion.Comet)]
+    public void EachLightLayerCoversTheStrokeAndFalloffButNotTheWindow(GlowMotion motion)
+    {
+        WithMotion(MotionPreference.Full, () =>
+        {
+            var box = Box(new Glow(Red, Blur: 12f, Width: 2f, Motion: motion), new Halo(Blue, 12f));
+            var form = Show(box);
+            try
+            {
+                var g = Render(box);
+                Assert.Equal(4, g.BlurClips.Count);
+                for (int i = 0; i < g.BlurClips.Count; i++)
+                {
+                    var clip = g.BlurClips[i];
+                    float reach = g.Blurs[i] * 1.5f;
+                    Assert.InRange(clip.X, -24f, -reach);
+                    Assert.InRange(clip.Y, -24f, -reach);
+                    Assert.InRange(clip.Right, 100f + reach, 124f);
+                    Assert.InRange(clip.Bottom, 60f + reach, 84f);
+                }
+            }
+            finally { form.PlatformWindow?.Close(); }
+        });
     }
 
     [Fact]

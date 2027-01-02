@@ -4,6 +4,8 @@ on:
     branches: [DEV_0.23.1, DEV_0.23.0, DEV_0.22.1, DEV_0.22.2, master]
     paths:
       - 'examples/ZF Wasm/**'
+      - 'examples/ZF SharedLib/Showcase/DrawingCanvasPage.cs'
+      - 'src/ZeppelinForms/Forms/Controls/DrawingCanvas.cs'
       - 'src/ZeppelinForms.Browser/**'
       - 'src/ZeppelinForms.Gles/**'
       - 'tests/webgl/**'

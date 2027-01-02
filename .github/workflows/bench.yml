@@ -7,6 +7,7 @@ on:
       - '.github/workflows/bench.yml'
       - 'src/ZeppelinForms/Forms/Controls/Text/TextDocument.cs'
       - 'src/ZeppelinForms/Forms/Controls/Text/CodeEdit.cs'
+      - 'src/ZeppelinForms/Headless/ElementTreeRenderer.cs'
       - 'src/ZeppelinForms/Drawing/Graphics.cs'
       - 'src/ZeppelinForms.Skia/SkiaGraphics.cs'
       - 'src/ZeppelinForms.Browser/zf.js'

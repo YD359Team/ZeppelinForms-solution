@@ -6,8 +6,13 @@
 
 - The browser shows startup progress before .NET loads, with a retry action on failure. Open a page directly with `?page=Drawing%20canvas`.
 
+- Drawing canvas reuses its mesh and texture coordinates across frames.
 - Opening a message in the mobile sample reserves enough lines for the text at the phone's width. Fixed-width wrappers now measure their children within that width.
 - Message boxes leave space around the button row so its outer borders survive pixel rounding.
+
+### Rendering
+
+- Animated glows and content halos limit their blur layers to the light and its visible falloff during full-window repaints.
 
 ### Text editing
 

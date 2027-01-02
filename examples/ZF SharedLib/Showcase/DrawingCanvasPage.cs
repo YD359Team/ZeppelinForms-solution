@@ -82,6 +82,9 @@ internal static class DrawingCanvasPage
             91, 196, 198, 255, 38, 108, 166, 255]);
         var clock = new Stopwatch();
         var points = new Point[161];
+        var mesh = new Point[4];
+        Point[] uv = [new(0, 0), new(1, 0), new(1, 1), new(0, 1)];
+        ushort[] faces = [0, 1, 2, 0, 2, 3];
         double offset = 0;
         var panel = new CheckBox { Text = "Profiler", IsChecked = true };
         panel.CheckedChanged += (_, _) => canvas.RequestRedraw();
@@ -109,10 +112,10 @@ internal static class DrawingCanvasPage
                     box.Height * 0.28f * MathF.Sin(t * 4 * MathF.PI + phase));
             }
             float x0 = box.Width / 2 - 78, y0 = 12 - box.Height / 2;
-            ReadOnlySpan<Point> mesh = [new(x0, y0), new(x0 + 60, y0 + 8),
-                new(x0 + 52, y0 + 54), new(x0 + 5, y0 + 46)];
-            ReadOnlySpan<Point> uv = [new(0, 0), new(1, 0), new(1, 1), new(0, 1)];
-            ReadOnlySpan<ushort> faces = [0, 1, 2, 0, 2, 3];
+            mesh[0] = new Point(x0, y0);
+            mesh[1] = new Point(x0 + 60, y0 + 8);
+            mesh[2] = new Point(x0 + 52, y0 + 54);
+            mesh[3] = new Point(x0 + 5, y0 + 46);
             using (e.Graphics.PushViewport(box, canvas.Camera))
             {
                 e.Graphics.DrawTexturedTriangles16(mesh, uv, faces, texture.Image);

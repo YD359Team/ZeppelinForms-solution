@@ -422,8 +422,11 @@ public abstract class Graphics
             return;
         }
 
+        Save();
+        ClipRect(rect.Inflate(MathF.Ceiling(blur * 1.5f + width / 2f + 1f)));
         SaveBlurLayer(blur);
         DrawRoundRectangle(rect, radius, color, width);
+        Restore();
         Restore();
     }
     // A cached layer is valid only on a compatible backend. Context-bound

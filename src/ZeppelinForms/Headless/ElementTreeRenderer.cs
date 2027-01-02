@@ -271,6 +271,10 @@ public static class ElementTreeRenderer
 
         void Silhouette(float blur)
         {
+            // SaveLayer allocates up to the current clip. Keep the two masking
+            // layers and the blur local even during a full scroll repaint.
+            g.Save();
+            g.ClipRect(bounds.Inflate(halo.Reach));
             g.SaveBlurLayer(blur);
             g.SaveLayer(1f);
 
@@ -280,6 +284,7 @@ public static class ElementTreeRenderer
             g.FillRectangle(bounds.Inflate(halo.Reach), halo.Color);
             g.Restore();
 
+            g.Restore();
             g.Restore();
             g.Restore();
         }
@@ -329,13 +334,19 @@ public static class ElementTreeRenderer
 
         if (glow.Blur > 0f)
         {
-            g.SaveBlurLayer(glow.Blur);
-            DrawComet(g, path, head, tail, step, pieces, glow.Color, glow.Width * 3f);
-            g.Restore();
+            BlurComet(glow.Blur, glow.Width * 3f);
+            BlurComet(glow.Blur * 0.4f, glow.Width * 2f);
 
-            g.SaveBlurLayer(glow.Blur * 0.4f);
-            DrawComet(g, path, head, tail, step, pieces, glow.Color, glow.Width * 2f);
-            g.Restore();
+            void BlurComet(float blur, float width)
+            {
+                // Three standard deviations of the filter plus the widest stroke.
+                g.Save();
+                g.ClipRect(line.Inflate(MathF.Ceiling(blur * 1.5f + width / 2f + 1f)));
+                g.SaveBlurLayer(blur);
+                DrawComet(g, path, head, tail, step, pieces, glow.Color, width);
+                g.Restore();
+                g.Restore();
+            }
         }
 
         DrawComet(g, path, head, tail, step, pieces, glow.Color, glow.Width);
