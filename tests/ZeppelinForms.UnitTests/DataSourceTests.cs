@@ -6,6 +6,7 @@ using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms;
 using ZeppelinForms.Forms.Controls;
 using ZeppelinForms.Forms.Controls.DataGrid;
+using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Headless;
 
 namespace ZeppelinForms.UnitTests;

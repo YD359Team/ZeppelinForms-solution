@@ -14,6 +14,9 @@ public sealed class SmokeActivity : Activity
 {
     private const string Tag = "ZfSmoke";
     private static int s_generation;
+    // Android can replace an activity before it ever receives focus. Such an
+    // activity owns a main form but never starts a generation or opens a dialog.
+    private static int s_mainCreated;
     private static int s_mainClosed;
     private static int s_dialogClosed;
     private static Task? s_dialog;
@@ -29,6 +32,7 @@ public sealed class SmokeActivity : Activity
         Log.Info(Tag, "Creating activity");
         base.OnCreate(savedInstanceState);
         _platform = AndroidApp.Run(this, () => _main = new Form { Content = _editor = new TextBox() });
+        Log.Info(Tag, $"Main created {++s_mainCreated}");
         _main.Closed += (_, _) => Log.Info(Tag, $"Main closed {++s_mainClosed}");
         Log.Info(Tag, "Waiting for window focus");
     }
@@ -60,10 +64,11 @@ public sealed class SmokeActivity : Activity
         {
             int generation = ++s_generation;
             Log.Info(Tag, $"Activity {generation}");
+            Check(s_mainClosed == s_mainCreated - 1, "main close count");
             if (s_dialog is not null)
             {
                 await s_dialog.WaitAsync(TimeSpan.FromSeconds(10));
-                Check(s_mainClosed == generation - 1 && s_dialogClosed == generation - 1, "close counts");
+                Check(s_dialogClosed == generation - 1, "dialog close count");
                 using var late = new Java.Lang.String("late");
                 Check(!s_oldConnection!.CommitText(late, 1), "old connection accepted text");
                 s_oldConnection.Dispose();
@@ -85,7 +90,7 @@ public sealed class SmokeActivity : Activity
             if (generation == 3)
             {
                 _platform.Exit();
-                Check(IsFinishing && s_mainClosed == 3 && Form.OpenForms.Count == 0, "explicit exit");
+                Check(IsFinishing && s_mainClosed == s_mainCreated && Form.OpenForms.Count == 0, "explicit exit");
                 Log.Info(Tag, "PASS");
                 return;
             }
