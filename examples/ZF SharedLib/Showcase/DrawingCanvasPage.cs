@@ -77,8 +77,7 @@ internal static class DrawingCanvasPage
     {
         var profiler = new FrameProfiler();
         var canvas = new WaveCanvas { Size = new(float.NaN, 280), Profiler = profiler };
-        var texture = new WritableBitmap(2, 2);
-        texture.UpdatePixels([38, 108, 166, 255, 91, 196, 198, 255,
+        var texture = new Image(2, 2, [38, 108, 166, 255, 91, 196, 198, 255,
             91, 196, 198, 255, 38, 108, 166, 255]);
         var clock = new Stopwatch();
         var points = new Point[161];
@@ -102,29 +101,45 @@ internal static class DrawingCanvasPage
         canvas.Paint += (_, e) =>
         {
             var box = e.Bounds;
-            canvas.Viewport = box;
-            var colors = App.Theme.Colors;
-            float phase = (float)(offset + clock.Elapsed.TotalSeconds * 2);
-            for (int i = 0; i < points.Length; i++)
+            // AOT browser builds may report only the callback, without source lines.
+            string stage = "geometry";
+            try
             {
-                float t = (float)i / (points.Length - 1);
-                points[i] = new Point((t - 0.5f) * box.Width,
-                    box.Height * 0.28f * MathF.Sin(t * 4 * MathF.PI + phase));
+                canvas.Viewport = box;
+                var colors = App.Theme.Colors;
+                float phase = (float)(offset + clock.Elapsed.TotalSeconds * 2);
+                for (int i = 0; i < points.Length; i++)
+                {
+                    float t = (float)i / (points.Length - 1);
+                    points[i] = new Point((t - 0.5f) * box.Width,
+                        box.Height * 0.28f * MathF.Sin(t * 4 * MathF.PI + phase));
+                }
+                float x0 = box.Width / 2 - 78, y0 = 12 - box.Height / 2;
+                mesh[0] = new Point(x0, y0);
+                mesh[1] = new Point(x0 + 60, y0 + 8);
+                mesh[2] = new Point(x0 + 52, y0 + 54);
+                mesh[3] = new Point(x0 + 5, y0 + 46);
+                stage = "viewport";
+                using (e.Graphics.PushViewport(box, canvas.Camera))
+                {
+                    stage = "texture";
+                    e.Graphics.DrawTexturedTriangles16(mesh, uv, faces, texture);
+                    stage = "wireframe";
+                    e.Graphics.DrawWireframe(mesh, faces, colors.Text, 1);
+                    stage = "wave";
+                    e.Graphics.DrawPolyline(points, colors.Accent, 2);
+                    stage = "markers";
+                    e.Graphics.DrawPoints(points, colors.Accent, 4);
+                }
+                stage = "profiler";
+                if (panel.IsChecked)
+                    profiler.DrawPanel(e.Graphics, new Rectangle(box.X, box.Y, Math.Min(box.Width, 420), 106), canvas.EffectiveFont);
             }
-            float x0 = box.Width / 2 - 78, y0 = 12 - box.Height / 2;
-            mesh[0] = new Point(x0, y0);
-            mesh[1] = new Point(x0 + 60, y0 + 8);
-            mesh[2] = new Point(x0 + 52, y0 + 54);
-            mesh[3] = new Point(x0 + 5, y0 + 46);
-            using (e.Graphics.PushViewport(box, canvas.Camera))
+            catch (ArgumentOutOfRangeException error)
             {
-                e.Graphics.DrawTexturedTriangles16(mesh, uv, faces, texture.Image);
-                e.Graphics.DrawWireframe(mesh, faces, colors.Text, 1);
-                e.Graphics.DrawPolyline(points, colors.Accent, 2);
-                e.Graphics.DrawPoints(points, colors.Accent, 4);
+                throw new InvalidOperationException(
+                    $"Drawing canvas failed during {stage} ({box.Width}x{box.Height}, parameter {error.ParamName}).", error);
             }
-            if (panel.IsChecked)
-                profiler.DrawPanel(e.Graphics, new Rectangle(box.X, box.Y, Math.Min(box.Width, 420), 106), canvas.EffectiveFont);
         };
 
         Button Rate(string label, int fps)

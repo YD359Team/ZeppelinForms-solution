@@ -5,6 +5,12 @@ import assert from "node:assert/strict";
 const browser = await chromium.launch({ channel: "chrome", args: [
     "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--enable-webgl"
 ] });
+async function waitForStartup(page) {
+    await page.waitForFunction(() => !document.querySelector("#startup") ||
+        document.querySelector("#startup button:not([hidden])"), undefined, { timeout: 35000 });
+    assert.equal(await page.locator("#startup").count(), 0, "Showcase initialization failed");
+}
+
 try {
     await checkCanvas(browser);
     for (const gpu of [false, true]) {
@@ -27,12 +33,12 @@ try {
             }
         });
         await page.goto("http://127.0.0.1:8113/" + (gpu ? "?webgl2" : ""));
-        await page.locator("#startup").waitFor({ state: "detached", timeout: 35000 });
+        await waitForStartup(page);
         await page.waitForFunction(k => window.draws[k] > 0, gpu ? "gpu" : "raster");
         // Exercise the real waveform, texture, profiler and static layer on both backends.
         const query = gpu ? "?webgl2&page=Drawing%20canvas" : "?page=Drawing%20canvas";
         await page.goto("http://127.0.0.1:8113/" + query);
-        await page.locator("#startup").waitFor({ state: "detached", timeout: 35000 });
+        await waitForStartup(page);
         await page.locator('#zf-a11y [aria-label="Reset view"]').first().waitFor({ state: "attached" });
         const key = gpu ? "gpu" : "raster";
         await page.waitForFunction(k => window.draws[k] > 0, key, { timeout: 35000 });

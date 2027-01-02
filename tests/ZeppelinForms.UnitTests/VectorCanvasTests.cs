@@ -73,10 +73,14 @@ public class VectorCanvasTests
         {
             form.UpdateLayout();
             Point center = board.WorldToScreen(default);
+            HeadlessInput.TouchDown(form, 0, center.X, center.Y);
             HeadlessInput.TouchDown(form, 1, center.X, center.Y);
-            HeadlessInput.TouchMove(form, 1, center.X + 26, center.Y);
+            HeadlessInput.TouchMove(form, 1, center.X + 32, center.Y);
+            HeadlessInput.TouchUp(form, 1, center.X + 32, center.Y);
+            Assert.Equal(node.Bounds, board.BoundsOf(node));
+            HeadlessInput.TouchMove(form, 0, center.X + 26, center.Y);
             Assert.Equal(-10f, board.BoundsOf(node).X);
-            HeadlessInput.TouchCancel(form, 1);
+            HeadlessInput.TouchCancel(form, 0);
             Assert.Equal(node.Bounds, board.BoundsOf(node));
             Assert.False(board.Undo());
             Assert.False(board.IsSelected(node));
