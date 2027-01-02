@@ -29,6 +29,9 @@ public static class Scenarios
         RenderTextHeavy(),
         LightEffects(),
         Diagram(),
+        DenseSeries(10000),
+        DenseSeries(100000),
+        DenseSeries(1000000),
         HeatMap(100),
         HeatMap(100, 1000),
         HeatMap(1000),
@@ -279,6 +282,35 @@ public static class Scenarios
             images.Surface.Canvas.Flush();
         },
         Report = _ => $"uploads {SkiaDiagnostics.ImagesUploaded}",
+    };
+
+    private static Benchmark DenseSeries(int count) => new()
+    {
+        Name = $"render.line.{count}",
+        Description = "A densely sampled line with sharp peaks, without per-point markers",
+        Iterations = 20,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            var series = new ChartSeries();
+            series.Values.AddRange(Enumerable.Range(0, count).Select(i => i % 997 == 0 ? 2 : MathF.Sin(i * 0.002f)));
+            var chart = new LineChart { Series = { series }, ShowPoints = false };
+            chart.Categories.AddRange(Enumerable.Repeat("", count));
+            var form = new Form { Size = new Size(640, 360), Content = chart };
+            new HeadlessPlatform(registerServices: false).CreateWindow(form);
+            form.UpdateLayout();
+            return new Scene
+            {
+                Form = form, Surface = Scenes.CreateSurface(640, 360),
+                Width = 640, Height = 360, ElementCount = 1,
+            };
+        },
+        Body = state =>
+        {
+            var scene = (Scene)state;
+            FormRenderer.Render(scene.Form, new SkiaGraphics(scene.Canvas));
+            scene.Canvas.Flush();
+        },
     };
 
     private static Benchmark HeatMap(int side, int rows = 0) => new()

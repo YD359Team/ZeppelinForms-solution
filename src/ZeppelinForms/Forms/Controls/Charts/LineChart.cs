@@ -69,16 +69,24 @@ public class LineChart : CartesianChartBase
     public bool ShowPoints { get; set; } = true;
     public float PointRadius { get; set; } = 3f;
 
+    private (float Min, float Max)? _frameRange;
+    private readonly List<(float X, float Y)> _samples = [];
+    private readonly List<Point> _segment = [];
+    private bool _sampling;
+
     protected override (float Min, float Max) DataRange
     {
         get
         {
+            if (_frameRange is { } cached) return cached;
             float min = float.MaxValue, max = float.MinValue;
 
             if (Function is not null)
             {
-                foreach (float y in SampleFunction().Select(p => p.Y))
+                IEnumerable<(float X, float Y)> samples = _sampling ? _samples : SampleFunction();
+                foreach (var sample in samples)
                 {
+                    float y = sample.Y;
                     if (!float.IsFinite(y)) continue;   // discontinuities like 1/x
                     min = Math.Min(min, y);
                     max = Math.Max(max, y);
@@ -89,6 +97,7 @@ public class LineChart : CartesianChartBase
                 foreach (ChartSeries series in Series)
                     foreach (float value in series.Values)
                     {
+                        if (!float.IsFinite(value)) continue;
                         min = Math.Min(min, value);
                         max = Math.Max(max, value);
                     }
@@ -118,16 +127,30 @@ public class LineChart : CartesianChartBase
 
     protected override void DrawContent(Graphics g)
     {
-        DrawTitle(g);
-        DrawValueAxis(g);
-
-        if (Function is not null)
+        // PlotArea and the value axis both need extrema. Keep one consistent
+        // set of samples for this paint, including for a stateful function.
+        _samples.Clear();
+        _segment.Clear();
+        try
         {
-            DrawFunction(g);
-            return;
-        }
+            if (Function is not null) _samples.AddRange(SampleFunction());
+            _sampling = true;
+            _frameRange = DataRange;
+            _sampling = false;
+            DrawTitle(g);
+            DrawValueAxis(g);
 
-        DrawSeries(g);
+            if (Function is not null) DrawFunction(g);
+            else DrawSeries(g);
+        }
+        finally
+        {
+            _sampling = false;
+            _frameRange = null;
+            _samples.Clear();
+            _segment.Clear();
+            if (_samples.Capacity > 65536 && FunctionSamples < _samples.Capacity / 4) _samples.TrimExcess();
+        }
     }
 
     private void DrawFunction(Graphics g)
@@ -138,9 +161,10 @@ public class LineChart : CartesianChartBase
 
         Rectangle plot = PlotArea;
 
-        List<Point> segment = [];
+        var (min, max) = EffectiveRange;
+        List<Point> segment = _segment;
 
-        foreach ((float x, float y) in SampleFunction())
+        foreach ((float x, float y) in _samples)
         {
             if (!float.IsFinite(y))
             {
@@ -150,7 +174,7 @@ public class LineChart : CartesianChartBase
             }
 
             float px = plot.X + plot.Width * (x - FunctionMinX) / (FunctionMaxX - FunctionMinX);
-            float py = ValueToY(y);
+            float py = plot.Y + plot.Height * (1 - (y - min) / (max - min));
 
             // there is no point drawing beyond the area
             if (py < plot.Y - plot.Height || py > plot.Y + plot.Height * 2)
@@ -216,7 +240,7 @@ public class LineChart : CartesianChartBase
     private void FlushSegment(Graphics g, List<Point> segment)
     {
         if (segment.Count >= 2)
-            g.DrawPolyline(segment.ToArray(), Series.FirstOrDefault()?.Color ?? ChartPalette.At(0), LineWidth);
+            g.DrawPolyline(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(segment), Series.FirstOrDefault()?.Color ?? ChartPalette.At(0), LineWidth);
 
         segment.Clear();
     }
@@ -226,6 +250,7 @@ public class LineChart : CartesianChartBase
         if (Series.Count == 0 || Categories.Count == 0) return;
 
         Rectangle plot = PlotArea;
+        if (plot.Width <= 0 || plot.Height <= 0) return;
         float step = Categories.Count > 1 ? plot.Width / (Categories.Count - 1) : 0;
 
         // the band of the hovered category, under the lines: half a step to each side,
@@ -245,28 +270,57 @@ public class LineChart : CartesianChartBase
             ChartSeries series = Series[s];
             Color color = series.Color ?? ChartPalette.At(s);
 
-            Point[] points = new Point[series.Values.Count];
+            var (min, max) = EffectiveRange;
+            int length = Math.Min(Categories.Count, series.Values.Count);
+            // At high density keep both extrema in sample order, plus the
+            // endpoints. Stop a bucket at a gap so it can never bridge one.
+            int bucket = step is > 0 and < 0.25f ? (int)Math.Min(length, 1d / step) : 1;
+            for (int i = 0; i < length;)
+            {
+                if (!float.IsFinite(series.Values[i]))
+                {
+                    Flush();
+                    i++;
+                    continue;
+                }
+                int first = i, low = i, high = i;
+                int end = i + Math.Min(bucket, length - i);
+                while (++i < end && float.IsFinite(series.Values[i]))
+                {
+                    if (series.Values[i] < series.Values[low]) low = i;
+                    if (series.Values[i] > series.Values[high]) high = i;
+                }
+                Add(first);
+                if (low > high) (low, high) = (high, low);
+                if (low > first && low < i - 1) Add(low);
+                if (high > low && high < i - 1) Add(high);
+                if (i - 1 > first) Add(i - 1);
+            }
+            Flush();
 
-            for (int i = 0; i < series.Values.Count; i++)
-                points[i] = new Point(plot.X + step * i, ValueToY(series.Values[i]));
+            void Add(int index)
+            {
+                float t = (series.Values[index] - min) / (max - min);
+                _segment.Add(new Point(plot.X + step * index, plot.Y + plot.Height * (1 - t)));
+            }
 
-            if (points.Length >= 2)
-                g.DrawPolyline(points, color, LineWidth);
-
-            if (!ShowPoints) continue;
-
-            foreach (Point p in points)
-                g.FillEllipse(
-                    new Rectangle(
-                        new Point(p.X - PointRadius, p.Y - PointRadius),
-                        new Size(PointRadius * 2, PointRadius * 2)),
-                    color);
+            void Flush()
+            {
+                if (_segment.Count >= 2)
+                    g.DrawPolyline(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_segment), color, LineWidth);
+                if (ShowPoints)
+                    foreach (Point p in _segment)
+                        g.FillEllipse(new Rectangle(p.X - PointRadius, p.Y - PointRadius,
+                            PointRadius * 2, PointRadius * 2), color);
+                _segment.Clear();
+            }
         }
 
-        for (int c = 0; c < Categories.Count; c++)
+        int stride = step is > 0 and < 1 ? (int)Math.Min(Categories.Count, Math.Ceiling(48d / step)) : 1;
+        for (int c = 0; c < Categories.Count; c += stride)
         {
             var labelRect = new Rectangle(
-                new Point(plot.X + step * c - step / 2f, plot.Y + plot.Height + AxisLabelGap),
+                new Point(plot.X + step * c - (stride == 1 ? step / 2f : 20), plot.Y + plot.Height + AxisLabelGap),
                 new Size(Math.Max(step, 40), LabelHeight));
 
             g.DrawText(Categories[c], labelRect, LabelColor, EffectiveFont,
@@ -290,6 +344,7 @@ public class LineChart : CartesianChartBase
 
             Color color = series.Color ?? ChartPalette.At(s);
             float value = series.Values[_hovered];
+            if (!float.IsFinite(value)) continue;
 
             DrawHoveredPoint(g, new Point(x, ValueToY(value)), PointRadius, color);
             rows.Add(($"{SeriesName(series, s)}: {FormatValue(value)}", color));

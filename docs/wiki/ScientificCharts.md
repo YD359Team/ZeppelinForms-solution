@@ -43,3 +43,12 @@ Samples are connected in collection order. Repeat the first point to close
 a curve. A nonfinite or out-of-range sample starts a gap. Use `TryProject`
 and `TryUnproject` for coordinate conversions after layout. At the center
 the angle is defined as zero. Turn off pointer readouts with `ShowReadout`.
+
+## Dense line charts
+
+A `LineChart` samples a function once per requested point during a paint.
+A pointer readout can evaluate one more point at the exact cursor position.
+For category series with more than four samples per horizontal unit, the
+renderer retains the first, last, minimum and maximum of each bucket in
+their original order. Missing and infinite values interrupt the line. Hover
+still looks up the original data. Use `ShowPoints = false` for long traces.

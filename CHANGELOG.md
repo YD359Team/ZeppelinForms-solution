@@ -12,6 +12,7 @@
 
 ### Charts
 
+- Line charts sample functions once per paint and keep extrema and gaps when many samples land in one horizontal pixel.
 - `HeatMapChart` renders a cached scalar grid with a color scale, a contour and cell readouts. Missing values leave gaps.
 - `PolarChart` plots angle and radius pairs with configurable direction, origin, logarithmic and reversed scales and coordinate readouts.
 

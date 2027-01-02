@@ -9,6 +9,8 @@ namespace ZeppelinForms.UnitTests;
 [Collection("Platform")]
 public class ScientificChartTests
 {
+    public ScientificChartTests() => _ = new HeadlessPlatform();
+
     private sealed class Recorder : HeadlessGraphics
     {
         public List<Image> Images { get; } = [];
@@ -72,6 +74,43 @@ public class ScientificChartTests
         Assert.False(chart.TryProject(new Point(0, 0), out _));
         Assert.False(chart.TryUnproject(new Point(0, 0), out _));
         Assert.Throws<ArgumentOutOfRangeException>(() => new RadiusAxis(0, 10, logarithmic: true));
+    }
+
+    [Fact]
+    public void AFunctionIsSampledOncePerPointPerPaint()
+    {
+        int calls = 0;
+        var line = new LineChart
+        {
+            Size = new Size(600, 300),
+            FunctionSamples = 100,
+            Function = x => { calls++; return x; },
+        };
+        var g = new Recorder();
+        line.Draw(g);
+        Assert.Equal(100, calls);
+        line.Draw(g);
+        Assert.Equal(200, calls);
+    }
+
+    [Fact]
+    public void DenseSeriesKeepThePeakAndNeverConnectAcrossMissingData()
+    {
+        const int length = 10000;
+        var values = new float[length];
+        values[17] = 100;
+        values[6789] = float.NaN;
+        var series = new ChartSeries();
+        series.Values.AddRange(values);
+        var chart = new LineChart { Size = new Size(400, 200), Series = { series }, ShowPoints = false };
+        chart.Categories.AddRange(Enumerable.Repeat("", length));
+        var g = new Recorder();
+        chart.Draw(g);
+        Assert.Equal(2, g.Lines.Count);
+        Assert.True(g.Lines.Sum(points => points.Length) < 2000);
+        Assert.Contains(g.Lines[0], p => p.Y < 10);
+        Assert.True(g.Lines[0][^1].X < g.Lines[1][0].X);
+        Assert.All(g.Lines[1], p => Assert.True(float.IsFinite(p.Y) && p.Y > 100));
     }
 
     [Fact]
