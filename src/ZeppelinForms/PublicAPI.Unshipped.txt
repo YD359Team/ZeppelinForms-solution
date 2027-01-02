@@ -104,6 +104,47 @@ ZeppelinForms.Forms.Controls.Timeline.RulerColor.set -> void
 ZeppelinForms.Forms.Controls.Timeline.Step.get -> System.TimeSpan
 ZeppelinForms.Forms.Controls.Timeline.Step.set -> void
 ZeppelinForms.Forms.Controls.Timeline.Timeline() -> void
+ZeppelinForms.Forms.Controls.VectorCanvas
+ZeppelinForms.Forms.Controls.VectorCanvas.BoundsOf(ZeppelinForms.Forms.Controls.VectorNode! node) -> ZeppelinForms.Drawing.Primitives.Rectangle
+ZeppelinForms.Forms.Controls.VectorCanvas.Camera.get -> ZeppelinForms.Drawing.Camera2D
+ZeppelinForms.Forms.Controls.VectorCanvas.Camera.set -> void
+ZeppelinForms.Forms.Controls.VectorCanvas.Connectors.get -> ZeppelinForms.Core.Collections.ZfCollection<ZeppelinForms.Forms.Controls.VectorConnector!>!
+ZeppelinForms.Forms.Controls.VectorCanvas.GeometryChanged -> System.EventHandler?
+ZeppelinForms.Forms.Controls.VectorCanvas.GridSpacing.get -> float
+ZeppelinForms.Forms.Controls.VectorCanvas.GridSpacing.set -> void
+ZeppelinForms.Forms.Controls.VectorCanvas.IsSelected(ZeppelinForms.Forms.Controls.VectorNode! node) -> bool
+ZeppelinForms.Forms.Controls.VectorCanvas.NodeAt(ZeppelinForms.Drawing.Primitives.Point world) -> ZeppelinForms.Forms.Controls.VectorNode?
+ZeppelinForms.Forms.Controls.VectorCanvas.Nodes.get -> ZeppelinForms.Core.Collections.ZfCollection<ZeppelinForms.Forms.Controls.VectorNode!>!
+ZeppelinForms.Forms.Controls.VectorCanvas.Redo() -> bool
+ZeppelinForms.Forms.Controls.VectorCanvas.RotationOf(ZeppelinForms.Forms.Controls.VectorNode! node) -> float
+ZeppelinForms.Forms.Controls.VectorCanvas.ScreenToWorld(ZeppelinForms.Drawing.Primitives.Point local) -> ZeppelinForms.Drawing.Primitives.Point
+ZeppelinForms.Forms.Controls.VectorCanvas.SelectNode(ZeppelinForms.Forms.Controls.VectorNode? node, bool additive = false) -> void
+ZeppelinForms.Forms.Controls.VectorCanvas.SelectionChanged -> System.EventHandler?
+ZeppelinForms.Forms.Controls.VectorCanvas.SnapToGrid.get -> bool
+ZeppelinForms.Forms.Controls.VectorCanvas.SnapToGrid.set -> void
+ZeppelinForms.Forms.Controls.VectorCanvas.TransformSelection(ZeppelinForms.Drawing.Primitives.Point translation, float degrees, float scale) -> void
+ZeppelinForms.Forms.Controls.VectorCanvas.Undo() -> bool
+ZeppelinForms.Forms.Controls.VectorCanvas.VectorCanvas() -> void
+ZeppelinForms.Forms.Controls.VectorCanvas.WorldToScreen(ZeppelinForms.Drawing.Primitives.Point world) -> ZeppelinForms.Drawing.Primitives.Point
+ZeppelinForms.Forms.Controls.VectorConnector
+ZeppelinForms.Forms.Controls.VectorConnector.Source.get -> ZeppelinForms.Forms.Controls.VectorNode!
+ZeppelinForms.Forms.Controls.VectorConnector.Target.get -> ZeppelinForms.Forms.Controls.VectorNode!
+ZeppelinForms.Forms.Controls.VectorConnector.VectorConnector(ZeppelinForms.Forms.Controls.VectorNode! source, ZeppelinForms.Forms.Controls.VectorNode! target) -> void
+ZeppelinForms.Forms.Controls.VectorNode
+ZeppelinForms.Forms.Controls.VectorNode.Bounds.get -> ZeppelinForms.Drawing.Primitives.Rectangle
+ZeppelinForms.Forms.Controls.VectorNode.Group.get -> string?
+ZeppelinForms.Forms.Controls.VectorNode.Group.init -> void
+ZeppelinForms.Forms.Controls.VectorNode.Image.get -> ZeppelinForms.Drawing.Imaging.Image?
+ZeppelinForms.Forms.Controls.VectorNode.Image.init -> void
+ZeppelinForms.Forms.Controls.VectorNode.IsEllipse.get -> bool
+ZeppelinForms.Forms.Controls.VectorNode.IsEllipse.init -> void
+ZeppelinForms.Forms.Controls.VectorNode.Layer.get -> int
+ZeppelinForms.Forms.Controls.VectorNode.Layer.init -> void
+ZeppelinForms.Forms.Controls.VectorNode.PathData.get -> string?
+ZeppelinForms.Forms.Controls.VectorNode.PathData.init -> void
+ZeppelinForms.Forms.Controls.VectorNode.Text.get -> string?
+ZeppelinForms.Forms.Controls.VectorNode.Text.init -> void
+ZeppelinForms.Forms.Controls.VectorNode.VectorNode(ZeppelinForms.Drawing.Primitives.Rectangle bounds) -> void
 ZeppelinForms.Forms.Controls.VirtualizingStackPanel.SetAsyncPagedSource(int count, System.Func<int, int, System.Threading.CancellationToken, System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<object!>!>!>! loadPage, System.Func<int, System.Exception?, object!>! placeholder, int pageSize = 128, int cachedPages = 8) -> void
 ZeppelinForms.Forms.Controls.VirtualizingStackPanel.SetPagedSource(int count, System.Func<int, int, System.Collections.Generic.IReadOnlyList<object!>!>! loadPage, int pageSize = 128, int cachedPages = 8) -> void
 ZeppelinForms.Forms.Form.Profiler.get -> ZeppelinForms.Diagnostics.FrameProfiler?
@@ -138,6 +179,13 @@ override ZeppelinForms.Forms.Controls.Timeline.OnMouseDown(ZeppelinForms.Input.M
 override ZeppelinForms.Forms.Controls.Timeline.OnMouseMove(ZeppelinForms.Input.Mouse.MouseMoveEventArgs! e) -> void
 override ZeppelinForms.Forms.Controls.Timeline.OnMouseUp(ZeppelinForms.Input.Mouse.MouseButtonEventArgs! e) -> void
 override ZeppelinForms.Forms.Controls.Timeline.OnPointerCanceled(ZeppelinForms.Input.Pointer.PointerCancelEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.VectorCanvas.DrawContent(ZeppelinForms.Drawing.Graphics! g) -> void
+override ZeppelinForms.Forms.Controls.VectorCanvas.OnDetached() -> void
+override ZeppelinForms.Forms.Controls.VectorCanvas.OnMouseWheel(ZeppelinForms.Input.Mouse.MouseWheelEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.VectorCanvas.OnPointerCanceled(ZeppelinForms.Input.Pointer.PointerCancelEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.VectorCanvas.OnPointerDown(ZeppelinForms.Input.Pointer.PointerEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.VectorCanvas.OnPointerMove(ZeppelinForms.Input.Pointer.PointerEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.VectorCanvas.OnPointerUp(ZeppelinForms.Input.Pointer.PointerEventArgs! e) -> void
 override ZeppelinForms.Headless.HeadlessGraphics.DrawTexturedTriangles(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> textureCoordinates, System.ReadOnlySpan<int> indices, ZeppelinForms.Drawing.Imaging.Image! image) -> void
 override ZeppelinForms.Headless.HeadlessGraphics.DrawTexturedTriangles16(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> textureCoordinates, System.ReadOnlySpan<ushort> indices, ZeppelinForms.Drawing.Imaging.Image! image) -> void
 static ZeppelinForms.Data.State.Batch(System.Action! update) -> void
@@ -153,3 +201,4 @@ virtual ZeppelinForms.Drawing.Graphics.DrawTexturedTriangles(System.ReadOnlySpan
 virtual ZeppelinForms.Drawing.Graphics.DrawTexturedTriangles16(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> textureCoordinates, System.ReadOnlySpan<ushort> indices, ZeppelinForms.Drawing.Imaging.Image! image) -> void
 virtual ZeppelinForms.Drawing.Graphics.FillRectangles(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Rectangle> rectangles, ZeppelinForms.Drawing.Primitives.Color color) -> void
 virtual ZeppelinForms.Drawing.Graphics.FillTriangles(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<int> indices, ZeppelinForms.Drawing.Primitives.Color color) -> void
+virtual ZeppelinForms.Forms.Controls.VectorCanvas.DrawNode(ZeppelinForms.Drawing.Graphics! g, ZeppelinForms.Forms.Controls.VectorNode! node, ZeppelinForms.Drawing.Primitives.Rectangle bounds, bool selected) -> void

@@ -53,6 +53,7 @@ The showcase — every control, the styles and the effects — runs in the brows
 **Looks**
 - [Styles and themes](Styles-and-Themes) — style sheets, themes, styled properties
 - [Drawing canvas and frame profiling](DrawingCanvas)
+- [Vector canvas and flowcharts](VectorCanvas)
 - [Graphics and effects](Graphics-and-Effects) — drawing, effects, blend modes, fonts
 
 **Behaviour**

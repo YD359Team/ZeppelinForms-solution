@@ -10,6 +10,10 @@
 - Opening a message in the mobile sample reserves enough lines for the text at the phone's width. Fixed-width wrappers now measure their children within that width.
 - Message boxes leave space around the button row so its outer borders survive pixel rounding.
 
+### Drawing
+
+- `VectorCanvas` keeps a diagram of nodes and orthogonal links. Pan, zoom, drag, snap, select groups and undo or redo edits. The Vector canvas page shows a working flowchart.
+
 ### Rendering
 
 - Animated glows and content halos limit their blur layers to the light and its visible falloff during full-window repaints.

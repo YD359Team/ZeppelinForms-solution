@@ -59,6 +59,8 @@ would no longer be valid. Use `int.MaxValue` and `long.MaxValue` to opt out.
 `ZoomBox`, `GripBox`, `AdaptiveLayout`, `LayoutBuilder`, `RefreshContainer`,
 `VirtualizingStackPanel`, `AttachButton`
 
+**Diagrams** — [VectorCanvas](VectorCanvas) with a retained scene and editable groups.
+
 **Custom drawing** — [DrawingCanvas](DrawingCanvas) with on-demand or scheduled painting.
 
 **Pictures and charts** — `PictureBox`, `ImageViewer`, `ImageGallery`, `SvgIcon`,

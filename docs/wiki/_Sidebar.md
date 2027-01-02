@@ -20,6 +20,7 @@
 **Looks**
 - [Styles and themes](Styles-and-Themes)
 - [Drawing canvas and frame profiling](DrawingCanvas)
+- [Vector canvas and flowcharts](VectorCanvas)
 - [Graphics and effects](Graphics-and-Effects)
 
 **Behaviour**

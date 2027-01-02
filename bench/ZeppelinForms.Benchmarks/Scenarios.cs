@@ -27,6 +27,7 @@ public static class Scenarios
         RenderBusinessForm(),
         RenderTextHeavy(),
         LightEffects(),
+        Diagram(),
         SplitCanvas(false),
         SplitCanvas(true),
         Wireframe(false),
@@ -274,6 +275,36 @@ public static class Scenarios
             images.Surface.Canvas.Flush();
         },
         Report = _ => $"uploads {SkiaDiagnostics.ImagesUploaded}",
+    };
+
+    private static Benchmark Diagram() => new()
+    {
+        Name = "render.diagram.10k",
+        Description = "Pan across a 100 by 100 grid of retained nodes with a 640 by 360 viewport",
+        Iterations = 100,
+        Setup = () =>
+        {
+            Scenes.EnsureServices();
+            var board = new VectorCanvas();
+            board.Nodes.AddRange(Enumerable.Range(0, 10000).Select(i =>
+                new VectorNode(new Rectangle(i % 100 * 100, i / 100 * 80, 80, 60))));
+            var form = new Form { Size = new Size(640, 360), Content = board };
+            new HeadlessPlatform(registerServices: false).CreateWindow(form);
+            form.UpdateLayout();
+            return new Scene
+            {
+                Form = form, Surface = Scenes.CreateSurface(640, 360),
+                Width = 640, Height = 360, ElementCount = 1,
+            };
+        },
+        Body = state =>
+        {
+            var scene = (Scene)state;
+            var board = (VectorCanvas)scene.Form.Content!;
+            board.Camera = board.Camera.Pan(-10, -5);
+            FormRenderer.Render(scene.Form, new SkiaGraphics(scene.Canvas));
+            scene.Canvas.Flush();
+        },
     };
 
     private static Benchmark LightEffects() => new()

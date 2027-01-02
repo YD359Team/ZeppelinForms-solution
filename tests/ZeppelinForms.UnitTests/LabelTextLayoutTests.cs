@@ -74,11 +74,17 @@ public class LabelTextLayoutTests
     [Fact]
     public void APhoneInAWideColumnReservesTheWrappedMessageHeight()
     {
-        var message = new Label { Text = "one two three four", TextWrapping = TextWrapping.Wrap };
+        var message = new Label
+        {
+            Text = "one two three four",
+            TextWrapping = TextWrapping.Wrap,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
         var body = new StackPanel
         {
             Orientation = Orientation.Vertical,
             CrossAxisAlignment = CrossAxisAlignment.Stretch,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
             Children = { new Label { Text = "Sender" }, message },
         };
         var phone = new Border { Width = 120, Padding = new Thickness(10), Child = body };

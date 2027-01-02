@@ -88,6 +88,7 @@ public partial class ExampleMainForm : Form
         view.Items.Add(new SplitViewItem("Charts", Icons.Chart, ChartsPage.Create));
         view.Items.Add(new SplitViewItem("Map", Icons.Map, MapPage.Create));
         view.Items.Add(new SplitViewItem("Drawing canvas", Icons.Shapes, DrawingCanvasPage.Create));
+        view.Items.Add(new SplitViewItem("Vector canvas", Icons.Shapes, VectorCanvasPage.Create));
         view.Items.Add(new SplitViewItem("3D scene", Icons.Axes, ScenePage.Create));
 
         view.Items.Add(SplitViewItem.Header("Look and feel"));
