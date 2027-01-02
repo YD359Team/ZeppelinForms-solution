@@ -37,6 +37,26 @@ public sealed class ChartSeries
 
     private ZfCollection<float> _values = [];
 
+    /// <summary>Append a batch on the UI thread, retaining at most the newest capacity samples.</summary>
+    public void AppendWindow(ReadOnlySpan<float> samples, int capacity)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+        if (samples.Length > capacity) samples = samples[^capacity..];
+        int keep = Math.Min(Values.Count, capacity - samples.Length);
+        if (keep == Values.Count)
+        {
+            if (!samples.IsEmpty) Values.AddRange(samples.ToArray());
+            return;
+        }
+
+        // Publish the shifted window in a single reset. A chart must never
+        // see an intermediate frame with only part of the old trace removed.
+        float[] window = new float[keep + samples.Length];
+        for (int i = 0; i < keep; i++) window[i] = Values[Values.Count - keep + i];
+        samples.CopyTo(window.AsSpan(keep));
+        Values.ReplaceAll(window);
+    }
+
     public Color? Color
     {
         get;

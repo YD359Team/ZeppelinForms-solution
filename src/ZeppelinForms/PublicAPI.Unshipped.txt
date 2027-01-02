@@ -52,6 +52,7 @@ ZeppelinForms.Forms.Controls.Charts.AngleAxis
 ZeppelinForms.Forms.Controls.Charts.AngleAxis.AngleAxis(float zeroDegrees, bool clockwise) -> void
 ZeppelinForms.Forms.Controls.Charts.AngleAxis.Clockwise.get -> bool
 ZeppelinForms.Forms.Controls.Charts.AngleAxis.ZeroDegrees.get -> float
+ZeppelinForms.Forms.Controls.Charts.ChartSeries.AppendWindow(System.ReadOnlySpan<float> samples, int capacity) -> void
 ZeppelinForms.Forms.Controls.Charts.ColorAxis
 ZeppelinForms.Forms.Controls.Charts.ColorAxis.ColorAxis(float minimum, float maximum, ZeppelinForms.Drawing.Primitives.Color low, ZeppelinForms.Drawing.Primitives.Color high) -> void
 ZeppelinForms.Forms.Controls.Charts.ColorAxis.High.get -> ZeppelinForms.Drawing.Primitives.Color
@@ -69,6 +70,31 @@ ZeppelinForms.Forms.Controls.Charts.HeatMapChart.HeatMapChart() -> void
 ZeppelinForms.Forms.Controls.Charts.HeatMapChart.Rows.get -> int
 ZeppelinForms.Forms.Controls.Charts.HeatMapChart.SetData(int columns, int rows, System.ReadOnlySpan<float> values) -> void
 ZeppelinForms.Forms.Controls.Charts.HeatMapChart.TryGetCell(ZeppelinForms.Drawing.Primitives.Point local, out int column, out int row) -> bool
+ZeppelinForms.Forms.Controls.Charts.PlotAxis
+ZeppelinForms.Forms.Controls.Charts.PlotAxis.Formatter.get -> System.Func<double, string!>?
+ZeppelinForms.Forms.Controls.Charts.PlotAxis.Formatter.init -> void
+ZeppelinForms.Forms.Controls.Charts.PlotAxis.Inverted.get -> bool
+ZeppelinForms.Forms.Controls.Charts.PlotAxis.Logarithmic.get -> bool
+ZeppelinForms.Forms.Controls.Charts.PlotAxis.Maximum.get -> double
+ZeppelinForms.Forms.Controls.Charts.PlotAxis.Minimum.get -> double
+ZeppelinForms.Forms.Controls.Charts.PlotAxis.Normalize(double value) -> double
+ZeppelinForms.Forms.Controls.Charts.PlotAxis.PlotAxis(double minimum, double maximum, bool logarithmic = false, bool inverted = false) -> void
+ZeppelinForms.Forms.Controls.Charts.PlotAxis.Reset() -> void
+ZeppelinForms.Forms.Controls.Charts.PlotAxis.SetRange(double minimum, double maximum) -> void
+ZeppelinForms.Forms.Controls.Charts.PlotAxis.ValueAt(double fraction) -> double
+ZeppelinForms.Forms.Controls.Charts.PlotChart
+ZeppelinForms.Forms.Controls.Charts.PlotChart.Annotations.get -> ZeppelinForms.Core.Collections.ZfCollection<(double X, double Y, string! Text)>!
+ZeppelinForms.Forms.Controls.Charts.PlotChart.PlotChart() -> void
+ZeppelinForms.Forms.Controls.Charts.PlotChart.SecondarySeries.get -> ZeppelinForms.Core.Collections.ZfCollection<ZeppelinForms.Forms.Controls.Charts.PlotSeries!>!
+ZeppelinForms.Forms.Controls.Charts.PlotChart.SecondaryYAxis.get -> ZeppelinForms.Forms.Controls.Charts.PlotAxis!
+ZeppelinForms.Forms.Controls.Charts.PlotChart.SecondaryYAxis.set -> void
+ZeppelinForms.Forms.Controls.Charts.PlotChart.Series.get -> ZeppelinForms.Core.Collections.ZfCollection<ZeppelinForms.Forms.Controls.Charts.PlotSeries!>!
+ZeppelinForms.Forms.Controls.Charts.PlotChart.XAxis.get -> ZeppelinForms.Forms.Controls.Charts.PlotAxis!
+ZeppelinForms.Forms.Controls.Charts.PlotChart.XAxis.set -> void
+ZeppelinForms.Forms.Controls.Charts.PlotChart.YAxis.get -> ZeppelinForms.Forms.Controls.Charts.PlotAxis!
+ZeppelinForms.Forms.Controls.Charts.PlotChart.YAxis.set -> void
+ZeppelinForms.Forms.Controls.Charts.PlotSeries
+ZeppelinForms.Forms.Controls.Charts.PlotSeries.Name.get -> string!
 ZeppelinForms.Forms.Controls.Charts.PolarChart
 ZeppelinForms.Forms.Controls.Charts.PolarChart.AngleAxis.get -> ZeppelinForms.Forms.Controls.Charts.AngleAxis!
 ZeppelinForms.Forms.Controls.Charts.PolarChart.AngleAxis.set -> void
@@ -203,6 +229,14 @@ ZeppelinForms.Input.Commands.UndoHistory.UndoName.get -> string?
 override ZeppelinForms.Forms.Controls.Charts.HeatMapChart.DrawContent(ZeppelinForms.Drawing.Graphics! g) -> void
 override ZeppelinForms.Forms.Controls.Charts.HeatMapChart.OnMouseExit(ZeppelinForms.Input.Mouse.MouseMoveEventArgs! e) -> void
 override ZeppelinForms.Forms.Controls.Charts.HeatMapChart.OnMouseMove(ZeppelinForms.Input.Mouse.MouseMoveEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Charts.PlotChart.DrawContent(ZeppelinForms.Drawing.Graphics! g) -> void
+override ZeppelinForms.Forms.Controls.Charts.PlotChart.OnAttached() -> void
+override ZeppelinForms.Forms.Controls.Charts.PlotChart.OnDetached() -> void
+override ZeppelinForms.Forms.Controls.Charts.PlotChart.OnMouseDown(ZeppelinForms.Input.Mouse.MouseButtonEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Charts.PlotChart.OnMouseExit(ZeppelinForms.Input.Mouse.MouseMoveEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Charts.PlotChart.OnMouseMove(ZeppelinForms.Input.Mouse.MouseMoveEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Charts.PlotChart.OnMouseUp(ZeppelinForms.Input.Mouse.MouseButtonEventArgs! e) -> void
+override ZeppelinForms.Forms.Controls.Charts.PlotChart.OnPointerCanceled(ZeppelinForms.Input.Pointer.PointerCancelEventArgs! e) -> void
 override ZeppelinForms.Forms.Controls.Charts.PolarChart.DrawContent(ZeppelinForms.Drawing.Graphics! g) -> void
 override ZeppelinForms.Forms.Controls.Charts.PolarChart.OnMouseExit(ZeppelinForms.Input.Mouse.MouseMoveEventArgs! e) -> void
 override ZeppelinForms.Forms.Controls.Charts.PolarChart.OnMouseMove(ZeppelinForms.Input.Mouse.MouseMoveEventArgs! e) -> void
@@ -232,6 +266,11 @@ override ZeppelinForms.Headless.HeadlessGraphics.DrawTexturedTriangles(System.Re
 override ZeppelinForms.Headless.HeadlessGraphics.DrawTexturedTriangles16(System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> vertices, System.ReadOnlySpan<ZeppelinForms.Drawing.Primitives.Point> textureCoordinates, System.ReadOnlySpan<ushort> indices, ZeppelinForms.Drawing.Imaging.Image! image) -> void
 static ZeppelinForms.Data.State.Batch(System.Action! update) -> void
 static ZeppelinForms.Drawing.Camera2D.Fit(ZeppelinForms.Drawing.Primitives.Rectangle world, ZeppelinForms.Drawing.Primitives.Rectangle viewport) -> ZeppelinForms.Drawing.Camera2D
+static ZeppelinForms.Forms.Controls.Charts.PlotSeries.Box(string! name, double x, System.ReadOnlySpan<double> values) -> ZeppelinForms.Forms.Controls.Charts.PlotSeries!
+static ZeppelinForms.Forms.Controls.Charts.PlotSeries.Bubbles(string! name, System.ReadOnlySpan<(double X, double Y, double Weight)> values) -> ZeppelinForms.Forms.Controls.Charts.PlotSeries!
+static ZeppelinForms.Forms.Controls.Charts.PlotSeries.Histogram(string! name, System.ReadOnlySpan<double> values, double minimum, double maximum, int bins) -> ZeppelinForms.Forms.Controls.Charts.PlotSeries!
+static ZeppelinForms.Forms.Controls.Charts.PlotSeries.StackedArea(string! name, System.ReadOnlySpan<double> values) -> ZeppelinForms.Forms.Controls.Charts.PlotSeries!
+static ZeppelinForms.Forms.Controls.Charts.PlotSeries.Vectors(string! name, System.ReadOnlySpan<(double X, double Y, double DX, double DY)> values) -> ZeppelinForms.Forms.Controls.Charts.PlotSeries!
 static readonly ZeppelinForms.Core.Globalization.ZfText.NoCommands -> ZeppelinForms.Core.Globalization.TextKey!
 static readonly ZeppelinForms.Core.Globalization.ZfText.SearchCommands -> ZeppelinForms.Core.Globalization.TextKey!
 static readonly ZeppelinForms.Forms.Controls.Timeline.PlayheadColorProperty -> ZeppelinForms.Forms.Styling.StyledProperty<ZeppelinForms.Drawing.Primitives.Color>!

@@ -102,9 +102,43 @@ internal static class ChartsPage
         polar.Samples.AddRange(Enumerable.Range(0, 361).Select(degrees =>
             new Point(degrees, 0.56f + 0.4f * MathF.Cos(degrees * MathF.PI / 45))));
 
+        var horizontal = new PlotAxis(0, 6);
+        var distribution = new PlotChart
+        {
+            Title = "Distribution",
+            XAxis = horizontal,
+            YAxis = new PlotAxis(0, 6),
+            SecondaryYAxis = new PlotAxis(0, 100),
+            Series = { PlotSeries.Histogram("Count", [0.2, 1.4, 1.7, 2.2, 2.3, 2.6, 2.8, 3.2, 4.1, 4.2], 0, 6, 6) },
+            SecondarySeries = { PlotSeries.Box("Score (right)", 5.5, [20, 42, 48, 61, 75, 96]) },
+        };
+        var flow = new PlotChart
+        {
+            Title = "Flow",
+            XAxis = horizontal,
+            YAxis = new PlotAxis(0, 6),
+            Series =
+            {
+                PlotSeries.Bubbles("Weight", [(1, 2, 64), (3, 3, 196), (5, 4, 100)]),
+                PlotSeries.Vectors("Velocity", [(1, 2, 1, 2), (3, 3, 0.8, -2), (5, 4, -1, 1)]),
+            },
+            Annotations = { (3.3, 4.5, "Peak") },
+        };
+        var areas = new PlotChart
+        {
+            Title = "Requests",
+            XAxis = horizontal,
+            YAxis = new PlotAxis(0, 10),
+            Series =
+            {
+                PlotSeries.StackedArea("Local", [2, 4, 3, 5, 5, 3, 4]),
+                PlotSeries.StackedArea("Remote", [1, 2, 4, 3, 2, 1, 2]),
+            },
+        };
+
         var cells = new UniformGrid { SpacingX = 16, SpacingY = 16 };
 
-        foreach (ChartBase chart in (ChartBase[])[line, function, bars, pie, radar, candles, heat, polar])
+        foreach (ChartBase chart in (ChartBase[])[line, function, bars, pie, radar, candles, heat, polar, distribution, flow, areas])
         {
             chart.Size = new(float.NaN, 260);
             cells.Children.Add(chart);
@@ -122,6 +156,6 @@ internal static class ChartsPage
         };
 
         return Demo.Page("Charts", "Data drawn as lines, bars, slices, radar, candles, heat maps and polar curves. Hover to inspect values.",
-            Demo.Section("Gallery of charts", grid, "Series without a color take the theme's palette; a function is sampled across its range"));
+            Demo.Section("Gallery of charts", grid, "Drag across Distribution, Flow or Requests to zoom the linked plots. Right-click to reset."));
     }
 }

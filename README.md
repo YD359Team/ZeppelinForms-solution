@@ -228,7 +228,7 @@ Platform-specific views and abstract base classes are described separately.
 | Edit diagrams | [`VectorCanvas`](docs/wiki/VectorCanvas.md) with groups, connectors, selection and undo |
 | Display images and maps | `PictureBox`, `ImageViewer`, `ImageGallery`, `SvgIcon`, `MapControl` |
 | Draw shapes | `LineShape`, `RectangleShape`, `EllipseShape`, `PolygonShape` |
-| Plot data | `BarChart`, `LineChart`, `PieChart`, `RadarChart`, `CandlestickChart`, [`HeatMapChart`](docs/wiki/ScientificCharts.md), [`PolarChart`](docs/wiki/ScientificCharts.md) |
+| Plot data | `BarChart`, `LineChart`, `PieChart`, `RadarChart`, `CandlestickChart`, [`HeatMapChart`](docs/wiki/ScientificCharts.md), [`PolarChart`](docs/wiki/ScientificCharts.md), [`PlotChart`](docs/wiki/ScientificCharts.md) |
 <!-- controls:end -->
 
 #### Choosing an editor

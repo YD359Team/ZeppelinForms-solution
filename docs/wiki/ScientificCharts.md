@@ -52,3 +52,46 @@ For category series with more than four samples per horizontal unit, the
 renderer retains the first, last, minimum and maximum of each bucket in
 their original order. Missing and infinite values interrupt the line. Hover
 still looks up the original data. Use `ShowPoints = false` for long traces.
+
+To feed a scrolling trace, initialize a fixed number of category labels,
+then call `series.AppendWindow(batch, capacity)` on the UI thread. The newest
+values survive and observers get one notification per batch. A full window
+is copied when it shifts. Batch the producer's updates at the display rate.
+
+## Linked numeric plots
+
+```csharp
+var days = new PlotAxis(0, 7)
+{
+    Formatter = day => new DateTime(2027, 1, 1).AddDays(day).ToString("dd MMM"),
+};
+var arrivals = new PlotChart
+{
+    XAxis = days, YAxis = new PlotAxis(0, 5),
+    Series = { PlotSeries.Histogram("Visits", [0.1, 1, 1.2, 6, 7], 0, 7, 7) },
+};
+var load = new PlotChart
+{
+    XAxis = days, YAxis = new PlotAxis(0, 100),
+    Series = { PlotSeries.Box("Latency", 3, [20, 30, 40, 85, 95]) },
+    Annotations = { (3.5, 60, "Review") },
+};
+```
+
+Drag horizontally to select a range. Right-click resets the original interval.
+Changes to the same axis update every attached plot. Use `SecondarySeries`
+with `SecondaryYAxis` for another scale on the right. Each axis supports
+logarithmic and reversed scales. A formatter maps numeric tick values to
+dates, elapsed time or category labels. Hover reads the primary coordinates.
+Annotations are also in the primary scale.
+
+- Histogram bins include their lower bound. Only the last includes its upper bound.
+- Boxes interpolate quartiles at ranks `p * (n - 1)`. Whiskers span the finite sample range.
+- Bubble weight sets the squared radius in logical units. Vector components
+  are offsets in data units.
+- Stacked areas use nonnegative samples at consecutive integer positions.
+  Use a linear Y axis so the zero baseline is visible.
+
+Series copy the input at creation. Replace a series or use `Series.ReplaceAll`
+for a batch update. After layout, use the standard `RenderToImage()` on
+the chart for raster export on a host that supports snapshots.

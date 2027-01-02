@@ -6,13 +6,14 @@
 
 - Windows, Linux and Android show the logo while the gallery opens. Long tasks in Dialogs and overlays now show progress and can be cancelled.
 - The browser shows startup progress before .NET loads, with a retry action on failure. Open a page directly with `?page=Drawing%20canvas`.
-
 - Drawing canvas reuses its mesh and texture coordinates. Browser Skia submits markers and line pairs individually to avoid a failing batch in AOT builds.
 - Opening a message in the mobile sample reserves enough lines for the text at the phone's width. Fixed-width wrappers now measure their children within that width.
 - Message boxes leave space around the button row so its outer borders survive pixel rounding.
 
 ### Charts
 
+- `PlotChart` combines histograms, boxes, bubbles, vector fields and stacked areas. Share axes to zoom several views together, and add annotations or a second Y scale.
+- `ChartSeries.AppendWindow` appends streaming batches while retaining the newest samples up to a fixed capacity.
 - Line charts sample functions once per paint and keep extrema and gaps when many samples land in one horizontal pixel.
 - `HeatMapChart` renders a cached scalar grid with a color scale, a contour and cell readouts. Missing values leave gaps.
 - `PolarChart` plots angle and radius pairs with configurable direction, origin, logarithmic and reversed scales and coordinate readouts.
