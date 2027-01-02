@@ -152,6 +152,8 @@ public sealed class AsyncCommandTests
             newWork.SetResult();
             await newRun;
             Assert.Throws<ObjectDisposedException>(() => newToken.WaitHandle);
+            Assert.True(command.IsCancellationRequested);
+            Assert.False(command.CancelCommand.CanExecute(null));
             _ = oldToken.WaitHandle;
             oldWork.SetResult();
             await oldRun;

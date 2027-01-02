@@ -126,7 +126,7 @@ public class AsyncCommand : ICommand, INotifyPropertyChanged, IGestureCommand
     public Task? ExecutionTask { get; private set; }
 
     /// <summary>Whether the runs going on were asked to stop.</summary>
-    public bool IsCancellationRequested => _cancellation?.Source.IsCancellationRequested ?? false;
+    public bool IsCancellationRequested => _cancellation?.Source.IsCancellationRequested ?? IsRunning;
 
     /// <summary>A command that cancels this one's runs, available while one goes on: for
     /// the Cancel button beside a progress bar.</summary>
@@ -210,17 +210,17 @@ public class AsyncCommand : ICommand, INotifyPropertyChanged, IGestureCommand
         }
         finally
         {
+            bool cancellationBefore = IsCancellationRequested;
             _running--;
 
             if (--group.Runs == 0)
             {
-                bool resetCancellation = ReferenceEquals(_cancellation, group);
-                bool notifyCancellation = resetCancellation && token.IsCancellationRequested;
-                if (resetCancellation) _cancellation = null;
+                if (ReferenceEquals(_cancellation, group)) _cancellation = null;
                 if (!group.Canceling) group.Dispose();
-                if (notifyCancellation) OnPropertyChanged(nameof(IsCancellationRequested));
             }
 
+            if (cancellationBefore != IsCancellationRequested)
+                OnPropertyChanged(nameof(IsCancellationRequested));
             if (_running == 0) OnPropertyChanged(nameof(IsRunning));
             _cancelCommand?.NotifyCanExecuteChanged();
             NotifyCanExecuteChanged();

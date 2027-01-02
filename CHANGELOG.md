@@ -4,6 +4,8 @@
 
 ### Text editing
 
+- Single-line TextBox centers its text, caret, watermark and inline icons vertically by default. Multiline fields remain top aligned; set `VerticalContentAlign = Top` for the previous single-line behavior.
+
 - CodeEdit clips line numbers and fold markers to the gutter viewport while scrolling.
 
 ### Data binding

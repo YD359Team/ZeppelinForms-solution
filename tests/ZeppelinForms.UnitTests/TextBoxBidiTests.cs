@@ -165,6 +165,37 @@ public class TextBoxBidiTests
     }
 
     [Fact]
+    public void ASingleLineIsVerticallyCenteredByDefault()
+    {
+        var (form, box) = Show("abc");
+        box.Size = new Size(300, 64);
+        form.UpdateLayout();
+
+        var recorder = new Recorder();
+        ElementTreeRenderer.Draw(box, recorder);
+        Rectangle line = Assert.Single(recorder.Lines).Rect;
+        Assert.Equal(box.ContentBounds.Center.Y, line.Center.Y, 0.5f);
+
+        box.VerticalContentAlign = VerticalContentAlignment.Top;
+        recorder = new Recorder();
+        ElementTreeRenderer.Draw(box, recorder);
+        Assert.Equal(box.ContentBounds.Y, Assert.Single(recorder.Lines).Rect.Y, 0.5f);
+    }
+
+    [Fact]
+    public void ADesktopMultilineFieldStillStartsAtTheTop()
+    {
+        var (form, box) = Show("abc");
+        box.IsMultiline = true;
+        box.Size = new Size(300, 100);
+        form.UpdateLayout();
+
+        var recorder = new Recorder();
+        ElementTreeRenderer.Draw(box, recorder);
+        Assert.Equal(box.ContentBounds.Y, Assert.Single(recorder.Lines).Rect.Y, 0.5f);
+    }
+
+    [Fact]
     public void ALatinFieldMovesAsItAlwaysDid()
     {
         var (form, box) = Show("hello");

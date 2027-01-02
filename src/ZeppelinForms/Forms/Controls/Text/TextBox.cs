@@ -296,11 +296,11 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
     public partial HorizontalContentAlignment HorizontalContentAlign { get; set; }
     private static HorizontalContentAlignment HorizontalContentAlignDefault => HorizontalContentAlignment.Left;
 
-    /// <summary>Where the text stands up and down in its room, when the control is
-    /// taller than its text.</summary>
+    /// <summary>Where the single line stands up and down in its room, when the
+    /// control is taller than its text. Multiline text starts at the top.</summary>
     [Styled(Category = "Text")]
     public partial VerticalContentAlignment VerticalContentAlign { get; set; }
-    private static VerticalContentAlignment VerticalContentAlignDefault => VerticalContentAlignment.Top;
+    private static VerticalContentAlignment VerticalContentAlignDefault => VerticalContentAlignment.Center;
 
     public event EventHandler? TextChanged;
     public event EventHandler? Accepted;
@@ -1600,8 +1600,8 @@ public partial class TextBox : TextInputControl, ITextElement, ITextCompositionT
     private float VerticalOffsetForSingleLine(Rectangle content, float lineHeight) =>
         VerticalContentAlign switch
         {
-            VerticalContentAlignment.Bottom => content.Height - lineHeight,
-            VerticalContentAlignment.Center => (content.Height - lineHeight) / 2f,
+            VerticalContentAlignment.Bottom => Math.Max(0, content.Height - lineHeight),
+            VerticalContentAlignment.Center => Math.Max(0, content.Height - lineHeight) / 2f,
             _ => 0f,
         };
 
